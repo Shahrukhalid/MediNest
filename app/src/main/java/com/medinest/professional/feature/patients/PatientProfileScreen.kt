@@ -18,6 +18,7 @@ import com.medinest.professional.feature.consultation.VitalsTab
 import com.medinest.professional.feature.prescription.MedicationsTab
 import com.medinest.professional.feature.documents.DocumentsTab
 import com.medinest.professional.feature.pediatric.PediatricTab
+import com.medinest.professional.feature.calendar.PatientAppointmentsTab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,7 +56,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, viewModel: PatientProfileViewModel = hiltViewModel()) {
+fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit, viewModel: PatientProfileViewModel = hiltViewModel()) {
     val patient by viewModel.patient.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val sp = MediNestTheme.spacing
@@ -73,7 +74,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         TextButton(onClick = viewModel::dismissMessage) { Text(stringResource(R.string.dismiss)) }
                     }
                     if (viewModel.canEdit) MediNestButton(stringResource(R.string.edit_patient), { onEdit(pt.id) }, kind = ButtonKind.Secondary)
-                    Tabs(pt, viewModel, openEncounter, openPrescription, openDocument, openLab)
+                    Tabs(pt, viewModel, openEncounter, openPrescription, openDocument, openLab, bookAppointment, openAppointment)
                 }
             }
         }
@@ -98,7 +99,7 @@ private fun Header(p: Patient, vm: PatientProfileViewModel) {
 }
 
 @Composable
-private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit) {
+private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit) {
     val tabs = buildList {
         add(R.string.tab_overview)
         if (vm.canViewClinical) add(R.string.tab_consultations)
@@ -108,7 +109,7 @@ private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String
         if ((vm.canViewClinical || vm.canRecordAllergy) && PatientAge.isChild(p.dateOfBirth, vm.today())) add(R.string.tab_pediatric)
         if (vm.canViewClinical) add(R.string.tab_clinical)
         add(R.string.tab_history)
-        add(R.string.tab_records)
+        add(R.string.tab_appointments)
     }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     ScrollableTabRow(selectedTabIndex = selected.coerceAtMost(tabs.lastIndex), edgePadding = 0.dp) {
@@ -123,7 +124,12 @@ private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String
         R.string.tab_pediatric -> PediatricTab(p)
         R.string.tab_vitals -> VitalsTab(PatientAge.years(p.dateOfBirth, vm.today()))
         R.string.tab_history -> History(vm)
-        else -> Records()
+        R.string.tab_appointments -> {
+            val appts by vm.appointments.collectAsStateWithLifecycle()
+            val zone by vm.zone.collectAsStateWithLifecycle()
+            PatientAppointmentsTab(appts, zone, vm.canBook, { bookAppointment(p.id) }, openAppointment)
+        }
+        else -> Unit
     }
 }
 
@@ -294,9 +300,5 @@ private fun actionLabel(a: String) = when (a) {
     else -> a
 }
 
-@Composable
-private fun Records() {
-    EmptyState(stringResource(R.string.records_pending_title), stringResource(R.string.records_pending_body))
-}
 
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm").withZone(ZoneId.systemDefault())

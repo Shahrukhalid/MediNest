@@ -156,3 +156,12 @@ Phases 1–13 as in the spec; each ends with a build-verified PR and a phase rep
 - **Temperature history:** the vital-signs tab (Phase 4) already records temperature and shows no adult range cues for children.
 - **Permissions:** doctors, nurses and medical assistants record; clinical staff view; receptionists have no access. The Pediatric tab appears for patients under 18.
 - **Database v7:** `feeding_logs`, `sleep_logs`, `growth_measurements`, `digestion_logs`, `vaccinations`, `developmental_milestones`. Migration 6→7 is additive.
+
+## 14. Phase 8 — calendar and appointments (implemented)
+- **Database v8:** `appointments` (patient optional for custom reminders, practitioner, type, title, `start_utc`/`end_utc` instants, `zone_id`, status, reminder offset, notes, cancel reason, audit columns). Migration 7→8 is additive.
+- **Timezones:** times are entered as clinic-local wall time (clinic timezone from Phase 2 settings), converted once to absolute instants, and displayed in the clinic timezone (with a note when the device zone differs). A device timezone change therefore never moves an appointment. DST gaps resolve forward per `java.time`.
+- **Types:** appointment, follow-up, medical test, vaccination, consultation reminder, custom reminder. Statuses: scheduled, completed, cancelled (reason required), no-show. Changes are audited against the patient.
+- **Double-booking:** overlaps for the same practitioner are shown and nothing is saved until the user explicitly books anyway.
+- **Visibility:** patient appointments follow patient access (non-admin doctors see their own and granted patients, or appointments where they are the practitioner). Patient-less reminders are visible only to their creator and practitioner. Booking needs MANAGE_APPOINTMENTS (all roles except none).
+- **Reminders:** offline WorkManager jobs post a local notification (lock-screen version hides patient details; Android 13+ notification permission requested on the calendar screen). Cancelling or completing removes the reminder; rescheduling moves it. A `TIMEZONE_CHANGED`/`TIME_SET` receiver recomputes delays from the stored instants.
+- **Views:** day, week, month (grid with counts) and 30-day agenda. Booking is available from the calendar and from the patient's Appointments tab, and the dashboard shows today's scheduled count.
