@@ -22,7 +22,7 @@ import javax.inject.Inject
 
 sealed interface DashboardUiState {
     data object Loading : DashboardUiState
-    data class Ready(val auditEntryCount: Int, val totalPatients: Int? = null, val newPatients30d: Int? = null, val pendingFollowUps: Int? = null, val todaysAppointments: Int? = null) : DashboardUiState
+    data class Ready(val auditEntryCount: Int, val totalPatients: Int? = null, val newPatients30d: Int? = null, val pendingFollowUps: Int? = null, val todaysAppointments: Int? = null, val aiDraftsToReview: Int? = null) : DashboardUiState
     data class Error(val message: String) : DashboardUiState
 }
 
@@ -33,7 +33,10 @@ class DashboardViewModel @Inject constructor(
     patients: PatientRepository,
     clinical: ClinicalRepository,
     appointments: com.medinest.professional.core.data.AppointmentRepository,
+    ai: com.medinest.professional.core.data.AiRepository,
 ) : ViewModel() {
+    private val aiDrafts: Flow<Int?> = ai.observePendingDrafts().map { it as Int? }.catch { emit(null) }
+
     private val today: Flow<Int?> = kotlinx.coroutines.flow.flow {
         val zone = appointments.clinicZone()
         val (from, to) = com.medinest.professional.core.model.CalendarMath.range(
@@ -48,9 +51,9 @@ class DashboardViewModel @Inject constructor(
     private val patientList: Flow<List<PatientSummary>?> =
         runCatching { patients.observeDirectory(PatientFilter()) }.getOrElse { flowOf(null) }
 
-    val state: StateFlow<DashboardUiState> = combine(auditLogDao.observeCount(), patientList, followUps, today) { audit, list, fu, td ->
+    val state: StateFlow<DashboardUiState> = combine(auditLogDao.observeCount(), patientList, followUps, today, aiDrafts) { audit, list, fu, td, aid ->
         val cutoff = patients.today().minusDays(30).atStartOfDay(ZoneId.systemDefault()).toInstant()
-        DashboardUiState.Ready(audit, list?.size, list?.count { !it.patient.registeredAt.isBefore(cutoff) }, fu, td) as DashboardUiState
+        DashboardUiState.Ready(audit, list?.size, list?.count { !it.patient.registeredAt.isBefore(cutoff) }, fu, td, aid) as DashboardUiState
     }
         .catch { emit(DashboardUiState.Error("Could not read the local database.")) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState.Loading)

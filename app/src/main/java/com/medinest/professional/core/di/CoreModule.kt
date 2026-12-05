@@ -61,6 +61,15 @@ object CoreModule {
     fun provideStaffDao(db: MediNestDatabase): StaffDao = db.staffDao()
 
     @Provides
+    fun provideAiDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.AiDao = db.aiDao()
+
+    @Provides
+    fun provideAiTransport(impl: com.medinest.professional.core.network.OkHttpAiTransport): com.medinest.professional.core.network.AiTransport = impl
+
+    @Provides
+    fun provideAiSettingsSource(impl: com.medinest.professional.core.data.AiSettingsRepository): com.medinest.professional.core.data.AiSettingsSource = impl
+
+    @Provides
     fun provideAnalyticsDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.AnalyticsDao = db.analyticsDao()
 
     @Provides

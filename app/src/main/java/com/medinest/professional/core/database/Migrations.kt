@@ -273,4 +273,29 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+/** v8 → v9: AI conversations, messages and clinician-reviewed analyses (Phase 10). Additive only. */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `ai_conversations` (`id` TEXT NOT NULL, `patient_id` TEXT, `staff_id` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ", " + fk("staff_id", "staff_users") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_conversations_patient_id` ON `ai_conversations` (`patient_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_conversations_staff_id_created_at` ON `ai_conversations` (`staff_id`, `created_at`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `ai_messages` (`id` TEXT NOT NULL, `conversation_id` TEXT NOT NULL, `role` TEXT NOT NULL, `content` TEXT NOT NULL, " +
+                "`model` TEXT, `prompt_tokens` INTEGER, `completion_tokens` INTEGER, `sources` TEXT, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                fk("conversation_id", "ai_conversations") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_messages_conversation_id_created_at` ON `ai_messages` (`conversation_id`, `created_at`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `ai_analyses` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `message_id` TEXT, `kind` TEXT NOT NULL, " +
+                "`content` TEXT NOT NULL, `status` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `created_by` TEXT, `reviewed_at` INTEGER, `reviewed_by` TEXT, " +
+                "PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ", " + fk("message_id", "ai_messages") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_analyses_patient_id_status` ON `ai_analyses` (`patient_id`, `status`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_analyses_message_id` ON `ai_analyses` (`message_id`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)

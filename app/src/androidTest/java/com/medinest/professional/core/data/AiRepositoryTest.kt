@@ -1,0 +1,151 @@
+package com.medinest.professional.core.data
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.medinest.professional.core.database.MediNestDatabase
+import com.medinest.professional.core.model.AccessDeniedException
+import com.medinest.professional.core.model.AiError
+import com.medinest.professional.core.model.AiEvent
+import com.medinest.professional.core.model.AiModel
+import com.medinest.professional.core.model.AiRole
+import com.medinest.professional.core.model.AiSettings
+import com.medinest.professional.core.model.AllergySeverity
+import com.medinest.professional.core.model.AnalysisStatus
+import com.medinest.professional.core.model.ChatTurn
+import com.medinest.professional.core.model.Clinic
+import com.medinest.professional.core.model.ContextCategory
+import com.medinest.professional.core.model.NewStaff
+import com.medinest.professional.core.model.PatientDraft
+import com.medinest.professional.core.model.ProxyConfig
+import com.medinest.professional.core.model.RegistrationResult
+import com.medinest.professional.core.model.Session
+import com.medinest.professional.core.model.StaffMember
+import com.medinest.professional.core.model.StaffRole
+import com.medinest.professional.core.model.Usage
+import com.medinest.professional.core.model.WhoGrowth
+import com.medinest.professional.core.network.AiTransport
+import com.medinest.professional.core.security.PasswordHasher
+import com.medinest.professional.core.security.SessionManager
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneOffset
+import kotlin.coroutines.EmptyCoroutineContext
+
+@RunWith(AndroidJUnit4::class)
+class AiRepositoryTest {
+    private lateinit var db: MediNestDatabase
+    private lateinit var sessions: SessionManager
+    private lateinit var ai: AiRepository
+    private lateinit var doctor: Session
+    private lateinit var nurse: Session
+    private lateinit var patientId: String
+    private val sent = mutableListOf<Pair<String, List<ChatTurn>>>()
+    private var unavailable = setOf<String>()
+    private val settings = MutableStateFlow(AiSettings(enabled = true, baseUrl = "https://proxy.example", model = "primary/model", fallbackModels = listOf("backup/model"), hasToken = true))
+
+    private suspend inline fun <reified T : Throwable> fails(block: () -> Unit) {
+        try { block(); fail("expected ${T::class.simpleName}") } catch (e: Throwable) { assertTrue("got $e", e is T) }
+    }
+
+    @Before fun setUp() = runTest {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(ctx, MediNestDatabase::class.java).build()
+        val clock = Clock.systemUTC()
+        sessions = SessionManager(clock, 600_000)
+        val tx = RoomTransactionRunner(db)
+        val audit = AuditLogger(db.auditLogDao(), clock)
+        val hasher = PasswordHasher(1_000)
+        val auth = AuthRepository(db.clinicDao(), db.staffDao(), hasher, sessions, audit, tx, clock, EmptyCoroutineContext)
+        val staff = StaffRepository(db.staffDao(), hasher, sessions, audit, tx, clock, EmptyCoroutineContext)
+        val patients = PatientRepository(db.patientDao(), sessions, audit, tx, clock, ZoneOffset.UTC)
+        val ped = PediatricRepository(db.pediatricDao(), db.patientDao(), WhoGrowth.load { ctx.assets.open(it) }, sessions, audit, tx, clock)
+        val transport = object : AiTransport {
+            override suspend fun config(baseUrl: String, token: String) = ProxyConfig("", emptyList())
+            override suspend fun models(baseUrl: String, token: String) = listOf(AiModel("primary/model", "P", null, true))
+            override fun chat(baseUrl: String, token: String, model: String, messages: List<ChatTurn>): Flow<AiEvent> = flow {
+                sent += model to messages
+                if (model in unavailable) throw AiError.ModelUnavailable(model)
+                emit(AiEvent.Delta("Summary: "))
+                emit(AiEvent.Delta("no concerns recorded."))
+                emit(AiEvent.Done(model, Usage(100, 8)))
+            }
+        }
+        val source = object : AiSettingsSource {
+            override val settings = this@AiRepositoryTest.settings
+            override suspend fun current() = this@AiRepositoryTest.settings.value
+            override fun token() = "client-token"
+        }
+        ai = AiRepository(db.aiDao(), db.patientDao(), db.clinicalDao(), db.medicationDao(), db.analyticsDao(), ped, transport, source, sessions, audit, tx, clock)
+        doctor = auth.completeInitialSetup(Clinic("", "Clinic", null, null, null, null, "UTC", null), NewStaff("Dr Owner", "own", "pass1234", StaffRole.DOCTOR, true))
+        fun s(m: StaffMember) = Session(m.id, doctor.clinicId, m.fullName, m.username, m.role, false)
+        nurse = s(staff.createStaff(NewStaff("Nurse", "nur", "pass1234", StaffRole.NURSE, false)))
+        sessions.start(doctor)
+        patientId = (patients.register(PatientDraft(fullName = "Zainab Unique-Name", dateOfBirth = LocalDate.of(2019, 5, 5), phone = "0300 9876543"), false) as RegistrationResult.Created).patient.id
+        patients.addAllergy(patientId, "Penicillin", "Rash", AllergySeverity.SEVERE)
+    }
+
+    @After fun tearDown() = db.close()
+
+    @Test fun consentIsRequiredAndIdentifiersAreNeverSent() = runTest {
+        sessions.start(doctor)
+        val conv = ai.startConversation(patientId, "Summary")
+        val cats = setOf(ContextCategory.DEMOGRAPHICS, ContextCategory.ALLERGIES)
+        fails<AiError.ConsentRequired> { ai.send(conv, "Summarize", cats).toList() }
+        assertTrue(sent.isEmpty())
+        ai.recordConsent(patientId, true, "Mother agreed")
+        val events = ai.send(conv, "Summarize", cats).toList()
+        assertTrue(events.last() is AiEvent.Done)
+        val payload = sent.single().second.joinToString("\n") { it.content }
+        assertTrue(payload.contains("Penicillin"))
+        assertFalse(payload.contains("Zainab")); assertFalse(payload.contains("Unique-Name")); assertFalse(payload.contains("9876543")); assertFalse(payload.contains("MN-"))
+        val msgs = ai.observeMessages(conv).first()
+        assertEquals(listOf(AiRole.USER, AiRole.ASSISTANT), msgs.map { it.role })
+        assertEquals(100, msgs.last().usage!!.promptTokens)
+        assertTrue(msgs.last().sources.any { it.kind == "Allergy" })
+    }
+
+    @Test fun fallsBackWhenModelUnavailableAndRespectsDisable() = runTest {
+        sessions.start(doctor)
+        unavailable = setOf("primary/model")
+        val conv = ai.startConversation(null, "Term")
+        ai.send(conv, "Explain tachycardia", emptySet()).toList()
+        assertEquals(listOf("primary/model", "backup/model"), sent.map { it.first })
+        assertEquals("backup/model", ai.observeMessages(conv).first().last().model)
+        settings.value = settings.value.copy(enabled = false)
+        fails<AiError.Disabled> { ai.send(conv, "again", emptySet()).toList() }
+    }
+
+    @Test fun draftsNeedClinicianApprovalAndNursesCannotUseAi() = runTest {
+        sessions.start(doctor)
+        ai.recordConsent(patientId, true, "")
+        val conv = ai.startConversation(patientId, "Visit")
+        ai.send(conv, "Draft visit summary", emptySet()).toList()
+        val answer = ai.observeMessages(conv).first().last()
+        ai.saveAsDraft(answer.id, "visit_summary")
+        val draft = ai.observeAnalyses(patientId).first().single()
+        assertEquals(AnalysisStatus.DRAFT, draft.status)
+        assertEquals(1, ai.observePendingDrafts().first())
+        sessions.start(nurse)
+        fails<AccessDeniedException> { ai.startConversation(null, "x") }
+        fails<AccessDeniedException> { ai.review(draft.id, true) }
+        sessions.start(doctor)
+        ai.review(draft.id, true)
+        assertEquals(AnalysisStatus.APPROVED, ai.observeAnalyses(patientId).first().single().status)
+    }
+}

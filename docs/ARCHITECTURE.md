@@ -188,3 +188,6 @@ Phases 1–13 as in the spec; each ends with a build-verified PR and a phase rep
 - **Charts:** custom Compose Canvas line and bar charts (no extra dependency) with tap-to-read tooltips, legends, units, axis labels, an optional reference band, and draw animation that respects reduced motion.
 - **PDF export:** the print framework renders charts (vector polylines) plus statistics and the full data table, with sources stated. `TextDocumentPrinter` now accepts `PrintBlock.Text` and `PrintBlock.Chart`.
 - **AI** may explain these numbers in Phase 10 but never produces or alters them.
+
+## 16. Phase 10 — OpenRouter AI assistant (implemented)
+See [AI_INTEGRATION.md](AI_INTEGRATION.md) and [backend/README.md](../backend/README.md). Database v9 adds `ai_conversations`, `ai_messages` and `ai_analyses` (migration 8→9, additive). New dependencies: OkHttp 4.12.0 (plus MockWebServer and org.json for JVM tests only).
