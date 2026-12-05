@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Original MediNest mark: a teal cross nested in a mint arc. -->
+<!-- MediNest mark: heart inside a house outline (nest), teal on navy. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -7,11 +7,11 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#D9F4EB"
+        android:strokeColor="#17A89A"
         android:strokeWidth="5"
-        android:strokeLineCap="round"
-        android:pathData="M34,60 A22,22 0 0,0 74,60" />
+        android:strokeLineJoin="round"
+        android:pathData="M54,28 L78,46 L78,76 L30,76 L30,46 Z" />
     <path
-        android:fillColor="#17A89A"
-        android:pathData="M48,32h12v12h12v12h-12v12h-12v-12h-12v-12h12z" />
+        android:fillColor="#D9F4EB"
+        android:pathData="M54,70 C44,62 40,57 40,52 C40,47.5 43.5,44.5 47.5,44.5 C50.5,44.5 52.5,46 54,48.5 C55.5,46 57.5,44.5 60.5,44.5 C64.5,44.5 68,47.5 68,52 C68,57 64,62 54,70 Z" />
 </vector>

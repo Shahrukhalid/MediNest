@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.navigation.NavHostController
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -31,6 +32,7 @@ import androidx.navigation.compose.rememberNavController
 import com.medinest.professional.R
 import com.medinest.professional.core.designsystem.component.GradientBackground
 import com.medinest.professional.core.designsystem.theme.MediNestTheme
+import com.medinest.professional.feature.dashboard.DashboardActions
 import com.medinest.professional.feature.dashboard.DashboardScreen
 import com.medinest.professional.feature.settings.SettingsScreen
 import com.medinest.professional.ui.common.PendingFeatureScreen
@@ -39,8 +41,14 @@ enum class TopLevelDestination(val route: String, @StringRes val label: Int, val
     DASHBOARD("dashboard", R.string.nav_dashboard, Icons.Filled.Home, null),
     PATIENTS("patients", R.string.nav_patients, Icons.Filled.Person, 3),
     CALENDAR("calendar", R.string.nav_calendar, Icons.Filled.DateRange, 8),
-    ASSISTANT("assistant", R.string.nav_assistant, Icons.Filled.Star, 10),
-    SETTINGS("settings", R.string.nav_settings, Icons.Filled.Settings, null),
+    ANALYTICS("analytics", R.string.nav_analytics, Icons.Filled.Star, 9),
+    MORE("more", R.string.nav_more, Icons.Filled.Settings, null),
+}
+
+/** Routes reached from inside screens rather than the bottom bar. */
+private enum class PendingRoute(val route: String, @StringRes val label: Int, val phase: Int) {
+    ASSISTANT("assistant", R.string.nav_assistant, 10),
+    CONSULTATION("consultation", R.string.nav_consultation, 4),
 }
 
 @Composable
@@ -59,13 +67,7 @@ fun MediNestAppShell() {
                         val selected = current?.hierarchy?.any { it.route == dest.route } == true
                         NavigationBarItem(
                             selected = selected,
-                            onClick = {
-                                nav.navigate(dest.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { nav.navigateTopLevel(dest) },
                             icon = { Icon(dest.icon, contentDescription = null) },
                             label = { Text(stringResource(dest.label)) },
                             colors = NavigationBarItemDefaults.colors(
@@ -84,8 +86,20 @@ fun MediNestAppShell() {
                 enterTransition = { if (reduced) fadeIn(snapSpec()) else fadeIn() },
                 exitTransition = { if (reduced) fadeOut(snapSpec()) else fadeOut() },
             ) {
-                composable(TopLevelDestination.DASHBOARD.route) { DashboardScreen() }
-                composable(TopLevelDestination.SETTINGS.route) { SettingsScreen() }
+                composable(TopLevelDestination.DASHBOARD.route) {
+                    DashboardScreen(
+                        DashboardActions(
+                            openPatients = { nav.navigateTopLevel(TopLevelDestination.PATIENTS) },
+                            openCalendar = { nav.navigateTopLevel(TopLevelDestination.CALENDAR) },
+                            openConsultation = { nav.navigate(PendingRoute.CONSULTATION.route) },
+                            openAssistant = { nav.navigate(PendingRoute.ASSISTANT.route) },
+                        ),
+                    )
+                }
+                composable(TopLevelDestination.MORE.route) { SettingsScreen() }
+                PendingRoute.entries.forEach { r ->
+                    composable(r.route) { PendingFeatureScreen(title = stringResource(r.label), phase = r.phase) }
+                }
                 TopLevelDestination.entries.filter { it.plannedPhase != null }.forEach { dest ->
                     composable(dest.route) {
                         PendingFeatureScreen(title = stringResource(dest.label), phase = dest.plannedPhase!!)
@@ -94,6 +108,12 @@ fun MediNestAppShell() {
             }
         }
     }
+}
+
+private fun NavHostController.navigateTopLevel(dest: TopLevelDestination) = navigate(dest.route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
 }
 
 private fun snapSpec() = androidx.compose.animation.core.snap<Float>()

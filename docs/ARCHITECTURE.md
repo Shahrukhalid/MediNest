@@ -40,14 +40,17 @@ Rules: Composables render state and emit events only. ViewModels expose `StateFl
 Planned module split (when build time warrants it): `:core:designsystem`, `:core:database`, `:core:security`, `:core:ai`, `:feature:*`.
 
 ## 4. Design system
+Reference datasheets: `docs/design/*.png` (owner-supplied). The tokens and components below follow them.
+
 All values live in `core/designsystem/theme`; screens access them only via `MediNestTheme.*`.
 - **Colors:** brand palette from the spec mapped to Material 3 light and dark schemes, plus `MediNestExtendedColors` for success / warning / info / critical, AI-generated content, glass, neumorphic shadows and brutalist borders. Status colors are always paired with an icon or label.
-- **Typography:** Material scale plus clinical roles (`pageTitle`, `sectionHeading`, `patientName`, `medicalValue` in monospace for aligned numerals, `medicalUnit`, `fieldLabel`, `document` serif for printable notes). System sans-serif keeps it offline and small.
+- **Typography:** Plus Jakarta Sans, bundled in `res/font` (latin subset; OFL licence in `docs/licenses`). Scale from the reference: H1 32/40 Bold, H2 24/32 Semibold/Bold, Body 16/24 Regular, Caption 14/20 Medium. Clinical roles: `pageTitle`, `sectionHeading`, `patientName`, `medicalValue` (tabular figures), `medicalUnit`, `fieldLabel`, `document`.
 - **Spacing/shape/depth:** 4dp grid, 48dp minimum touch targets, rounded shapes 6–30dp.
 - **Style languages, applied selectively:**
   - *Glassmorphism* `GlassPanel` — headers, overlays, hero areas, bottom bar.
   - *Neumorphism* `NeuCard`, `StatTile` — read-mostly statistic and settings surfaces.
   - *Neubrutalism* `BrutalButton` — one primary action per screen.
+- **Reference components:** `MediNestButton` (teal gradient primary, outlined secondary, coral critical pills), `StatusChip` (Healthy / Follow-up / Critical, always icon + text), `StatCard` with an icon badge, `HeroCard` teal gradient, `QuickAction`.
 - **States:** `EmptyState`, `ErrorState`, `SkeletonBlock`; `AiGeneratedBadge` marks AI drafts.
 - **Themes:** Light / Dark / System, persisted in DataStore, switchable in Settings.
 - **Motion:** `LocalReducedMotion` follows the system animator scale; all animation must check it.
