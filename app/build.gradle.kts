@@ -68,10 +68,14 @@ dependencies {
     ksp(libs.hilt.work.compiler)
     // On-device OCR (bundled model): document images never leave the device.
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
+    // Real org.json for JVM tests (android.jar only has stubs).
+    testImplementation(libs.org.json)
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

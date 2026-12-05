@@ -56,7 +56,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit, openTrends: (String) -> Unit, viewModel: PatientProfileViewModel = hiltViewModel()) {
+fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit, openTrends: (String) -> Unit, openAssistant: (String) -> Unit, viewModel: PatientProfileViewModel = hiltViewModel()) {
     val patient by viewModel.patient.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val sp = MediNestTheme.spacing
@@ -73,9 +73,10 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         ErrorState(m)
                         TextButton(onClick = viewModel::dismissMessage) { Text(stringResource(R.string.dismiss)) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
                         if (viewModel.canEdit) MediNestButton(stringResource(R.string.edit_patient), { onEdit(pt.id) }, kind = ButtonKind.Secondary)
                         if (viewModel.canViewClinical || viewModel.canRecordAllergy) MediNestButton(stringResource(R.string.open_trends), { openTrends(pt.id) }, kind = ButtonKind.Secondary)
+                        if (viewModel.canUseAi) MediNestButton(stringResource(R.string.ask_ai), { openAssistant(pt.id) }, kind = ButtonKind.Secondary)
                     }
                     Tabs(pt, viewModel, openEncounter, openPrescription, openDocument, openLab, bookAppointment, openAppointment)
                 }
