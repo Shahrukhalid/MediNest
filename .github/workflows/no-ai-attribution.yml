@@ -1,0 +1,32 @@
+name: No AI attribution
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check commit messages and authors
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          else
+            RANGE="${{ github.event.before }}..${{ github.sha }}"
+            git cat-file -e "${{ github.event.before }}" 2>/dev/null || RANGE="${{ github.sha }}"
+          fi
+          PAT='(co-authored-by|generated (with|by)|claude-session).*(claude|anthropic|codex|openai|chatgpt|copilot|antigravity|gemini|google|cursor|devin)|noreply@anthropic\.com'
+          if git log --format='%an <%ae>%n%cn <%ce>%n%B' $RANGE | grep -Eiq "$PAT|^(claude|codex|copilot|devin)"; then
+            echo "::error::AI attribution or AI author found. See CONTRIBUTING.md."; exit 1
+          fi
+      - name: Check PR description
+        if: github.event_name == 'pull_request'
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s' "$BODY" | grep -Eiq 'generated with \[?(claude|codex|copilot)|co-authored-by:.*(claude|anthropic|openai|copilot)'; then
+            echo "::error::Remove AI attribution from PR description."; exit 1
+          fi
