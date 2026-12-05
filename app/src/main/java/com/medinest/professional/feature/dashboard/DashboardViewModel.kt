@@ -14,13 +14,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.ZoneId
 import javax.inject.Inject
 
 sealed interface DashboardUiState {
     data object Loading : DashboardUiState
-    data class Ready(val auditEntryCount: Int, val totalPatients: Int? = null, val newPatients30d: Int? = null, val pendingFollowUps: Int? = null) : DashboardUiState
+    data class Ready(val auditEntryCount: Int, val totalPatients: Int? = null, val newPatients30d: Int? = null, val pendingFollowUps: Int? = null, val todaysAppointments: Int? = null) : DashboardUiState
     data class Error(val message: String) : DashboardUiState
 }
 
@@ -30,16 +32,25 @@ class DashboardViewModel @Inject constructor(
     auditLogDao: AuditLogDao,
     patients: PatientRepository,
     clinical: ClinicalRepository,
+    appointments: com.medinest.professional.core.data.AppointmentRepository,
 ) : ViewModel() {
+    private val today: Flow<Int?> = kotlinx.coroutines.flow.flow {
+        val zone = appointments.clinicZone()
+        val (from, to) = com.medinest.professional.core.model.CalendarMath.range(
+            com.medinest.professional.core.model.CalendarView.DAY, java.time.ZonedDateTime.now(zone).toLocalDate(), zone,
+        )
+        emitAll(appointments.observeRange(from, to).map { l -> l.count { it.status == com.medinest.professional.core.model.AppointmentStatus.SCHEDULED } as Int? })
+    }.catch { emit(null) }
+
     private val followUps: Flow<Int?> =
         runCatching { clinical.observePendingFollowUps(patients.today()) }.getOrElse { flowOf(null) }
 
     private val patientList: Flow<List<PatientSummary>?> =
         runCatching { patients.observeDirectory(PatientFilter()) }.getOrElse { flowOf(null) }
 
-    val state: StateFlow<DashboardUiState> = combine(auditLogDao.observeCount(), patientList, followUps) { audit, list, fu ->
+    val state: StateFlow<DashboardUiState> = combine(auditLogDao.observeCount(), patientList, followUps, today) { audit, list, fu, td ->
         val cutoff = patients.today().minusDays(30).atStartOfDay(ZoneId.systemDefault()).toInstant()
-        DashboardUiState.Ready(audit, list?.size, list?.count { !it.patient.registeredAt.isBefore(cutoff) }, fu) as DashboardUiState
+        DashboardUiState.Ready(audit, list?.size, list?.count { !it.patient.registeredAt.isBefore(cutoff) }, fu, td) as DashboardUiState
     }
         .catch { emit(DashboardUiState.Error("Could not read the local database.")) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState.Loading)

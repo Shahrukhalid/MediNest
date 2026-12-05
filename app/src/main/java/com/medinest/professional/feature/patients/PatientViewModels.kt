@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -142,6 +143,7 @@ private fun Patient.toDraft(c: EmergencyContact?) = PatientDraft(
 @HiltViewModel
 class PatientProfileViewModel @Inject constructor(
     private val repo: PatientRepository,
+    private val appointmentRepo: com.medinest.professional.core.data.AppointmentRepository,
     sessions: SessionManager,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -160,6 +162,11 @@ class PatientProfileViewModel @Inject constructor(
     val conditions: StateFlow<LoadState<List<MedicalCondition>>> =
         (if (canViewClinical) repo.observeConditions(patientId) else flowOf(emptyList())).asLoadState(viewModelScope, "Could not load conditions.")
     val timeline: StateFlow<LoadState<List<TimelineEntry>>> = repo.observeTimeline(patientId).asLoadState(viewModelScope, "Could not load history.")
+    val canBook = session?.has(Permission.MANAGE_APPOINTMENTS) == true
+    val appointments: StateFlow<LoadState<List<com.medinest.professional.core.model.Appointment>>> =
+        kotlinx.coroutines.flow.flow { emitAll(appointmentRepo.observeForPatient(patientId)) }.asLoadState(viewModelScope, "Could not load appointments.")
+    private val _zone = MutableStateFlow(java.time.ZoneId.systemDefault())
+    val zone: StateFlow<java.time.ZoneId> = _zone.asStateFlow()
 
     private val _extra = MutableStateFlow<Pair<EmergencyContact?, String?>>(null to null)
     val contactAndDoctor: StateFlow<Pair<EmergencyContact?, String?>> = _extra.asStateFlow()
@@ -169,6 +176,7 @@ class PatientProfileViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            runCatching { _zone.value = appointmentRepo.clinicZone() }
             runCatching {
                 repo.recordView(patientId)
                 val p = repo.observePatient(patientId).first()

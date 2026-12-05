@@ -18,6 +18,7 @@ import com.medinest.professional.core.database.dao.ClinicalDao
 import com.medinest.professional.core.database.dao.MedicationDao
 import com.medinest.professional.core.database.dao.DocumentDao
 import com.medinest.professional.core.database.dao.PediatricDao
+import com.medinest.professional.core.database.dao.AppointmentDao
 import com.medinest.professional.core.model.WhoGrowth
 import com.medinest.professional.core.security.DataKeyProvider
 import com.medinest.professional.core.security.KeystoreDataKeyProvider
@@ -58,6 +59,12 @@ object CoreModule {
 
     @Provides
     fun provideStaffDao(db: MediNestDatabase): StaffDao = db.staffDao()
+
+    @Provides
+    fun provideAppointmentDao(db: MediNestDatabase): AppointmentDao = db.appointmentDao()
+
+    @Provides
+    fun provideReminderScheduler(impl: com.medinest.professional.core.data.WorkManagerReminderScheduler): com.medinest.professional.core.data.ReminderScheduler = impl
 
     @Provides
     fun providePediatricDao(db: MediNestDatabase): PediatricDao = db.pediatricDao()
