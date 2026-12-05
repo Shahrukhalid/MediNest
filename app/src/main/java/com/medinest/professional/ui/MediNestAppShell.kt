@@ -35,6 +35,10 @@ import com.medinest.professional.core.designsystem.theme.MediNestTheme
 import com.medinest.professional.feature.dashboard.DashboardActions
 import com.medinest.professional.feature.dashboard.DashboardScreen
 import com.medinest.professional.feature.settings.SettingsScreen
+import com.medinest.professional.feature.staff.ClinicSettingsScreen
+import com.medinest.professional.feature.staff.StaffScreen
+import com.medinest.professional.core.model.Permission
+import com.medinest.professional.core.model.Session
 import com.medinest.professional.ui.common.PendingFeatureScreen
 
 enum class TopLevelDestination(val route: String, @StringRes val label: Int, val icon: ImageVector, val plannedPhase: Int?) {
@@ -45,6 +49,9 @@ enum class TopLevelDestination(val route: String, @StringRes val label: Int, val
     MORE("more", R.string.nav_more, Icons.Filled.Settings, null),
 }
 
+private const val CLINIC_ROUTE = "clinic"
+private const val STAFF_ROUTE = "staff"
+
 /** Routes reached from inside screens rather than the bottom bar. */
 private enum class PendingRoute(val route: String, @StringRes val label: Int, val phase: Int) {
     ASSISTANT("assistant", R.string.nav_assistant, 10),
@@ -52,7 +59,7 @@ private enum class PendingRoute(val route: String, @StringRes val label: Int, va
 }
 
 @Composable
-fun MediNestAppShell() {
+fun MediNestAppShell(session: Session) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination
@@ -96,7 +103,15 @@ fun MediNestAppShell() {
                         ),
                     )
                 }
-                composable(TopLevelDestination.MORE.route) { SettingsScreen() }
+                composable(TopLevelDestination.MORE.route) {
+                    SettingsScreen(
+                        session = session,
+                        openClinic = { nav.navigate(CLINIC_ROUTE) },
+                        openStaff = { nav.navigate(STAFF_ROUTE) },
+                    )
+                }
+                composable(CLINIC_ROUTE) { ClinicSettingsScreen() }
+                if (session.has(Permission.MANAGE_STAFF)) composable(STAFF_ROUTE) { StaffScreen() }
                 PendingRoute.entries.forEach { r ->
                     composable(r.route) { PendingFeatureScreen(title = stringResource(r.label), phase = r.phase) }
                 }

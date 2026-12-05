@@ -24,15 +24,49 @@ import com.medinest.professional.core.designsystem.component.NeuCard
 import com.medinest.professional.core.designsystem.component.SectionHeading
 import com.medinest.professional.core.designsystem.theme.MediNestTheme
 import com.medinest.professional.core.model.ThemeMode
+import com.medinest.professional.core.model.Permission
+import com.medinest.professional.core.model.Session
+import com.medinest.professional.core.designsystem.component.ButtonKind
+import com.medinest.professional.core.designsystem.component.MediNestButton
+import com.medinest.professional.feature.staff.roleLabel
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    session: Session,
+    openClinic: () -> Unit,
+    openStaff: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val mode by viewModel.themeMode.collectAsStateWithLifecycle()
     Column(
-        Modifier.fillMaxSize().padding(MediNestTheme.spacing.screenPadding),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MediNestTheme.spacing.screenPadding),
         verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.md),
     ) {
         Text(stringResource(R.string.nav_settings), style = MediNestTheme.clinicalType.pageTitle)
+        NeuCard(Modifier.fillMaxWidth()) {
+            Text(session.displayName, style = MediNestTheme.clinicalType.patientName)
+            Text(
+                "@${session.username} · ${roleLabel(session.role)}" +
+                    if (session.isAdministrator) " · " + stringResource(R.string.admin_rights) else "",
+                style = MediNestTheme.typography.bodySmall,
+                color = MediNestTheme.scheme.onSurfaceVariant,
+            )
+            Row(Modifier.padding(top = MediNestTheme.spacing.md), horizontalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
+                MediNestButton(stringResource(R.string.lock_now), viewModel::lockNow, kind = ButtonKind.Secondary)
+                MediNestButton(stringResource(R.string.sign_out), viewModel::signOut, kind = ButtonKind.Critical)
+            }
+        }
+        SectionHeading(stringResource(R.string.clinic_section))
+        NeuCard(Modifier.fillMaxWidth(), onClick = openClinic) {
+            Text(stringResource(R.string.clinic_title), style = MediNestTheme.typography.titleMedium)
+        }
+        if (session.has(Permission.MANAGE_STAFF)) {
+            NeuCard(Modifier.fillMaxWidth(), onClick = openStaff) {
+                Text(stringResource(R.string.staff_title), style = MediNestTheme.typography.titleMedium)
+            }
+        }
         SectionHeading(stringResource(R.string.settings_theme))
         NeuCard(Modifier.fillMaxWidth()) {
             Column(Modifier.selectableGroup()) {
