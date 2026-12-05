@@ -20,6 +20,8 @@ import com.medinest.professional.feature.consultation.ConsultationScreen
 import com.medinest.professional.feature.prescription.CatalogScreen
 import com.medinest.professional.feature.documents.DocumentViewerScreen
 import com.medinest.professional.feature.documents.LabReportScreen
+import com.medinest.professional.feature.calendar.AppointmentEditorScreen
+import com.medinest.professional.feature.calendar.CalendarScreen
 import com.medinest.professional.feature.prescription.PrescriptionScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -54,7 +56,7 @@ import com.medinest.professional.ui.common.PendingFeatureScreen
 enum class TopLevelDestination(val route: String, @StringRes val label: Int, val icon: ImageVector, val plannedPhase: Int?) {
     DASHBOARD("dashboard", R.string.nav_dashboard, Icons.Filled.Home, null),
     PATIENTS("patients", R.string.nav_patients, Icons.Filled.Person, null),
-    CALENDAR("calendar", R.string.nav_calendar, Icons.Filled.DateRange, 8),
+    CALENDAR("calendar", R.string.nav_calendar, Icons.Filled.DateRange, null),
     ANALYTICS("analytics", R.string.nav_analytics, Icons.Filled.Star, 9),
     MORE("more", R.string.nav_more, Icons.Filled.Settings, null),
 }
@@ -145,7 +147,25 @@ fun MediNestAppShell(session: Session) {
                         openPrescription = { id -> nav.navigate("prescription/$id") },
                         openDocument = { id -> nav.navigate("document/$id") },
                         openLab = { id -> nav.navigate("lab/$id") },
+                        bookAppointment = { pid -> nav.navigate("appointments/new?patientId=$pid") },
+                        openAppointment = { id -> nav.navigate("appointment/$id") },
                     )
+                }
+                composable(TopLevelDestination.CALENDAR.route) {
+                    CalendarScreen(
+                        openAppointment = { id -> nav.navigate("appointment/$id") },
+                        newAppointment = { d -> nav.navigate("appointments/new?date=$d") },
+                    )
+                }
+                composable(
+                    "appointments/new?patientId={patientId}&date={date}",
+                    arguments = listOf(
+                        navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument("date") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    ),
+                ) { AppointmentEditorScreen(onDone = { nav.popBackStack() }) }
+                composable("appointment/{appointmentId}", arguments = listOf(navArgument("appointmentId") { type = NavType.StringType })) {
+                    AppointmentEditorScreen(onDone = { nav.popBackStack() })
                 }
                 composable("document/{documentId}", arguments = listOf(navArgument("documentId") { type = NavType.StringType })) {
                     DocumentViewerScreen(openLab = { id -> nav.navigate("lab/$id") })

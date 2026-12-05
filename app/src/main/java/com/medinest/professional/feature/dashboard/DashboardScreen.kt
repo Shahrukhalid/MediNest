@@ -63,7 +63,7 @@ internal fun DashboardContent(state: DashboardUiState, actions: DashboardActions
 
         HeroCard(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.todays_appointments), style = MediNestTheme.typography.titleSmall, color = Color.White)
-            Text("—", style = MediNestTheme.typography.displaySmall, color = Color.White)
+            Text((state as? DashboardUiState.Ready)?.todaysAppointments?.toString() ?: "—", style = MediNestTheme.typography.displaySmall, color = Color.White)
             Text(stringResource(R.string.appointments_pending_phase), style = MediNestTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
         }
 

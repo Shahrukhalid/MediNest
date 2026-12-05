@@ -257,4 +257,20 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+/** v7 → v8: appointments and reminders (Phase 8). Additive only. */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `appointments` (`id` TEXT NOT NULL, `clinic_id` TEXT NOT NULL, `patient_id` TEXT, `practitioner_staff_id` TEXT, " +
+                "`appointment_type` TEXT NOT NULL, `title` TEXT NOT NULL, `start_utc` INTEGER NOT NULL, `end_utc` INTEGER NOT NULL, `zone_id` TEXT NOT NULL, " +
+                "`status` TEXT NOT NULL, `reminder_minutes` INTEGER, `notes` TEXT, `cancel_reason` TEXT, `created_at` INTEGER NOT NULL, `created_by` TEXT, " +
+                "`updated_at` INTEGER NOT NULL, `updated_by` TEXT, PRIMARY KEY(`id`), " + fk("clinic_id", "clinics") + ", " + fk("patient_id", "patients") + ", " +
+                fk("practitioner_staff_id", "staff_users") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_appointments_clinic_id_start_utc` ON `appointments` (`clinic_id`, `start_utc`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_appointments_patient_id` ON `appointments` (`patient_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_appointments_practitioner_staff_id_start_utc` ON `appointments` (`practitioner_staff_id`, `start_utc`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)

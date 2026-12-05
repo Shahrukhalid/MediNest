@@ -31,6 +31,11 @@ class DashboardViewModelTest {
             every { today() } returns java.time.LocalDate.of(2026, 12, 5)
         }
 
+    private fun appts() = mockk<com.medinest.professional.core.data.AppointmentRepository> {
+        io.mockk.coEvery { clinicZone() } returns java.time.ZoneOffset.UTC
+        every { observeRange(any(), any()) } returns flowOf(emptyList())
+    }
+
     private fun clinical() = mockk<com.medinest.professional.core.data.ClinicalRepository> {
         every { observePendingFollowUps(any()) } returns flowOf(2)
     }
@@ -38,15 +43,15 @@ class DashboardViewModelTest {
     @Test
     fun exposesCountFromDatabase() = runTest(dispatcher) {
         val dao = mockk<AuditLogDao> { every { observeCount() } returns flowOf(7) }
-        val vm = DashboardViewModel(dao, patients(emptyList()), clinical())
+        val vm = DashboardViewModel(dao, patients(emptyList()), clinical(), appts())
         backgroundScope.launch { vm.state.collect {} }
-        assertEquals(DashboardUiState.Ready(7, 0, 0, 2), vm.state.value)
+        assertEquals(DashboardUiState.Ready(7, 0, 0, 2, 0), vm.state.value)
     }
 
     @Test
     fun databaseFailureShowsErrorNotFakeData() = runTest(dispatcher) {
         val dao = mockk<AuditLogDao> { every { observeCount() } returns flow { throw IllegalStateException("disk") } }
-        val vm = DashboardViewModel(dao, patients(emptyList()), clinical())
+        val vm = DashboardViewModel(dao, patients(emptyList()), clinical(), appts())
         backgroundScope.launch { vm.state.collect {} }
         assertTrue(vm.state.value is DashboardUiState.Error)
     }
