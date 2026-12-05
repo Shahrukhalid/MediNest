@@ -9,6 +9,11 @@ import com.medinest.professional.core.database.entity.AuditLogEntity
 import com.medinest.professional.core.database.entity.ClinicEntity
 import com.medinest.professional.core.database.entity.StaffUserEntity
 import com.medinest.professional.core.database.dao.PatientDao
+import com.medinest.professional.core.database.dao.ClinicalDao
+import com.medinest.professional.core.database.entity.DiagnosisEntity
+import com.medinest.professional.core.database.entity.EncounterAmendmentEntity
+import com.medinest.professional.core.database.entity.EncounterEntity
+import com.medinest.professional.core.database.entity.VitalSignEntity
 import com.medinest.professional.core.database.entity.ConsentRecordEntity
 import com.medinest.professional.core.database.entity.MedicalConditionEntity
 import com.medinest.professional.core.database.entity.PatientAllergyEntity
@@ -18,7 +23,7 @@ import com.medinest.professional.core.database.entity.StaffPatientAccessEntity
 
 /**
  * Room is the single source of truth (spec Part 19).
- * v1: audit log. v2: clinics, staff. v3: patients and related records; clinical entities are added phase by phase with
+ * v1: audit log. v2: clinics, staff. v3: patients. v4: consultations, diagnoses, vitals; clinical entities are added phase by phase with
  * explicit migrations (see docs/DATABASE_SCHEMA.md). Encryption at rest is added in Phase 12.
  */
 @Database(
@@ -26,8 +31,9 @@ import com.medinest.professional.core.database.entity.StaffPatientAccessEntity
         AuditLogEntity::class, ClinicEntity::class, StaffUserEntity::class,
         PatientEntity::class, PatientContactEntity::class, PatientAllergyEntity::class,
         MedicalConditionEntity::class, StaffPatientAccessEntity::class, ConsentRecordEntity::class,
+        EncounterEntity::class, EncounterAmendmentEntity::class, DiagnosisEntity::class, VitalSignEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class MediNestDatabase : RoomDatabase() {
@@ -35,6 +41,7 @@ abstract class MediNestDatabase : RoomDatabase() {
     abstract fun clinicDao(): ClinicDao
     abstract fun staffDao(): StaffDao
     abstract fun patientDao(): PatientDao
+    abstract fun clinicalDao(): ClinicalDao
 
     companion object {
         const val NAME = "medinest.db"

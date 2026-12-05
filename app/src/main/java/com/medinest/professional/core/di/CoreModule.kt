@@ -14,6 +14,7 @@ import com.medinest.professional.core.database.ALL_MIGRATIONS
 import com.medinest.professional.core.database.dao.ClinicDao
 import com.medinest.professional.core.database.dao.StaffDao
 import com.medinest.professional.core.database.dao.PatientDao
+import com.medinest.professional.core.database.dao.ClinicalDao
 import java.time.Clock
 import com.medinest.professional.core.database.MediNestDatabase
 import com.medinest.professional.core.database.dao.AuditLogDao
@@ -49,6 +50,9 @@ object CoreModule {
 
     @Provides
     fun provideStaffDao(db: MediNestDatabase): StaffDao = db.staffDao()
+
+    @Provides
+    fun provideClinicalDao(db: MediNestDatabase): ClinicalDao = db.clinicalDao()
 
     @Provides
     fun providePatientDao(db: MediNestDatabase): PatientDao = db.patientDao()

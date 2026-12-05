@@ -67,14 +67,7 @@ class PatientRepository(
 
     // ---------- Access ----------
 
-    private fun restrictedStaffId(s: Session): String? =
-        if (s.role == StaffRole.DOCTOR && !s.isAdministrator) s.staffId else null
-
-    private suspend fun canOpen(s: Session, p: PatientEntity): Boolean {
-        if (p.clinicId != s.clinicId) return false
-        val restricted = restrictedStaffId(s) ?: return true
-        return p.responsibleStaffId == restricted || dao.hasAccessGrant(p.id, restricted)
-    }
+    private suspend fun canOpen(s: Session, p: PatientEntity): Boolean = dao.canOpen(s, p)
 
     private suspend fun requirePatient(id: String, permission: Permission): Pair<Session, PatientEntity> {
         val s = sessions.require(permission)
@@ -316,6 +309,16 @@ class PatientRepository(
             audit.log(s.staffId, "CONDITION_${status.name}", "patient", c.patientId)
         }
     }
+}
+
+/** Non-admin doctors are limited to their own and explicitly granted patients. */
+internal fun restrictedStaffId(s: Session): String? =
+    if (s.role == StaffRole.DOCTOR && !s.isAdministrator) s.staffId else null
+
+internal suspend fun PatientDao.canOpen(s: Session, p: PatientEntity): Boolean {
+    if (p.clinicId != s.clinicId) return false
+    val restricted = restrictedStaffId(s) ?: return true
+    return p.responsibleStaffId == restricted || hasAccessGrant(p.id, restricted)
 }
 
 internal fun PatientEntity.toModel() = Patient(
