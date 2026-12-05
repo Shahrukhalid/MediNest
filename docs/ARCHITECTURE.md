@@ -115,3 +115,15 @@ Phases 1–13 as in the spec; each ends with a build-verified PR and a phase rep
 - **Printing:** finalized consultations print or save as PDF via the Android print framework (no files written by the app). Entered-in-error diagnoses are excluded, and amendments are listed.
 - **Dashboard:** "Pending follow-ups" counts finalized consultations with a follow-up date from today, within the user's patient access.
 - **Deferred:** prescriptions inside consultations (Phase 5), attached documents (Phase 6), trend charts (Phase 9), a separate standalone clinical-notes table (consultation notes cover it for now).
+
+## 11. Phase 5 — medications and prescriptions (implemented)
+- **Database v5:** `medications` (clinic catalog), `prescriptions`, `prescription_items`, `patient_medications`. Migration 4→5 is additive.
+- **Prescription lifecycle:** only doctors (PRESCRIBE) with patient access write prescriptions, optionally linked to a consultation. A draft holds multiple medicines (name, ingredient, strength, dose, route, frequency, duration, quantity, instructions) plus pharmacy notes.
+  - **Issuing** re-runs safety checks; every item with a warning needs a recorded clinical reason. Issued prescriptions are immutable.
+  - A mistake is **cancelled with a reason** (its medicines are stopped) and a new prescription is written.
+  - AI never prescribes or changes doses.
+- **Safety checks (name-based, shown with a disclaimer):** direct allergy match; same drug class (penicillins, cephalosporins, sulfonamides, NSAIDs, macrolides, fluoroquinolones, tetracyclines, opioids); penicillin↔cephalosporin *possible* cross-reactivity; duplicate active ingredient. They are not an interaction or dose checker, and no warning ≠ safe.
+- **Medication list:** issued medicines are added as *prescribed here*. Nurses and doctors can record *external* or *patient-reported* medicines. Doctors stop or complete medicines with a reason, and **reconciliation** reviews every active medicine in one step (stop with reason / continue), stamping the review time and reviewer.
+- **Printing:** issued prescriptions print or save as PDF with clinic header, patient (age, latest weight), numbered medicines, pharmacy notes and a signature line; reprint any time. Printing is audited.
+- **Catalog:** clinic-maintained list for quick entry (More → Medicine catalog). RxNorm, openFDA and regional catalogs are Phase 11.
+- **Shared printing:** `core/print/TextDocumentPrinter` now renders both consultation summaries and prescriptions.

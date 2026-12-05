@@ -96,6 +96,7 @@ data class EditorState(
 @HiltViewModel
 class ConsultationViewModel @Inject constructor(
     private val repo: ClinicalRepository,
+    private val prescriptions: com.medinest.professional.core.data.PrescriptionRepository,
     private val patients: PatientRepository,
     sessions: SessionManager,
     savedState: SavedStateHandle,
@@ -104,6 +105,12 @@ class ConsultationViewModel @Inject constructor(
     private val session = sessions.current()
     val canWrite = session?.has(Permission.WRITE_CLINICAL_NOTES) == true
     val canRecordVitals = session?.has(Permission.RECORD_VITALS) == true
+    val canPrescribe = session?.has(Permission.PRESCRIBE) == true
+
+    private val _openedPrescription = MutableStateFlow<String?>(null)
+    val openedPrescription: StateFlow<String?> = _openedPrescription.asStateFlow()
+    fun consumeOpenedPrescription() { _openedPrescription.value = null }
+    fun prescribe(patientId: String) = run("") { _openedPrescription.value = prescriptions.createDraft(patientId, encounterId) }
 
     val encounter: StateFlow<LoadState<Encounter?>> = repo.observeEncounter(encounterId).load(this, "Could not open this consultation.")
     val diagnoses: StateFlow<LoadState<List<Diagnosis>>> = repo.observeDiagnoses(encounterId).load(this, "Could not load diagnoses.")
@@ -157,7 +164,7 @@ class ConsultationViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 block()
-                _editor.update { it.copy(saving = false, info = success) }
+                _editor.update { it.copy(saving = false, info = success.ifEmpty { null }) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

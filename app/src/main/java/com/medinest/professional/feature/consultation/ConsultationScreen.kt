@@ -75,7 +75,7 @@ fun fieldLabel(key: String): String = stringResource(
 )
 
 @Composable
-fun ConsultationScreen(viewModel: ConsultationViewModel = hiltViewModel()) {
+fun ConsultationScreen(openPrescription: (String) -> Unit, viewModel: ConsultationViewModel = hiltViewModel()) {
     val enc by viewModel.encounter.collectAsStateWithLifecycle()
     val sp = MediNestTheme.spacing
     Column(
@@ -85,13 +85,13 @@ fun ConsultationScreen(viewModel: ConsultationViewModel = hiltViewModel()) {
         when (val e = enc) {
             LoadState.Loading -> repeat(3) { SkeletonBlock() }
             is LoadState.Error -> ErrorState(e.message)
-            is LoadState.Ready -> e.value?.let { Body(it, viewModel) } ?: ErrorState(stringResource(R.string.consultation_not_found))
+            is LoadState.Ready -> e.value?.let { Body(it, viewModel, openPrescription) } ?: ErrorState(stringResource(R.string.consultation_not_found))
         }
     }
 }
 
 @Composable
-private fun Body(e: Encounter, vm: ConsultationViewModel) {
+private fun Body(e: Encounter, vm: ConsultationViewModel, openPrescription: (String) -> Unit) {
     val ed by vm.editor.collectAsStateWithLifecycle()
     val patient by vm.patient.collectAsStateWithLifecycle()
     val diagnoses by vm.diagnoses.collectAsStateWithLifecycle()
@@ -177,8 +177,13 @@ private fun Body(e: Encounter, vm: ConsultationViewModel) {
         }
     }
 
-    // Vitals for this consultation
-    if (vm.canRecordVitals) MediNestButton(stringResource(R.string.record_vitals), { recordVitals = true }, kind = ButtonKind.Secondary)
+    // Vitals and prescription for this consultation
+    val opened by vm.openedPrescription.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(opened) { opened?.let { openPrescription(it); vm.consumeOpenedPrescription() } }
+    Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+        if (vm.canRecordVitals) MediNestButton(stringResource(R.string.record_vitals), { recordVitals = true }, kind = ButtonKind.Secondary)
+        if (vm.canPrescribe) MediNestButton(stringResource(R.string.prescribe), { vm.prescribe(e.patientId) }, kind = ButtonKind.Secondary)
+    }
 
     // Amendment history
     val am = (amendments as? LoadState.Ready)?.value.orEmpty()

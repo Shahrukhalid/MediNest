@@ -128,4 +128,50 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+/** v4 → v5: medicine catalog, prescriptions and the patient medication list (Phase 5). Additive only. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `medications` (`id` TEXT NOT NULL, `clinic_id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`name_normalized` TEXT NOT NULL, `active_ingredient` TEXT NOT NULL, `ingredient_normalized` TEXT NOT NULL, `strength` TEXT, " +
+                "`form` TEXT, `default_route` TEXT, `is_active` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `created_by` TEXT, " +
+                "PRIMARY KEY(`id`), " + fk("clinic_id", "clinics") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_medications_clinic_id_name_normalized` ON `medications` (`clinic_id`, `name_normalized`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_medications_ingredient_normalized` ON `medications` (`ingredient_normalized`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `prescriptions` (`id` TEXT NOT NULL, `clinic_id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, " +
+                "`encounter_id` TEXT, `prescriber_staff_id` TEXT NOT NULL, `status` TEXT NOT NULL, `pharmacy_notes` TEXT, `issued_at` INTEGER, " +
+                "`cancel_reason` TEXT, `cancelled_at` INTEGER, `cancelled_by` TEXT, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`), " + fk("clinic_id", "clinics") + ", " + fk("patient_id", "patients") + ", " +
+                fk("encounter_id", "clinical_encounters") + ", " + fk("prescriber_staff_id", "staff_users") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_prescriptions_clinic_id` ON `prescriptions` (`clinic_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_prescriptions_patient_id_created_at` ON `prescriptions` (`patient_id`, `created_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_prescriptions_encounter_id` ON `prescriptions` (`encounter_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_prescriptions_prescriber_staff_id` ON `prescriptions` (`prescriber_staff_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `prescription_items` (`id` TEXT NOT NULL, `prescription_id` TEXT NOT NULL, `medication_id` TEXT, " +
+                "`position` INTEGER NOT NULL, `medicine_name` TEXT NOT NULL, `active_ingredient` TEXT NOT NULL, `strength` TEXT, " +
+                "`dosage` TEXT NOT NULL, `route` TEXT NOT NULL, `frequency` TEXT NOT NULL, `duration` TEXT NOT NULL, `quantity` TEXT NOT NULL, " +
+                "`instructions` TEXT, `warnings_json` TEXT, `override_reason` TEXT, PRIMARY KEY(`id`), " +
+                fk("prescription_id", "prescriptions") + ", " + fk("medication_id", "medications") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_prescription_items_prescription_id` ON `prescription_items` (`prescription_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_prescription_items_medication_id` ON `prescription_items` (`medication_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `patient_medications` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `prescription_item_id` TEXT, " +
+                "`medicine_name` TEXT NOT NULL, `active_ingredient` TEXT NOT NULL, `strength` TEXT, `dosage` TEXT, `route` TEXT, `frequency` TEXT, " +
+                "`status` TEXT NOT NULL, `source` TEXT NOT NULL, `started_on` INTEGER, `stopped_on` INTEGER, `stop_reason` TEXT, `notes` TEXT, " +
+                "`recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, `last_reviewed_at` INTEGER, `last_reviewed_by` TEXT, PRIMARY KEY(`id`), " +
+                fk("patient_id", "patients") + ", " + fk("prescription_item_id", "prescription_items") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_patient_medications_patient_id_status` ON `patient_medications` (`patient_id`, `status`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_patient_medications_prescription_item_id` ON `patient_medications` (`prescription_item_id`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
