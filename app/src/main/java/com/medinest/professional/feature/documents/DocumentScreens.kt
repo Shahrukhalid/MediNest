@@ -307,6 +307,7 @@ private fun PdfPageView(vm: DocumentViewerViewModel, index: Int) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ZoomableBitmap(bitmap: android.graphics.Bitmap) {
     var scale by remember { mutableFloatStateOf(1f) }
