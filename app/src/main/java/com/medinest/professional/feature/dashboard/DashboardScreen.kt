@@ -71,10 +71,10 @@ internal fun DashboardContent(state: DashboardUiState, actions: DashboardActions
             DashboardUiState.Loading -> repeat(2) { SkeletonBlock() }
             is DashboardUiState.Error -> ErrorState(state.message)
             is DashboardUiState.Ready -> {
-                // Clinical counts are null until their tables exist (Phase 3+); "—" is shown, never a made-up number.
+                // Counts not yet backed by tables (follow-ups: Phase 8) show "—", never a made-up number.
                 Row(horizontalArrangement = Arrangement.spacedBy(s.md)) {
-                    StatCard(stringResource(R.string.stat_total_patients), null, Icons.Filled.Person, c.iconChipBlue, Modifier.weight(1f))
-                    StatCard(stringResource(R.string.stat_new_patients), null, Icons.Filled.Add, c.iconChipOrange, Modifier.weight(1f))
+                    StatCard(stringResource(R.string.stat_total_patients), state.totalPatients?.toString(), Icons.Filled.Person, c.iconChipBlue, Modifier.weight(1f))
+                    StatCard(stringResource(R.string.stat_new_patients_30d), state.newPatients30d?.toString(), Icons.Filled.Add, c.iconChipOrange, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(s.md)) {
                     StatCard(stringResource(R.string.stat_follow_ups), null, Icons.Filled.Refresh, c.critical, Modifier.weight(1f))

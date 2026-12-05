@@ -1,0 +1,191 @@
+package com.medinest.professional.feature.patients
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.medinest.professional.core.data.PatientRepository
+import com.medinest.professional.core.designsystem.component.FormError
+import com.medinest.professional.core.designsystem.component.toFormError
+import com.medinest.professional.core.model.Allergy
+import com.medinest.professional.core.model.AllergySeverity
+import com.medinest.professional.core.model.ConditionStatus
+import com.medinest.professional.core.model.DoctorOption
+import com.medinest.professional.core.model.DuplicateCandidate
+import com.medinest.professional.core.model.EmergencyContact
+import com.medinest.professional.core.model.MedicalCondition
+import com.medinest.professional.core.model.Patient
+import com.medinest.professional.core.model.PatientDraft
+import com.medinest.professional.core.model.PatientFilter
+import com.medinest.professional.core.model.PatientSummary
+import com.medinest.professional.core.model.Permission
+import com.medinest.professional.core.model.RegistrationResult
+import com.medinest.professional.core.model.TimelineEntry
+import com.medinest.professional.core.security.SessionManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+sealed interface LoadState<out T> {
+    data object Loading : LoadState<Nothing>
+    data class Ready<T>(val value: T) : LoadState<T>
+    data class Error(val message: String) : LoadState<Nothing>
+}
+
+private fun <T> kotlinx.coroutines.flow.Flow<T>.asLoadState(scope: kotlinx.coroutines.CoroutineScope, msg: String) =
+    map<T, LoadState<T>> { LoadState.Ready(it) }
+        .catch { e -> emit(LoadState.Error(if (e is com.medinest.professional.core.model.AccessDeniedException) e.toFormError().message else msg)) }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
+
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+@HiltViewModel
+class PatientDirectoryViewModel @Inject constructor(
+    private val repo: PatientRepository,
+    sessions: SessionManager,
+) : ViewModel() {
+    private val _filter = MutableStateFlow(PatientFilter())
+    val filter: StateFlow<PatientFilter> = _filter.asStateFlow()
+    val canRegister = sessions.current()?.has(Permission.EDIT_PATIENT_DEMOGRAPHICS) == true
+
+    val results: StateFlow<LoadState<List<PatientSummary>>> = _filter
+        .debounce(200)
+        .flatMapLatest { f -> runCatching { repo.observeDirectory(f) }.getOrElse { e -> kotlinx.coroutines.flow.flow { throw e } } }
+        .asLoadState(viewModelScope, "Could not load patients.")
+
+    fun update(t: PatientFilter.() -> PatientFilter) = _filter.update(t)
+    fun today() = repo.today()
+}
+
+data class PatientFormState(
+    val patientId: String? = null,
+    val loading: Boolean = false,
+    val draft: PatientDraft = PatientDraft(),
+    val doctors: List<DoctorOption> = emptyList(),
+    val saving: Boolean = false,
+    val error: FormError? = null,
+    val duplicates: List<DuplicateCandidate> = emptyList(),
+    val savedPatientId: String? = null,
+)
+
+@HiltViewModel
+class PatientFormViewModel @Inject constructor(
+    private val repo: PatientRepository,
+    savedState: SavedStateHandle,
+) : ViewModel() {
+    private val editId: String? = savedState.get<String>("patientId")
+    private val _state = MutableStateFlow(PatientFormState(patientId = editId, loading = editId != null))
+    val state: StateFlow<PatientFormState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            runCatching { repo.observeAssignableDoctors().first() }.onSuccess { d -> _state.update { it.copy(doctors = d) } }
+        }
+        if (editId != null) viewModelScope.launch {
+            try {
+                val p = repo.observePatient(editId).first() ?: error("missing")
+                val c = repo.emergencyContact(editId)
+                _state.update { it.copy(loading = false, draft = p.toDraft(c)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, error = e.toFormError()) }
+            }
+        }
+    }
+
+    fun edit(t: PatientDraft.() -> PatientDraft) = _state.update { it.copy(draft = it.draft.t(), error = null) }
+    fun editContact(t: EmergencyContact.() -> EmergencyContact) = edit {
+        copy(emergencyContact = (emergencyContact ?: EmergencyContact(null, "", null, null)).t())
+    }
+    fun dismissDuplicates() = _state.update { it.copy(duplicates = emptyList()) }
+
+    fun submit(confirmedNotDuplicate: Boolean = false) {
+        val st = _state.value
+        if (st.saving) return
+        _state.update { it.copy(saving = true, error = null, duplicates = emptyList()) }
+        viewModelScope.launch {
+            try {
+                if (editId != null) {
+                    repo.update(editId, st.draft)
+                    _state.update { it.copy(saving = false, savedPatientId = editId) }
+                } else when (val r = repo.register(st.draft, confirmedNotDuplicate)) {
+                    is RegistrationResult.Created -> _state.update { it.copy(saving = false, savedPatientId = r.patient.id) }
+                    is RegistrationResult.PossibleDuplicates -> _state.update { it.copy(saving = false, duplicates = r.candidates) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(saving = false, error = e.toFormError()) }
+            }
+        }
+    }
+}
+
+private fun Patient.toDraft(c: EmergencyContact?) = PatientDraft(
+    fullName, dateOfBirth, sex, phone.orEmpty(), email.orEmpty(), address.orEmpty(), bloodGroup, responsibleStaffId, notes.orEmpty(), c,
+)
+
+@HiltViewModel
+class PatientProfileViewModel @Inject constructor(
+    private val repo: PatientRepository,
+    sessions: SessionManager,
+    savedState: SavedStateHandle,
+) : ViewModel() {
+    val patientId: String = checkNotNull(savedState.get<String>("patientId"))
+    private val session = sessions.current()
+    val canEdit = session?.has(Permission.EDIT_PATIENT_DEMOGRAPHICS) == true
+    val canViewClinical = session?.has(Permission.VIEW_CLINICAL_NOTES) == true
+    val canRecordAllergy = session?.let { it.has(Permission.WRITE_CLINICAL_NOTES) || it.has(Permission.RECORD_VITALS) } == true
+    val canWriteClinical = session?.has(Permission.WRITE_CLINICAL_NOTES) == true
+
+    val patient: StateFlow<LoadState<Patient?>> = repo.observePatient(patientId).asLoadState(viewModelScope, "Could not open this patient.")
+    val allergies: StateFlow<LoadState<List<Allergy>>> =
+        (if (canViewClinical) repo.observeAllergies(patientId) else flowOf(emptyList())).asLoadState(viewModelScope, "Could not load allergies.")
+    val conditions: StateFlow<LoadState<List<MedicalCondition>>> =
+        (if (canViewClinical) repo.observeConditions(patientId) else flowOf(emptyList())).asLoadState(viewModelScope, "Could not load conditions.")
+    val timeline: StateFlow<LoadState<List<TimelineEntry>>> = repo.observeTimeline(patientId).asLoadState(viewModelScope, "Could not load history.")
+
+    private val _extra = MutableStateFlow<Pair<EmergencyContact?, String?>>(null to null)
+    val contactAndDoctor: StateFlow<Pair<EmergencyContact?, String?>> = _extra.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            runCatching {
+                repo.recordView(patientId)
+                val p = repo.observePatient(patientId).first()
+                _extra.value = repo.emergencyContact(patientId) to repo.staffName(p?.responsibleStaffId)
+            }
+        }
+    }
+
+    fun today() = repo.today()
+    fun dismissMessage() { _message.value = null }
+
+    fun addAllergy(substance: String, reaction: String, severity: AllergySeverity) = act { repo.addAllergy(patientId, substance, reaction, severity) }
+    fun deactivateAllergy(id: String) = act { repo.deactivateAllergy(id) }
+    fun addCondition(name: String, notes: String) = act { repo.addCondition(patientId, name, notes) }
+    fun setCondition(id: String, status: ConditionStatus) = act { repo.setConditionStatus(id, status) }
+
+    private fun act(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
+        }
+    }
+}
