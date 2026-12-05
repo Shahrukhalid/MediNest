@@ -1,0 +1,133 @@
+package com.medinest.professional.core.model
+
+import java.time.Instant
+import java.time.LocalDate
+
+enum class PrescriptionStatus { DRAFT, ISSUED, CANCELLED }
+enum class MedicationStatus { ACTIVE, STOPPED, COMPLETED }
+enum class MedicationSource { PRESCRIBED_HERE, EXTERNAL, PATIENT_REPORTED }
+
+val ROUTES = listOf("Oral", "Sublingual", "Topical", "Inhaled", "IV", "IM", "SC", "Rectal", "Ophthalmic", "Otic", "Nasal", "Other")
+val FREQUENCIES = listOf("Once daily", "Twice daily", "Three times daily", "Four times daily", "Every 8 hours", "At night", "As needed", "Single dose")
+
+data class CatalogMedicine(val id: String, val name: String, val activeIngredient: String, val strength: String?, val form: String?, val defaultRoute: String?)
+
+data class PrescriptionItemInput(
+    val medicationId: String? = null,
+    val medicineName: String = "",
+    val activeIngredient: String = "",
+    val strength: String = "",
+    val dosage: String = "",
+    val route: String = "Oral",
+    val frequency: String = "",
+    val duration: String = "",
+    val quantity: String = "",
+    val instructions: String = "",
+)
+
+data class PrescriptionItem(
+    val id: String,
+    val input: PrescriptionItemInput,
+    val warnings: List<SafetyWarning>,
+    val overrideReason: String?,
+)
+
+data class Prescription(
+    val id: String,
+    val patientId: String,
+    val encounterId: String?,
+    val prescriberId: String,
+    val prescriberName: String?,
+    val status: PrescriptionStatus,
+    val createdAt: Instant,
+    val issuedAt: Instant?,
+    val pharmacyNotes: String?,
+    val cancelReason: String?,
+    val itemCount: Int,
+)
+
+data class PatientMedication(
+    val id: String,
+    val medicineName: String,
+    val activeIngredient: String,
+    val strength: String?,
+    val dosage: String?,
+    val route: String?,
+    val frequency: String?,
+    val status: MedicationStatus,
+    val source: MedicationSource,
+    val startedOn: LocalDate?,
+    val stoppedOn: LocalDate?,
+    val stopReason: String?,
+    val lastReviewedAt: Instant?,
+)
+
+enum class WarningKind { ALLERGY_DIRECT, ALLERGY_CLASS, ALLERGY_CROSS_REACTIVITY, DUPLICATE_THERAPY }
+
+data class SafetyWarning(val kind: WarningKind, val trigger: String, val detail: String)
+
+/**
+ * Name-based safety checks against the patient's recorded allergies and active medications.
+ * This is a prompt for clinician review, not a substitute for a pharmacological database:
+ * a missing warning never means a medicine is safe, and every warning can be overridden with a reason.
+ */
+object MedicationSafety {
+    const val DISCLAIMER = "Name-based check against recorded allergies and current medicines only. It does not cover interactions, " +
+        "doses or contraindications, and the absence of a warning does not mean a medicine is safe."
+
+    private val CLASSES: Map<String, List<String>> = mapOf(
+        "penicillins" to listOf("penicillin", "amoxicillin", "ampicillin", "flucloxacillin", "cloxacillin", "dicloxacillin", "piperacillin", "amoxiclav", "co amoxiclav"),
+        "cephalosporins" to listOf("cefalexin", "cephalexin", "cefuroxime", "ceftriaxone", "cefixime", "cefadroxil", "cefotaxime", "cefazolin", "cefaclor", "cefpodoxime"),
+        "sulfonamide antibiotics" to listOf("sulfa", "sulpha", "sulfamethoxazole", "co trimoxazole", "cotrimoxazole", "sulfadiazine", "sulfasalazine"),
+        "nsaids" to listOf("ibuprofen", "diclofenac", "naproxen", "mefenamic acid", "aspirin", "acetylsalicylic acid", "ketorolac", "indomethacin", "piroxicam", "meloxicam", "celecoxib", "etoricoxib"),
+        "macrolides" to listOf("erythromycin", "azithromycin", "clarithromycin"),
+        "fluoroquinolones" to listOf("ciprofloxacin", "levofloxacin", "moxifloxacin", "ofloxacin"),
+        "tetracyclines" to listOf("doxycycline", "tetracycline", "minocycline"),
+        "opioids" to listOf("morphine", "codeine", "tramadol", "oxycodone", "hydromorphone", "fentanyl", "pethidine"),
+    )
+
+    /** Partial cross-reactivity pairs: flagged separately so they are not presented as certain. */
+    private val CROSS = setOf("penicillins" to "cephalosporins", "cephalosporins" to "penicillins")
+
+    private fun n(s: String) = NameMatching.normalize(s)
+
+    private fun classesOf(text: String): Set<String> {
+        val t = n(text)
+        if (t.isEmpty()) return emptySet()
+        return CLASSES.filter { (cls, members) -> t.contains(n(cls).removeSuffix("s")) || members.any { t.contains(it) } }.keys
+    }
+
+    private fun directMatch(allergy: String, medicine: String): Boolean {
+        val a = n(allergy)
+        val m = n(medicine)
+        if (a.length < 4 || m.isEmpty()) return false
+        return m.contains(a) || (m.length >= 4 && a.contains(m))
+    }
+
+    fun check(item: PrescriptionItemInput, allergies: List<String>, activeIngredients: List<String>): List<SafetyWarning> {
+        val text = "${item.medicineName} ${item.activeIngredient}"
+        val medClasses = classesOf(text)
+        val out = mutableListOf<SafetyWarning>()
+        allergies.distinct().forEach { allergy ->
+            if (directMatch(allergy, item.activeIngredient) || directMatch(allergy, item.medicineName)) {
+                out += SafetyWarning(WarningKind.ALLERGY_DIRECT, allergy, "Recorded allergy: $allergy")
+                return@forEach
+            }
+            val allergyClasses = classesOf(allergy)
+            val same = allergyClasses.intersect(medClasses)
+            if (same.isNotEmpty()) {
+                out += SafetyWarning(WarningKind.ALLERGY_CLASS, allergy, "Same drug class as recorded allergy ($allergy): ${same.joinToString()}")
+                return@forEach
+            }
+            val cross = allergyClasses.flatMap { a -> medClasses.filter { m -> (a to m) in CROSS } }
+            if (cross.isNotEmpty()) {
+                out += SafetyWarning(WarningKind.ALLERGY_CROSS_REACTIVITY, allergy, "Possible cross-reactivity with recorded allergy ($allergy)")
+            }
+        }
+        val ingredient = n(item.activeIngredient)
+        if (ingredient.isNotEmpty() && activeIngredients.any { n(it) == ingredient }) {
+            out += SafetyWarning(WarningKind.DUPLICATE_THERAPY, item.activeIngredient, "Patient already has an active medicine with ${item.activeIngredient}")
+        }
+        return out
+    }
+}
