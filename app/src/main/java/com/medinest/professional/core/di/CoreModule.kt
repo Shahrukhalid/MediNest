@@ -61,6 +61,9 @@ object CoreModule {
     fun provideStaffDao(db: MediNestDatabase): StaffDao = db.staffDao()
 
     @Provides
+    fun provideAnalyticsDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.AnalyticsDao = db.analyticsDao()
+
+    @Provides
     fun provideAppointmentDao(db: MediNestDatabase): AppointmentDao = db.appointmentDao()
 
     @Provides
