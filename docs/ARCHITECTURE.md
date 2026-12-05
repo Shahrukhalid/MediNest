@@ -102,3 +102,16 @@ Phases 1–13 as in the spec; each ends with a build-verified PR and a phase rep
 - **Audit:** create, update, view, allergy and condition changes, and access grants are logged against the patient.
 - **Dashboard:** total patients and new in last 30 days computed from records the user can see.
 - **Deferred:** patient photos (Phase 6 encrypted file storage), archive UI, access-grant UI (repository method exists), consent capture UI (Phase 10 for AI sharing).
+
+## 10. Phase 4 — consultations, diagnoses and vital signs (implemented)
+- **Database v4:** `clinical_encounters`, `encounter_amendments`, `diagnoses`, `vital_signs`. Migration 3→4 is additive. No clinical row is ever deleted.
+- **Consultation lifecycle:** a doctor starts a draft (with patient access). Only the author edits or finalizes it, and a chief complaint is required to finalize. After that the record is immutable except through **amendments**: each changed field stores old value, new value, reason, author and time, and the version increments. Diagnoses added to or marked *entered in error* on a finalized consultation also need a reason and create amendment rows.
+- **Diagnoses:** free-text description, optional code (e.g. ICD-10), certainty (confirmed/provisional/differential), one primary. Always clinician-entered.
+- **Vital signs:** BP (systolic/diastolic), heart rate, respiratory rate, temperature (°C), SpO₂, weight (kg), height/length (cm). Each row stores value, unit, time, patient, recorder, source and optional consultation link.
+  - Plausibility limits reject typos (e.g. 98.6 typed as °C) with no partial saves.
+  - Entries made in error are flagged, not deleted.
+- **Reference cues:** typical adult resting ranges are shown as "within / above / below adult range" for patients aged 18 and over only. **Children are never assessed with adult ranges**; age-specific pediatric references come with the pediatric module. BMI is computed by app code; WHO adult categories are shown only for adults.
+- **Permissions:** doctors write and finalize consultations. Nurses view consultations and record vitals. Medical assistants record and view vitals but not consultation notes. Receptionists see neither.
+- **Printing:** finalized consultations print or save as PDF via the Android print framework (no files written by the app). Entered-in-error diagnoses are excluded, and amendments are listed.
+- **Dashboard:** "Pending follow-ups" counts finalized consultations with a follow-up date from today, within the user's patient access.
+- **Deferred:** prescriptions inside consultations (Phase 5), attached documents (Phase 6), trend charts (Phase 9), a separate standalone clinical-notes table (consultation notes cover it for now).
