@@ -1,0 +1,100 @@
+package com.medinest.professional.feature.dashboard
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.medinest.professional.R
+import com.medinest.professional.core.designsystem.component.ErrorState
+import com.medinest.professional.core.designsystem.component.HeroCard
+import com.medinest.professional.core.designsystem.component.QuickAction
+import com.medinest.professional.core.designsystem.component.SectionHeading
+import com.medinest.professional.core.designsystem.component.SkeletonBlock
+import com.medinest.professional.core.designsystem.component.StatCard
+import com.medinest.professional.core.designsystem.theme.MediNestTheme
+import java.time.LocalTime
+
+/** Navigation callbacks are routes owned by the app shell. */
+data class DashboardActions(
+    val openPatients: () -> Unit = {},
+    val openCalendar: () -> Unit = {},
+    val openConsultation: () -> Unit = {},
+    val openAssistant: () -> Unit = {},
+)
+
+@Composable
+fun DashboardScreen(actions: DashboardActions, viewModel: DashboardViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    DashboardContent(state, actions)
+}
+
+@Composable
+internal fun DashboardContent(state: DashboardUiState, actions: DashboardActions) {
+    val s = MediNestTheme.spacing
+    val c = MediNestTheme.colors
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(s.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(s.lg),
+    ) {
+        Column {
+            Text(stringResource(greetingRes()), style = MediNestTheme.typography.titleMedium, color = MediNestTheme.scheme.onSurfaceVariant)
+            Text(stringResource(R.string.app_full_name), style = MediNestTheme.clinicalType.pageTitle)
+        }
+
+        HeroCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.todays_appointments), style = MediNestTheme.typography.titleSmall, color = Color.White)
+            Text("—", style = MediNestTheme.typography.displaySmall, color = Color.White)
+            Text(stringResource(R.string.appointments_pending_phase), style = MediNestTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+        }
+
+        when (state) {
+            DashboardUiState.Loading -> repeat(2) { SkeletonBlock() }
+            is DashboardUiState.Error -> ErrorState(state.message)
+            is DashboardUiState.Ready -> {
+                // Clinical counts are null until their tables exist (Phase 3+); "—" is shown, never a made-up number.
+                Row(horizontalArrangement = Arrangement.spacedBy(s.md)) {
+                    StatCard(stringResource(R.string.stat_total_patients), null, Icons.Filled.Person, c.iconChipBlue, Modifier.weight(1f))
+                    StatCard(stringResource(R.string.stat_new_patients), null, Icons.Filled.Add, c.iconChipOrange, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(s.md)) {
+                    StatCard(stringResource(R.string.stat_follow_ups), null, Icons.Filled.Refresh, c.critical, Modifier.weight(1f))
+                    StatCard(stringResource(R.string.audit_entries), state.auditEntryCount.toString(), Icons.Filled.List, c.iconChipGreen, Modifier.weight(1f))
+                }
+            }
+        }
+
+        SectionHeading(stringResource(R.string.quick_actions))
+        Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+            QuickAction(stringResource(R.string.qa_add_patient), Icons.Filled.Person, c.iconChipBlue, actions.openPatients, Modifier.weight(1f))
+            QuickAction(stringResource(R.string.qa_new_consult), Icons.Filled.Edit, c.iconChipGreen, actions.openConsultation, Modifier.weight(1f))
+            QuickAction(stringResource(R.string.nav_assistant), Icons.Filled.Star, c.iconChipPurple, actions.openAssistant, Modifier.weight(1f))
+            QuickAction(stringResource(R.string.nav_calendar), Icons.Filled.DateRange, c.iconChipOrange, actions.openCalendar, Modifier.weight(1f))
+        }
+    }
+}
+
+private fun greetingRes(): Int = when (LocalTime.now().hour) {
+    in 5..11 -> R.string.greeting_morning
+    in 12..16 -> R.string.greeting_afternoon
+    else -> R.string.greeting_evening
+}
