@@ -174,4 +174,47 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+/** v5 → v6: encrypted document metadata, extracted text, annotations and laboratory reports (Phase 6). Additive only. */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `medical_documents` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`category` TEXT NOT NULL, `mime_type` TEXT NOT NULL, `original_name` TEXT, `size_bytes` INTEGER NOT NULL, `sha256` TEXT NOT NULL, " +
+                "`storage_path` TEXT NOT NULL, `report_date` INTEGER, `page_count` INTEGER, `ocr_status` TEXT NOT NULL, `notes` TEXT, " +
+                "`is_archived` INTEGER NOT NULL, `uploaded_at` INTEGER NOT NULL, `uploaded_by` TEXT, PRIMARY KEY(`id`), " +
+                fk("patient_id", "patients") + ", " + fk("uploaded_by", "staff_users") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_medical_documents_patient_id_uploaded_at` ON `medical_documents` (`patient_id`, `uploaded_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_medical_documents_uploaded_by` ON `medical_documents` (`uploaded_by`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_medical_documents_category` ON `medical_documents` (`category`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `document_text` (`document_id` TEXT NOT NULL, `page` INTEGER NOT NULL, `content` TEXT NOT NULL, " +
+                "`method` TEXT NOT NULL, `extracted_at` INTEGER NOT NULL, PRIMARY KEY(`document_id`, `page`), " + fk("document_id", "medical_documents") + ")",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `document_annotations` (`id` TEXT NOT NULL, `document_id` TEXT NOT NULL, `page` INTEGER, `note` TEXT NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, `created_by` TEXT, PRIMARY KEY(`id`), " + fk("document_id", "medical_documents") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_document_annotations_document_id` ON `document_annotations` (`document_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `lab_reports` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `document_id` TEXT, `report_date` INTEGER NOT NULL, " +
+                "`lab_name` TEXT, `category` TEXT NOT NULL, `status` TEXT NOT NULL, `verified_at` INTEGER, `verified_by` TEXT, " +
+                "`created_at` INTEGER NOT NULL, `created_by` TEXT, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ", " + fk("document_id", "medical_documents") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_reports_patient_id_report_date` ON `lab_reports` (`patient_id`, `report_date`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_reports_document_id` ON `lab_reports` (`document_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `lab_results` (`id` TEXT NOT NULL, `report_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `test_name` TEXT NOT NULL, " +
+                "`test_name_normalized` TEXT NOT NULL, `value_text` TEXT NOT NULL, `value_num` REAL, `unit` TEXT NOT NULL, `ref_low` REAL, `ref_high` REAL, " +
+                "`ref_text` TEXT NOT NULL, `lab_flag` TEXT NOT NULL, `source` TEXT NOT NULL, `source_page` INTEGER, `raw_line` TEXT, PRIMARY KEY(`id`), " +
+                fk("report_id", "lab_reports") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_results_report_id` ON `lab_results` (`report_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_lab_results_test_name_normalized` ON `lab_results` (`test_name_normalized`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
