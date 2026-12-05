@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window-level theme only; all UI colors come from Compose theme tokens. -->
+    <style name="Theme.MediNest" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+    <color name="window_background">#F7F9FC</color>
+    <color name="launcher_background">#101C2C</color>
+</resources>

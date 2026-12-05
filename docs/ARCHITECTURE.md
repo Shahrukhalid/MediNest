@@ -1,0 +1,83 @@
+# MediNest Professional — Architecture (Phase 1)
+
+## 1. Repository assessment (5 Dec 2026)
+- Repo contained only governance files (README, CONTRIBUTING, CODEOWNERS, AI-attribution hook and CI check, AI-tool rule files). **No Android code existed**, so the project was initialised from scratch; all governance files were kept unchanged.
+- Build environment: the development sandbox cannot reach Google Maven or Maven Central, so **builds run on GitHub Actions** (`.github/workflows/android-build.yml`). That job is the authoritative build status.
+
+## 2. Stack and versions (stable, mutually compatible)
+| Area | Choice | Version |
+|---|---|---|
+| Build | AGP / Gradle wrapper | 8.7.3 / 8.11.1 |
+| Language | Kotlin (+ Compose compiler plugin), JVM 17 | 2.0.21 |
+| UI | Compose BOM, Material 3 | 2024.12.01 |
+| DI | Hilt (KSP) | 2.52 |
+| DB | Room (KSP, schemas exported to `app/schemas`) | 2.6.1 |
+| Prefs | DataStore Preferences | 1.1.1 |
+| Nav | Navigation Compose | 2.8.5 |
+| Tests | JUnit4, MockK, coroutines-test, Compose UI test | — |
+
+SDK: min 26, target/compile 35. Later phases add WorkManager, Lottie, Vico, Retrofit/OkHttp, SQLCipher, ML Kit OCR, biometric — each only when its phase starts.
+
+## 3. Layers and packages
+Single `:app` module for now, organised so each package can become a Gradle module without code changes:
+
+```
+com.medinest.professional
+├─ core/
+│  ├─ designsystem/  theme tokens + reusable components (no business logic)
+│  ├─ model/         shared domain models (pure Kotlin)
+│  ├─ domain/        use cases, permission policy           (Phase 2+)
+│  ├─ data/          repositories (single access path to data)
+│  ├─ database/      Room entities, DAOs, migrations
+│  ├─ security/      Keystore, encryption, session lock     (Phase 2/12)
+│  ├─ network/       HTTP clients                           (Phase 10)
+│  └─ di/            Hilt modules
+├─ feature/<name>/   Screen (stateless UI) + ViewModel (state) per feature
+└─ ui/               app shell, navigation, shared screens
+```
+Rules: Composables render state and emit events only. ViewModels expose `StateFlow<UiState>` with explicit Loading / Ready / Error. Repositories are the only code that touches DAOs/DataStore. Role-based permission checks live in domain use cases and are re-checked in repositories (Phase 2).
+
+Planned module split (when build time warrants it): `:core:designsystem`, `:core:database`, `:core:security`, `:core:ai`, `:feature:*`.
+
+## 4. Design system
+Reference datasheets: `docs/design/*.png` (owner-supplied). The tokens and components below follow them.
+
+All values live in `core/designsystem/theme`; screens access them only via `MediNestTheme.*`.
+- **Colors:** brand palette from the spec mapped to Material 3 light and dark schemes, plus `MediNestExtendedColors` for success / warning / info / critical, AI-generated content, glass, neumorphic shadows and brutalist borders. Status colors are always paired with an icon or label.
+- **Typography:** Plus Jakarta Sans, bundled in `res/font` (latin subset; OFL licence in `docs/licenses`). Scale from the reference: H1 32/40 Bold, H2 24/32 Semibold/Bold, Body 16/24 Regular, Caption 14/20 Medium. Clinical roles: `pageTitle`, `sectionHeading`, `patientName`, `medicalValue` (tabular figures), `medicalUnit`, `fieldLabel`, `document`.
+- **Spacing/shape/depth:** 4dp grid, 48dp minimum touch targets, rounded shapes 6–30dp.
+- **Style languages, applied selectively:**
+  - *Glassmorphism* `GlassPanel` — headers, overlays, hero areas, bottom bar.
+  - *Neumorphism* `NeuCard`, `StatTile` — read-mostly statistic and settings surfaces.
+  - *Neubrutalism* `BrutalButton` — one primary action per screen.
+- **Reference components:** `MediNestButton` (teal gradient primary, outlined secondary, coral critical pills), `StatusChip` (Healthy / Follow-up / Critical, always icon + text), `StatCard` with an icon badge, `HeroCard` teal gradient, `QuickAction`.
+- **States:** `EmptyState`, `ErrorState`, `SkeletonBlock`; `AiGeneratedBadge` marks AI drafts.
+- **Themes:** Light / Dark / System, persisted in DataStore, switchable in Settings.
+- **Motion:** `LocalReducedMotion` follows the system animator scale; all animation must check it.
+
+## 5. Database plan (Room = source of truth)
+UUID string primary keys, `created_at` / `created_by` / `updated_at` / `updated_by` on clinical tables, foreign keys with indexes, no destructive migrations. Version 1 ships `audit_logs` (append-only). Each phase adds its tables with a numbered migration and a migration test.
+
+| Phase | Tables |
+|---|---|
+| 2 | clinics, staff_users, staff_roles, staff_patient_access, sessions |
+| 3 | patients, patient_contacts, patient_allergies, medical_conditions, consent_records |
+| 4 | clinical_encounters, encounter_amendments, clinical_notes, diagnoses, vital_signs |
+| 5 | medications, prescriptions, prescription_items |
+| 6 | medical_documents (metadata only; encrypted files in app-private storage), lab_reports, lab_results |
+| 7 | feeding_logs, sleep_logs, growth_measurements, digestion_logs, vaccinations, milestones |
+| 8 | appointments, reminders |
+| 10–11 | ai_conversations, ai_messages, ai_analyses (separate from clinician-confirmed data) |
+
+Finalised encounters are immutable; changes create `encounter_amendments` rows plus an audit entry.
+
+## 6. Security architecture
+- **At rest:** SQLCipher-encrypted Room DB (Phase 12; tracked as a known gap until then). The DB passphrase is random, wrapped by an AES-GCM key held in Android Keystore. The Keystore protects the key, not the data. Documents are encrypted per file with AES-GCM (Jetpack Security / Tink).
+- **Access:** local staff accounts with salted PBKDF2/Argon2 PIN or password hashes, role-based permission policy, automatic session lock, optional biometric unlock (Phase 2).
+- **Leak prevention:** `allowBackup=false` and data-extraction rules exclude all data from Android cloud backup and device transfer. Release builds strip verbose logging. No analytics or crash SDKs.
+- **AI:** off by default, needs explicit consent, minimum-necessary context, and goes only through a server-side proxy holding the OpenRouter key (Phase 10). No API key ever ships in the APK or the repo.
+- **Backups:** encrypted with a user passphrase-derived key and integrity-checked (Phase 12).
+- No HIPAA or GDPR compliance is claimed.
+
+## 7. Roadmap
+Phases 1–13 as in the spec; each ends with a build-verified PR and a phase report.

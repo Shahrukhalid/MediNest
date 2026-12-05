@@ -1,0 +1,149 @@
+package com.medinest.professional.core.designsystem.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.medinest.professional.core.designsystem.theme.MediNestTheme
+
+private val Pill = RoundedCornerShape(50)
+
+enum class ButtonKind { Primary, Secondary, Critical }
+
+/** Pill buttons from the reference design: teal gradient primary, outlined secondary, coral critical. */
+@Composable
+fun MediNestButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    kind: ButtonKind = ButtonKind.Primary,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+) {
+    val c = MediNestTheme.colors
+    val scheme = MediNestTheme.scheme
+    val (bg, fg) = when {
+        !enabled -> Modifier.background(scheme.surfaceVariant, Pill) to scheme.onSurfaceVariant
+        kind == ButtonKind.Primary -> Modifier.background(Brush.horizontalGradient(listOf(c.heroStart, c.heroEnd)), Pill) to Color.White
+        kind == ButtonKind.Secondary -> Modifier.border(1.5.dp, scheme.secondary, Pill) to scheme.secondary
+        else -> Modifier.background(scheme.tertiary.copy(alpha = 0.18f), Pill) to c.critical
+    }
+    Row(
+        modifier
+            .defaultMinSize(minHeight = MediNestTheme.spacing.minTouchTarget)
+            .clip(Pill)
+            .then(bg)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
+        Text(text, style = MediNestTheme.typography.labelLarge, color = fg)
+    }
+}
+
+enum class ClinicalStatus { Healthy, FollowUp, Critical, Info }
+
+/** Status chip: color is always paired with an icon and text (never color alone). */
+@Composable
+fun StatusChip(label: String, status: ClinicalStatus, modifier: Modifier = Modifier) {
+    val c = MediNestTheme.colors
+    val (fg, bg, icon) = when (status) {
+        ClinicalStatus.Healthy -> Triple(c.success, c.successContainer, Icons.Filled.CheckCircle)
+        ClinicalStatus.FollowUp -> Triple(c.warning, c.warningContainer, Icons.Filled.Info)
+        ClinicalStatus.Critical -> Triple(c.critical, c.criticalContainer, Icons.Filled.Warning)
+        ClinicalStatus.Info -> Triple(c.info, c.infoContainer, Icons.Filled.Info)
+    }
+    Row(
+        modifier.background(bg, Pill).padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
+        Text(label, style = MediNestTheme.typography.labelMedium, color = MediNestTheme.scheme.onSurface)
+    }
+}
+
+/** Small rounded icon tile used on stat cards and quick actions. */
+@Composable
+fun IconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Int = 36) {
+    Box(
+        modifier.size(size.dp).background(tint.copy(alpha = 0.16f), RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = tint, modifier = Modifier.size((size * 0.55f).dp)) }
+}
+
+/**
+ * Statistic card from the reference: icon badge, large value, caption.
+ * [value] must come from application calculations on local records; pass null when unavailable.
+ */
+@Composable
+fun StatCard(label: String, value: String?, icon: ImageVector, tint: Color, modifier: Modifier = Modifier) {
+    NeuCard(modifier) {
+        IconBadge(icon, tint)
+        Text(
+            value ?: "—",
+            style = MediNestTheme.clinicalType.medicalValue,
+            color = MediNestTheme.scheme.onSurface,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Text(label, style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+    }
+}
+
+/** Teal gradient hero card (e.g. "Today's Appointments"). */
+@Composable
+fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = MediNestTheme.colors
+    Column(
+        modifier
+            .clip(MediNestTheme.shapes.large)
+            .background(Brush.linearGradient(listOf(c.heroStart, c.heroEnd)))
+            .padding(20.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun QuickAction(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .clip(MediNestTheme.shapes.medium)
+            .background(MediNestTheme.scheme.surface)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(40.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Text(label, style = MediNestTheme.typography.labelSmall, textAlign = TextAlign.Center, color = MediNestTheme.scheme.onSurface)
+    }
+}
