@@ -78,7 +78,7 @@ internal fun DashboardContent(state: DashboardUiState, actions: DashboardActions
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(s.md)) {
                     StatCard(stringResource(R.string.stat_follow_ups), state.pendingFollowUps?.toString(), Icons.Filled.Refresh, c.critical, Modifier.weight(1f))
-                    StatCard(stringResource(R.string.audit_entries), state.auditEntryCount.toString(), Icons.Filled.List, c.iconChipGreen, Modifier.weight(1f))
+                    StatCard(stringResource(R.string.stat_ai_drafts), state.aiDraftsToReview?.toString(), Icons.Filled.List, c.iconChipPurple, Modifier.weight(1f))
                 }
             }
         }

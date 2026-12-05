@@ -1,0 +1,12 @@
+{
+  "name": "medinest-ai-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Server-side proxy that keeps the OpenRouter API key out of the MediNest app",
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}

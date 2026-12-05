@@ -163,6 +163,7 @@ class PatientProfileViewModel @Inject constructor(
         (if (canViewClinical) repo.observeConditions(patientId) else flowOf(emptyList())).asLoadState(viewModelScope, "Could not load conditions.")
     val timeline: StateFlow<LoadState<List<TimelineEntry>>> = repo.observeTimeline(patientId).asLoadState(viewModelScope, "Could not load history.")
     val canBook = session?.has(Permission.MANAGE_APPOINTMENTS) == true
+    val canUseAi = session?.has(Permission.USE_AI) == true
     val appointments: StateFlow<LoadState<List<com.medinest.professional.core.model.Appointment>>> =
         kotlinx.coroutines.flow.flow { emitAll(appointmentRepo.observeForPatient(patientId)) }.asLoadState(viewModelScope, "Could not load appointments.")
     private val _zone = MutableStateFlow(java.time.ZoneId.systemDefault())

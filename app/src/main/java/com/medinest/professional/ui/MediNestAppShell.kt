@@ -23,6 +23,8 @@ import com.medinest.professional.feature.documents.LabReportScreen
 import com.medinest.professional.feature.calendar.AppointmentEditorScreen
 import com.medinest.professional.feature.calendar.CalendarScreen
 import com.medinest.professional.feature.analytics.ClinicAnalyticsScreen
+import com.medinest.professional.feature.ai.AiSettingsScreen
+import com.medinest.professional.feature.ai.AssistantScreen
 import com.medinest.professional.feature.analytics.PatientTrendsScreen
 import com.medinest.professional.feature.prescription.PrescriptionScreen
 import androidx.compose.material3.Icon
@@ -68,10 +70,7 @@ private const val CATALOG_ROUTE = "catalog"
 private const val PATIENT_NEW = "patients/new"
 private const val STAFF_ROUTE = "staff"
 
-/** Routes reached from inside screens rather than the bottom bar. */
-private enum class PendingRoute(val route: String, @StringRes val label: Int, val phase: Int) {
-    ASSISTANT("assistant", R.string.nav_assistant, 10),
-}
+private const val AI_SETTINGS_ROUTE = "ai-settings"
 
 @Composable
 fun MediNestAppShell(session: Session) {
@@ -117,7 +116,7 @@ fun MediNestAppShell(session: Session) {
                             },
                             openCalendar = { nav.navigateTopLevel(TopLevelDestination.CALENDAR) },
                             openConsultation = { nav.navigateTopLevel(TopLevelDestination.PATIENTS) },
-                            openAssistant = { nav.navigate(PendingRoute.ASSISTANT.route) },
+                            openAssistant = { nav.navigate("assistant") },
                         ),
                     )
                 }
@@ -127,6 +126,7 @@ fun MediNestAppShell(session: Session) {
                         openClinic = { nav.navigate(CLINIC_ROUTE) },
                         openStaff = { nav.navigate(STAFF_ROUTE) },
                         openCatalog = { nav.navigate(CATALOG_ROUTE) },
+                        openAiSettings = { nav.navigate(AI_SETTINGS_ROUTE) },
                     )
                 }
                 composable(TopLevelDestination.PATIENTS.route) {
@@ -152,6 +152,7 @@ fun MediNestAppShell(session: Session) {
                         bookAppointment = { pid -> nav.navigate("appointments/new?patientId=$pid") },
                         openAppointment = { id -> nav.navigate("appointment/$id") },
                         openTrends = { id -> nav.navigate("patient/$id/trends") },
+                        openAssistant = { id -> nav.navigate("assistant?patientId=$id") },
                     )
                 }
                 composable(TopLevelDestination.ANALYTICS.route) { ClinicAnalyticsScreen() }
@@ -192,9 +193,11 @@ fun MediNestAppShell(session: Session) {
                 }
                 composable(CLINIC_ROUTE) { ClinicSettingsScreen() }
                 if (session.has(Permission.MANAGE_STAFF)) composable(STAFF_ROUTE) { StaffScreen() }
-                PendingRoute.entries.forEach { r ->
-                    composable(r.route) { PendingFeatureScreen(title = stringResource(r.label), phase = r.phase) }
-                }
+                composable(
+                    "assistant?patientId={patientId}",
+                    arguments = listOf(navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                ) { AssistantScreen() }
+                composable(AI_SETTINGS_ROUTE) { AiSettingsScreen() }
                 TopLevelDestination.entries.filter { it.plannedPhase != null }.forEach { dest ->
                     composable(dest.route) {
                         PendingFeatureScreen(title = stringResource(dest.label), phase = dest.plannedPhase!!)

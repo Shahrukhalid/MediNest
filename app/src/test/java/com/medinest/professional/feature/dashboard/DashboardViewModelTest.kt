@@ -36,6 +36,10 @@ class DashboardViewModelTest {
         every { observeRange(any(), any()) } returns flowOf(emptyList())
     }
 
+    private fun aiRepo() = mockk<com.medinest.professional.core.data.AiRepository> {
+        every { observePendingDrafts() } returns flowOf(1)
+    }
+
     private fun clinical() = mockk<com.medinest.professional.core.data.ClinicalRepository> {
         every { observePendingFollowUps(any()) } returns flowOf(2)
     }
@@ -43,15 +47,15 @@ class DashboardViewModelTest {
     @Test
     fun exposesCountFromDatabase() = runTest(dispatcher) {
         val dao = mockk<AuditLogDao> { every { observeCount() } returns flowOf(7) }
-        val vm = DashboardViewModel(dao, patients(emptyList()), clinical(), appts())
+        val vm = DashboardViewModel(dao, patients(emptyList()), clinical(), appts(), aiRepo())
         backgroundScope.launch { vm.state.collect {} }
-        assertEquals(DashboardUiState.Ready(7, 0, 0, 2, 0), vm.state.value)
+        assertEquals(DashboardUiState.Ready(7, 0, 0, 2, 0, 1), vm.state.value)
     }
 
     @Test
     fun databaseFailureShowsErrorNotFakeData() = runTest(dispatcher) {
         val dao = mockk<AuditLogDao> { every { observeCount() } returns flow { throw IllegalStateException("disk") } }
-        val vm = DashboardViewModel(dao, patients(emptyList()), clinical(), appts())
+        val vm = DashboardViewModel(dao, patients(emptyList()), clinical(), appts(), aiRepo())
         backgroundScope.launch { vm.state.collect {} }
         assertTrue(vm.state.value is DashboardUiState.Error)
     }

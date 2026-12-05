@@ -1,0 +1,231 @@
+package com.medinest.professional.feature.ai
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.medinest.professional.R
+import com.medinest.professional.core.designsystem.component.AiGeneratedBadge
+import com.medinest.professional.core.designsystem.component.ButtonKind
+import com.medinest.professional.core.designsystem.component.ClinicalStatus
+import com.medinest.professional.core.designsystem.component.ErrorState
+import com.medinest.professional.core.designsystem.component.FormField
+import com.medinest.professional.core.designsystem.component.GlassPanel
+import com.medinest.professional.core.designsystem.component.MediNestButton
+import com.medinest.professional.core.designsystem.component.NeuCard
+import com.medinest.professional.core.designsystem.component.PasswordField
+import com.medinest.professional.core.designsystem.component.SectionHeading
+import com.medinest.professional.core.designsystem.component.StatusChip
+import com.medinest.professional.core.designsystem.theme.MediNestTheme
+import com.medinest.professional.core.model.AiRole
+import com.medinest.professional.core.model.AnalysisStatus
+import com.medinest.professional.core.model.ContextCategory
+import com.medinest.professional.core.model.QuickAction
+import com.medinest.professional.feature.consultation.DATE_TIME
+
+@Composable
+fun AiSettingsScreen(vm: AiSettingsViewModel = hiltViewModel()) {
+    val st by vm.settings.collectAsStateWithLifecycle()
+    val models by vm.models.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
+    val usage by vm.usage.collectAsStateWithLifecycle()
+    var enabled by remember(st) { mutableStateOf(st.enabled) }
+    var url by remember(st) { mutableStateOf(st.baseUrl) }
+    var model by remember(st) { mutableStateOf(st.model) }
+    var fallbacks by remember(st) { mutableStateOf(st.fallbackModels.toSet()) }
+    var token by remember { mutableStateOf("") }
+    val sp = MediNestTheme.spacing
+
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
+        Text(stringResource(R.string.ai_settings), style = MediNestTheme.clinicalType.pageTitle)
+        Text(stringResource(R.string.ai_privacy_summary), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        if (!vm.canConfigure) ErrorState(stringResource(R.string.ai_admin_only))
+        if (vm.canConfigure) {
+        GlassPanel(Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(sp.sm)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.ai_enable), Modifier.weight(1f), style = MediNestTheme.typography.titleSmall)
+                    Switch(enabled, { enabled = it })
+                }
+                FormField(stringResource(R.string.ai_proxy_url), url, { url = it })
+                PasswordField(stringResource(if (st.hasToken) R.string.ai_token_replace else R.string.ai_token), token, { token = it })
+                if (st.hasToken) TextButton(onClick = vm::clearToken) { Text(stringResource(R.string.ai_token_clear)) }
+                MediNestButton(stringResource(R.string.ai_load_models), { vm.loadModels() }, kind = ButtonKind.Secondary)
+                if (models.isNotEmpty()) {
+                    Text(stringResource(R.string.ai_default_model), style = MediNestTheme.clinicalType.fieldLabel)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        models.forEach { m -> FilterChip(model == m.id, { model = m.id }, { Text(m.name + if (m.free) " · free" else "") }) }
+                    }
+                    Text(stringResource(R.string.ai_fallbacks), style = MediNestTheme.clinicalType.fieldLabel)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        models.filter { it.id != model }.forEach { m -> FilterChip(m.id in fallbacks, { fallbacks = if (m.id in fallbacks) fallbacks - m.id else fallbacks + m.id }, { Text(m.name) }) }
+                    }
+                } else if (model.isNotBlank()) Text(stringResource(R.string.ai_current_model, model), style = MediNestTheme.typography.bodySmall)
+                Text(stringResource(R.string.ai_model_note), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+            }
+        }
+        message?.let { StatusChip(it, if (it == "Saved") ClinicalStatus.Healthy else ClinicalStatus.Info) }
+        MediNestButton(stringResource(R.string.save), { vm.save(enabled, url, model, fallbacks.toList(), token); token = "" }, Modifier.fillMaxWidth())
+        Text(stringResource(R.string.ai_usage, usage.first, usage.second), style = MediNestTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun TypingIndicator() {
+    if (MediNestTheme.reducedMotion) {
+        Text("…")
+    } else {
+        val t = rememberInfiniteTransition(label = "typing")
+        val a by t.animateFloat(0.3f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "dots")
+        Text("● ● ●", Modifier.alpha(a), color = MediNestTheme.colors.aiGenerated)
+    }
+}
+
+@Composable
+fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
+    val st by vm.state.collectAsStateWithLifecycle()
+    val messages by vm.messages.collectAsStateWithLifecycle()
+    val consent by vm.consent.collectAsStateWithLifecycle()
+    val patient by vm.patient.collectAsStateWithLifecycle()
+    val drafts by vm.drafts.collectAsStateWithLifecycle()
+    var input by remember { mutableStateOf("") }
+    var consentDialog by remember { mutableStateOf(false) }
+    val sp = MediNestTheme.spacing
+
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
+        Text(stringResource(R.string.nav_assistant), style = MediNestTheme.clinicalType.pageTitle)
+        if (!vm.canUse) ErrorState(stringResource(R.string.ai_no_permission))
+        if (vm.canUse) {
+        GlassPanel(Modifier.fillMaxWidth()) {
+            if (vm.patientId == null) Text(stringResource(R.string.ai_general_mode), style = MediNestTheme.typography.bodySmall)
+            else {
+                Text(patient?.let { "${it.fullName} · ${it.displayId}" } ?: "…", style = MediNestTheme.typography.titleSmall)
+                Text(stringResource(R.string.ai_identifiers_note), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = sp.xs)) {
+                    StatusChip(
+                        stringResource(when (consent) { true -> R.string.ai_consent_yes; false -> R.string.ai_consent_withdrawn; null -> R.string.ai_consent_none }),
+                        if (consent == true) ClinicalStatus.Healthy else ClinicalStatus.FollowUp,
+                    )
+                    TextButton(onClick = { consentDialog = true }) { Text(stringResource(R.string.ai_record_consent)) }
+                }
+                Text(stringResource(R.string.ai_share_categories), style = MediNestTheme.clinicalType.fieldLabel)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ContextCategory.entries.forEach { c -> FilterChip(c in st.categories, { vm.toggle(c) }, { Text(c.label) }) }
+                }
+                TextButton(onClick = vm::preview) { Text(stringResource(R.string.ai_preview)) }
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            QuickAction.entries.filter { vm.patientId != null || !it.needsPatient }.forEach { a ->
+                FilterChip(false, { if (a == QuickAction.TERM) input = a.prompt else vm.quick(a) }, { Text(a.label) }, enabled = !st.busy)
+            }
+        }
+
+        messages.forEach { m ->
+            NeuCard(Modifier.fillMaxWidth()) {
+                if (m.role == AiRole.ASSISTANT) {
+                    AiGeneratedBadge()
+                    Text(m.content, style = MediNestTheme.clinicalType.document, modifier = Modifier.padding(top = 6.dp))
+                    Text(listOfNotNull(m.model, m.usage?.let { "${it.promptTokens}+${it.completionTokens} tokens" }, DATE_TIME.format(m.createdAt)).joinToString(" · "),
+                        style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                    if (m.sources.isNotEmpty()) {
+                        var open by remember(m.id) { mutableStateOf(false) }
+                        TextButton(onClick = { open = !open }) { Text(stringResource(R.string.ai_sources, m.sources.size)) }
+                        if (open) m.sources.forEach { s -> Text("• ${s.kind}: ${s.description}${s.date?.let { " ($it)" } ?: ""}", style = MediNestTheme.typography.labelSmall) }
+                    }
+                    if (vm.patientId != null) TextButton(onClick = { vm.saveDraft(m.id) }) { Text(stringResource(R.string.ai_save_draft)) }
+                } else {
+                    Text(stringResource(R.string.ai_you), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.primary)
+                    Text(m.content, style = MediNestTheme.typography.bodyMedium)
+                }
+            }
+        }
+        if (st.busy) NeuCard(Modifier.fillMaxWidth()) {
+            AiGeneratedBadge()
+            if (st.streaming.isEmpty()) TypingIndicator() else Text(st.streaming, style = MediNestTheme.clinicalType.document)
+            TextButton(onClick = vm::stop) { Text(stringResource(R.string.ai_stop)) }
+        }
+        st.error?.let { ErrorState(it) }
+        st.info?.let { StatusChip(it, ClinicalStatus.Info) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.ai_ask)) }, shape = MediNestTheme.shapes.medium)
+            MediNestButton(stringResource(R.string.ai_send), { vm.send(input); input = "" }, enabled = !st.busy && input.isNotBlank())
+        }
+        Text(stringResource(R.string.ai_disclaimer), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+
+        if (vm.patientId != null && drafts.isNotEmpty()) {
+            SectionHeading(stringResource(R.string.ai_drafts))
+            drafts.forEach { d ->
+                NeuCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AiGeneratedBadge()
+                        Text("", Modifier.weight(1f))
+                        StatusChip(d.status.name.lowercase() + (d.reviewedByName?.let { " · $it" } ?: ""), when (d.status) { AnalysisStatus.APPROVED -> ClinicalStatus.Healthy; AnalysisStatus.REJECTED -> ClinicalStatus.Critical; else -> ClinicalStatus.FollowUp })
+                    }
+                    Text(d.content.take(600) + if (d.content.length > 600) "…" else "", style = MediNestTheme.typography.bodySmall)
+                    if (vm.canReview && d.status == AnalysisStatus.DRAFT) Row {
+                        TextButton(onClick = { vm.review(d.id, true) }) { Text(stringResource(R.string.ai_approve)) }
+                        TextButton(onClick = { vm.review(d.id, false) }) { Text(stringResource(R.string.ai_reject)) }
+                    }
+                }
+            }
+        }
+        }
+    }
+
+    st.preview?.let { p ->
+        AlertDialog(
+            onDismissRequest = vm::dismiss,
+            title = { Text(stringResource(R.string.ai_preview)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(p.text.ifBlank { stringResource(R.string.ai_nothing_selected) }, style = MediNestTheme.typography.bodySmall,
+                        modifier = Modifier.background(MediNestTheme.scheme.surfaceVariant).padding(8.dp))
+                    Text(stringResource(R.string.ai_sources, p.sources.size), style = MediNestTheme.typography.labelSmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = vm::dismiss) { Text(stringResource(R.string.ok)) } },
+        )
+    }
+    if (consentDialog) {
+        var notes by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { consentDialog = false },
+            title = { Text(stringResource(R.string.ai_record_consent)) },
+            text = { Column { Text(stringResource(R.string.ai_consent_body)); FormField(stringResource(R.string.field_notes), notes, { notes = it }) } },
+            confirmButton = { TextButton(onClick = { vm.recordConsent(true, notes); consentDialog = false }) { Text(stringResource(R.string.ai_consent_given)) } },
+            dismissButton = { TextButton(onClick = { vm.recordConsent(false, notes); consentDialog = false }) { Text(stringResource(R.string.ai_consent_refused)) } },
+        )
+    }
+}
