@@ -165,3 +165,26 @@ Phases 1–13 as in the spec; each ends with a build-verified PR and a phase rep
 - **Visibility:** patient appointments follow patient access (non-admin doctors see their own and granted patients, or appointments where they are the practitioner). Patient-less reminders are visible only to their creator and practitioner. Booking needs MANAGE_APPOINTMENTS (all roles except none).
 - **Reminders:** offline WorkManager jobs post a local notification (lock-screen version hides patient details; Android 13+ notification permission requested on the calendar screen). Cancelling or completing removes the reminder; rescheduling moves it. A `TIMEZONE_CHANGED`/`TIME_SET` receiver recomputes delays from the stored instants.
 - **Views:** day, week, month (grid with counts) and 30-day agenda. Booking is available from the calendar and from the patient's Appointments tab, and the dashboard shows today's scheduled count.
+
+## 15. Phase 9 — clinical analytics and charts (implemented)
+- **Engine** (`core/model/Analytics.kt`): pure, unit-tested functions.
+  - Bucket means (day / ISO week / month in the clinic timezone).
+  - Count buckets with explicit zeros for empty periods.
+  - Min / max / mean / first / last / change.
+  - Sleep minutes per day, split at local midnight.
+  - Top-N by normalized name.
+  - Nothing is interpolated or estimated; empty input gives empty output.
+- **Data access** (`AnalyticsDao`): raw rows only, scoped with the same patient-access rule as the directory.
+- **Patient trends** (profile → *Trends and charts*):
+  - **Metrics:** weight (vital signs + growth measurements), blood pressure (systolic/diastolic), heart rate, temperature, SpO₂, respiratory rate, verified lab results per test, feeding frequency, sleep per day, consultations.
+  - **Range:** 7 d, 30 d, 90 d, 1 y, all, or custom.
+  - **Granularity:** each value, daily, weekly or monthly.
+  - **Lab series:** keep a single unit (others are counted and excluded, never converted) and shade the reference interval printed on the latest report.
+  - A medication history timeline is shown below.
+- **Clinic analytics** (Analytics tab):
+  - **Counts:** consultations, prescriptions and new patients per month (12 months), appointments by status, top recorded diagnoses, age bands and sex.
+  - **Who sees what:** clinical metrics need clinical permission. Non-admin doctors see their assigned patients only.
+  - **Audit:** views of these screens are logged.
+- **Charts:** custom Compose Canvas line and bar charts (no extra dependency) with tap-to-read tooltips, legends, units, axis labels, an optional reference band, and draw animation that respects reduced motion.
+- **PDF export:** the print framework renders charts (vector polylines) plus statistics and the full data table, with sources stated. `TextDocumentPrinter` now accepts `PrintBlock.Text` and `PrintBlock.Chart`.
+- **AI** may explain these numbers in Phase 10 but never produces or alters them.

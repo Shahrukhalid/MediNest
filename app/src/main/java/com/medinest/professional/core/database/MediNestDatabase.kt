@@ -14,6 +14,7 @@ import com.medinest.professional.core.database.dao.MedicationDao
 import com.medinest.professional.core.database.dao.DocumentDao
 import com.medinest.professional.core.database.dao.PediatricDao
 import com.medinest.professional.core.database.dao.AppointmentDao
+import com.medinest.professional.core.database.dao.AnalyticsDao
 import com.medinest.professional.core.database.entity.AppointmentEntity
 import com.medinest.professional.core.database.entity.DigestionLogEntity
 import com.medinest.professional.core.database.entity.FeedingLogEntity
@@ -70,6 +71,7 @@ abstract class MediNestDatabase : RoomDatabase() {
     abstract fun documentDao(): DocumentDao
     abstract fun pediatricDao(): PediatricDao
     abstract fun appointmentDao(): AppointmentDao
+    abstract fun analyticsDao(): AnalyticsDao
 
     companion object {
         const val NAME = "medinest.db"
