@@ -92,3 +92,13 @@ Phases 1–13 as in the spec; each ends with a build-verified PR and a phase rep
 - **Database v2:** `clinics`, `staff_users` (unique username, FK to clinic, RESTRICT on delete). Migration 1→2 is additive and tested on an emulator in CI.
 - **Scope note:** this is single-device, multi-account access control. It is not secure multi-device collaboration; that needs server-side identity (future sync work).
 - **Deferred:** biometric unlock and database encryption (Phase 12), clinic logo upload (Phase 6 file storage).
+
+## 9. Phase 3 — patients (implemented)
+- **Database v3:** `patients` (per-clinic sequential number shown as `MN-000123`, normalized name, phone digits, DOB as epoch day, archive flag; never hard-deleted), `patient_contacts`, `patient_allergies`, `medical_conditions`, `staff_patient_access`, `consent_records`. Migration 2→3 is additive.
+- **Access:** every role with demographics permission sees clinic patients, **except non-admin doctors**, who see only patients they are responsible for or were granted (`staff_patient_access`). A doctor who registers a patient for a colleague keeps access. Allergies and conditions require clinical permissions, so receptionists can't see them. Allergies can be recorded by doctors and nurses; conditions by doctors.
+- **Duplicate warnings:** same name + DOB, similar name (edit distance ≤ 2 or reordered words) + DOB, same phone, or same name. Nothing is saved until the user explicitly confirms "Register as new patient". Records are never merged. Matches the user may not open show only their ID.
+- **Directory:** search by name (accent- and case-insensitive), patient ID (`MN-000123`, `mn123`, `123`) or phone digits. Filters: children/adults, sex. Sort: name, newest, ID. All parameters are bound in SQL, never concatenated.
+- **Profile:** header (age in days/months/years for children), overview, clinical tab (allergies, conditions), history tab (audit timeline, including record views), records tab (pending later phases).
+- **Audit:** create, update, view, allergy and condition changes, and access grants are logged against the patient.
+- **Dashboard:** total patients and new in last 30 days computed from records the user can see.
+- **Deferred:** patient photos (Phase 6 encrypted file storage), archive UI, access-grant UI (repository method exists), consent capture UI (Phase 10 for AI sharing).

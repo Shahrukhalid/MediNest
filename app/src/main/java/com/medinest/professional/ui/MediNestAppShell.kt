@@ -11,6 +11,11 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.medinest.professional.feature.patients.PatientDirectoryScreen
+import com.medinest.professional.feature.patients.PatientFormScreen
+import com.medinest.professional.feature.patients.PatientProfileScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -43,13 +48,14 @@ import com.medinest.professional.ui.common.PendingFeatureScreen
 
 enum class TopLevelDestination(val route: String, @StringRes val label: Int, val icon: ImageVector, val plannedPhase: Int?) {
     DASHBOARD("dashboard", R.string.nav_dashboard, Icons.Filled.Home, null),
-    PATIENTS("patients", R.string.nav_patients, Icons.Filled.Person, 3),
+    PATIENTS("patients", R.string.nav_patients, Icons.Filled.Person, null),
     CALENDAR("calendar", R.string.nav_calendar, Icons.Filled.DateRange, 8),
     ANALYTICS("analytics", R.string.nav_analytics, Icons.Filled.Star, 9),
     MORE("more", R.string.nav_more, Icons.Filled.Settings, null),
 }
 
 private const val CLINIC_ROUTE = "clinic"
+private const val PATIENT_NEW = "patients/new"
 private const val STAFF_ROUTE = "staff"
 
 /** Routes reached from inside screens rather than the bottom bar. */
@@ -96,7 +102,10 @@ fun MediNestAppShell(session: Session) {
                 composable(TopLevelDestination.DASHBOARD.route) {
                     DashboardScreen(
                         DashboardActions(
-                            openPatients = { nav.navigateTopLevel(TopLevelDestination.PATIENTS) },
+                            openPatients = {
+                                if (session.has(Permission.EDIT_PATIENT_DEMOGRAPHICS)) nav.navigate(PATIENT_NEW)
+                                else nav.navigateTopLevel(TopLevelDestination.PATIENTS)
+                            },
                             openCalendar = { nav.navigateTopLevel(TopLevelDestination.CALENDAR) },
                             openConsultation = { nav.navigate(PendingRoute.CONSULTATION.route) },
                             openAssistant = { nav.navigate(PendingRoute.ASSISTANT.route) },
@@ -109,6 +118,25 @@ fun MediNestAppShell(session: Session) {
                         openClinic = { nav.navigate(CLINIC_ROUTE) },
                         openStaff = { nav.navigate(STAFF_ROUTE) },
                     )
+                }
+                composable(TopLevelDestination.PATIENTS.route) {
+                    PatientDirectoryScreen(
+                        openPatient = { id -> nav.navigate("patient/$id") },
+                        registerPatient = { nav.navigate(PATIENT_NEW) },
+                        showAllergyBadges = session.has(Permission.VIEW_CLINICAL_NOTES),
+                    )
+                }
+                composable(PATIENT_NEW) {
+                    PatientFormScreen(
+                        onSaved = { id -> nav.navigate("patient/$id") { popUpTo(PATIENT_NEW) { inclusive = true } } },
+                        onCancel = { nav.popBackStack() },
+                    )
+                }
+                composable("patient/{patientId}", arguments = listOf(navArgument("patientId") { type = NavType.StringType })) {
+                    PatientProfileScreen(onEdit = { id -> nav.navigate("patient/$id/edit") })
+                }
+                composable("patient/{patientId}/edit", arguments = listOf(navArgument("patientId") { type = NavType.StringType })) {
+                    PatientFormScreen(onSaved = { nav.popBackStack() }, onCancel = { nav.popBackStack() })
                 }
                 composable(CLINIC_ROUTE) { ClinicSettingsScreen() }
                 if (session.has(Permission.MANAGE_STAFF)) composable(STAFF_ROUTE) { StaffScreen() }
