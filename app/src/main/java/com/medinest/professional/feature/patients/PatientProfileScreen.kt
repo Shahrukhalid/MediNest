@@ -17,6 +17,7 @@ import com.medinest.professional.feature.consultation.ConsultationsTab
 import com.medinest.professional.feature.consultation.VitalsTab
 import com.medinest.professional.feature.prescription.MedicationsTab
 import com.medinest.professional.feature.documents.DocumentsTab
+import com.medinest.professional.feature.pediatric.PediatricTab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -104,6 +105,7 @@ private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String
         if (vm.canViewClinical || vm.canRecordAllergy) add(R.string.tab_vitals)
         if (vm.canViewClinical || vm.canRecordAllergy) add(R.string.tab_medications)
         if (vm.canViewDocuments || vm.canUploadDocuments) add(R.string.tab_documents)
+        if ((vm.canViewClinical || vm.canRecordAllergy) && PatientAge.isChild(p.dateOfBirth, vm.today())) add(R.string.tab_pediatric)
         if (vm.canViewClinical) add(R.string.tab_clinical)
         add(R.string.tab_history)
         add(R.string.tab_records)
@@ -118,6 +120,7 @@ private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String
         R.string.tab_consultations -> ConsultationsTab(openEncounter)
         R.string.tab_medications -> MedicationsTab(openPrescription)
         R.string.tab_documents -> DocumentsTab(openDocument, openLab)
+        R.string.tab_pediatric -> PediatricTab(p)
         R.string.tab_vitals -> VitalsTab(PatientAge.years(p.dateOfBirth, vm.today()))
         R.string.tab_history -> History(vm)
         else -> Records()

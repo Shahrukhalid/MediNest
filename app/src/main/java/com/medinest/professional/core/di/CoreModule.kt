@@ -17,6 +17,8 @@ import com.medinest.professional.core.database.dao.PatientDao
 import com.medinest.professional.core.database.dao.ClinicalDao
 import com.medinest.professional.core.database.dao.MedicationDao
 import com.medinest.professional.core.database.dao.DocumentDao
+import com.medinest.professional.core.database.dao.PediatricDao
+import com.medinest.professional.core.model.WhoGrowth
 import com.medinest.professional.core.security.DataKeyProvider
 import com.medinest.professional.core.security.KeystoreDataKeyProvider
 import com.medinest.professional.core.files.MlKitOcrEngine
@@ -56,6 +58,13 @@ object CoreModule {
 
     @Provides
     fun provideStaffDao(db: MediNestDatabase): StaffDao = db.staffDao()
+
+    @Provides
+    fun providePediatricDao(db: MediNestDatabase): PediatricDao = db.pediatricDao()
+
+    @Provides
+    @Singleton
+    fun provideWhoGrowth(@ApplicationContext context: Context): WhoGrowth = WhoGrowth.load { context.assets.open(it) }
 
     @Provides
     fun provideDocumentDao(db: MediNestDatabase): DocumentDao = db.documentDao()
