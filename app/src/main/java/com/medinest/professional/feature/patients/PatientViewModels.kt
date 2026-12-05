@@ -151,6 +151,8 @@ class PatientProfileViewModel @Inject constructor(
     val canViewClinical = session?.has(Permission.VIEW_CLINICAL_NOTES) == true
     val canRecordAllergy = session?.let { it.has(Permission.WRITE_CLINICAL_NOTES) || it.has(Permission.RECORD_VITALS) } == true
     val canWriteClinical = session?.has(Permission.WRITE_CLINICAL_NOTES) == true
+    val canViewDocuments = session?.has(Permission.VIEW_DOCUMENTS) == true
+    val canUploadDocuments = session?.has(Permission.UPLOAD_DOCUMENTS) == true
 
     val patient: StateFlow<LoadState<Patient?>> = repo.observePatient(patientId).asLoadState(viewModelScope, "Could not open this patient.")
     val allergies: StateFlow<LoadState<List<Allergy>>> =

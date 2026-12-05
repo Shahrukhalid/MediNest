@@ -18,6 +18,8 @@ import com.medinest.professional.feature.patients.PatientFormScreen
 import com.medinest.professional.feature.patients.PatientProfileScreen
 import com.medinest.professional.feature.consultation.ConsultationScreen
 import com.medinest.professional.feature.prescription.CatalogScreen
+import com.medinest.professional.feature.documents.DocumentViewerScreen
+import com.medinest.professional.feature.documents.LabReportScreen
 import com.medinest.professional.feature.prescription.PrescriptionScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -141,7 +143,15 @@ fun MediNestAppShell(session: Session) {
                         onEdit = { id -> nav.navigate("patient/$id/edit") },
                         openEncounter = { id -> nav.navigate("encounter/$id") },
                         openPrescription = { id -> nav.navigate("prescription/$id") },
+                        openDocument = { id -> nav.navigate("document/$id") },
+                        openLab = { id -> nav.navigate("lab/$id") },
                     )
+                }
+                composable("document/{documentId}", arguments = listOf(navArgument("documentId") { type = NavType.StringType })) {
+                    DocumentViewerScreen(openLab = { id -> nav.navigate("lab/$id") })
+                }
+                composable("lab/{reportId}", arguments = listOf(navArgument("reportId") { type = NavType.StringType })) {
+                    LabReportScreen(openDocument = { id -> nav.navigate("document/$id") })
                 }
                 composable("encounter/{encounterId}", arguments = listOf(navArgument("encounterId") { type = NavType.StringType })) {
                     ConsultationScreen(openPrescription = { id -> nav.navigate("prescription/$id") })

@@ -127,3 +127,18 @@ Phases 1–13 as in the spec; each ends with a build-verified PR and a phase rep
 - **Printing:** issued prescriptions print or save as PDF with clinic header, patient (age, latest weight), numbered medicines, pharmacy notes and a signature line; reprint any time. Printing is audited.
 - **Catalog:** clinic-maintained list for quick entry (More → Medicine catalog). RxNorm, openFDA and regional catalogs are Phase 11.
 - **Shared printing:** `core/print/TextDocumentPrinter` now renders both consultation summaries and prescriptions.
+
+## 12. Phase 6 — documents, OCR and laboratory reports (implemented)
+- **Encrypted file storage:** uploads (PDF, JPEG, PNG, WebP; max 25 MB) are encrypted with AES-256-GCM into app-private, non-backed-up storage. Envelope keys: a random data key encrypts files, and that data key is stored only wrapped by a non-exportable Android Keystore key. (Keystore protects the key; GCM provides confidentiality and tamper detection.) The Phase 12 backup will also wrap the data key with a passphrase-derived key. Room keeps metadata only.
+- **Original preservation:** the SHA-256 of the original bytes is stored and re-checked every time a document is opened. Files are never modified or hard-deleted. Annotations are separate records.
+- **Viewer:** PDFs are rendered page by page with `PdfRenderer` from a private cache file that exists only while the viewer is open (and is purged at app start after a crash). Images are decoded in memory. Pinch-to-zoom is supported. Every opening is audited.
+- **Text extraction:** a WorkManager job (`TextExtractionWorker`) renders each page (up to 30) and runs **on-device ML Kit OCR**. This covers scanned reports and also digital PDFs, since Android has no portable PDF text API. Extracted text is searchable, shown per page with an accuracy disclaimer, and can be retried if it fails. Nothing leaves the device.
+- **Lab report pipeline:** choose a patient → upload → encrypted save → extract text → a deterministic parser proposes rows (test, value, unit, lab reference interval, lab flag, source page and raw line) → the user verifies, corrects, removes or adds rows → **Verify and save** (immutable, records verifier and time).
+  - Unparseable lines are skipped, never guessed.
+  - Status compares values only with the interval printed by the lab.
+  - Change versus the previous verified value of the same test (matching unit) is computed by app code.
+  - Manual reports without a document are supported.
+- **Data origin is always distinguishable:** original file, OCR text, rows read from OCR vs entered manually, verified values, and app-calculated changes. AI explanations come in Phases 10–11.
+- **Permissions:** view documents (doctors, nurses), upload (doctors, nurses, medical assistants), lab entry and verification (doctors, nurses). Receptionists have no document access.
+- **Database v6:** `medical_documents`, `document_text`, `document_annotations`, `lab_reports`, `lab_results`. Migration 5→6 is additive.
+- **Limitations:** extracted text and lab values sit in the Room database, which is not yet encrypted (Phase 12). Camera capture, patient photos and clinic logos are not yet wired to this storage.
