@@ -31,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -301,7 +300,8 @@ fun DocumentViewerScreen(openLab: (String) -> Unit, vm: DocumentViewerViewModel 
 private fun PdfPageView(vm: DocumentViewerViewModel, index: Int) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val px = with(LocalDensity.current) { maxWidth.roundToPx() }.coerceIn(600, 1600)
-        val bmp by produceState<android.graphics.Bitmap?>(null, index, px) { value = vm.renderPage(index, px) }
+        var bmp by remember(index, px) { mutableStateOf<android.graphics.Bitmap?>(null) }
+        LaunchedEffect(index, px) { bmp = vm.renderPage(index, px) }
         val b = bmp
         if (b == null) SkeletonBlock(Modifier.height(400.dp)) else ZoomableBitmap(b)
     }
