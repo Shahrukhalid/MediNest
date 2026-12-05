@@ -22,6 +22,8 @@ import com.medinest.professional.feature.documents.DocumentViewerScreen
 import com.medinest.professional.feature.documents.LabReportScreen
 import com.medinest.professional.feature.calendar.AppointmentEditorScreen
 import com.medinest.professional.feature.calendar.CalendarScreen
+import com.medinest.professional.feature.analytics.ClinicAnalyticsScreen
+import com.medinest.professional.feature.analytics.PatientTrendsScreen
 import com.medinest.professional.feature.prescription.PrescriptionScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -57,7 +59,7 @@ enum class TopLevelDestination(val route: String, @StringRes val label: Int, val
     DASHBOARD("dashboard", R.string.nav_dashboard, Icons.Filled.Home, null),
     PATIENTS("patients", R.string.nav_patients, Icons.Filled.Person, null),
     CALENDAR("calendar", R.string.nav_calendar, Icons.Filled.DateRange, null),
-    ANALYTICS("analytics", R.string.nav_analytics, Icons.Filled.Star, 9),
+    ANALYTICS("analytics", R.string.nav_analytics, Icons.Filled.Star, null),
     MORE("more", R.string.nav_more, Icons.Filled.Settings, null),
 }
 
@@ -149,8 +151,11 @@ fun MediNestAppShell(session: Session) {
                         openLab = { id -> nav.navigate("lab/$id") },
                         bookAppointment = { pid -> nav.navigate("appointments/new?patientId=$pid") },
                         openAppointment = { id -> nav.navigate("appointment/$id") },
+                        openTrends = { id -> nav.navigate("patient/$id/trends") },
                     )
                 }
+                composable(TopLevelDestination.ANALYTICS.route) { ClinicAnalyticsScreen() }
+                composable("patient/{patientId}/trends", arguments = listOf(navArgument("patientId") { type = NavType.StringType })) { PatientTrendsScreen() }
                 composable(TopLevelDestination.CALENDAR.route) {
                     CalendarScreen(
                         openAppointment = { id -> nav.navigate("appointment/$id") },
