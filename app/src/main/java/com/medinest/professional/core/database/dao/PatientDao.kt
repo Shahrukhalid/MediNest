@@ -86,7 +86,7 @@ interface PatientDao {
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertConsent(c: ConsentRecordEntity)
 
     @Query(
-        "SELECT l.action AS action, l.occurred_at_epoch_ms AS occurred_at, s.full_name AS actor_name FROM audit_logs l " +
+        "SELECT l.`action` AS act, l.occurred_at_epoch_ms AS occurred_at, s.full_name AS actor_name FROM audit_logs l " +
             "LEFT JOIN staff_users s ON s.id = l.actor_staff_id WHERE l.entity_type = 'patient' AND l.entity_id = :patientId " +
             "ORDER BY l.occurred_at_epoch_ms DESC LIMIT 200",
     )

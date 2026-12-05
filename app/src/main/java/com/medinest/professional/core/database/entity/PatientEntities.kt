@@ -130,7 +130,7 @@ data class PatientListRow(
 )
 
 data class TimelineRow(
-    val action: String,
+    @ColumnInfo(name = "act") val action: String,
     @ColumnInfo(name = "occurred_at") val occurredAt: Long,
     @ColumnInfo(name = "actor_name") val actorName: String?,
 )
