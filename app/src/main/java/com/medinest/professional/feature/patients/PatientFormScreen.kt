@@ -161,7 +161,8 @@ private fun DuplicateDialog(candidates: List<DuplicateCandidate>, onConfirm: () 
                     val p = c.summary.patient
                     val who = if (c.restricted) "${p.displayId} (${stringResource(R.string.not_assigned_to_you)})"
                     else "${p.fullName} · ${p.displayId} · ${p.dateOfBirth.format(DATE)}"
-                    Text("• $who — " + c.reasons.joinToString { reasonLabel(it) }, style = MediNestTheme.typography.bodySmall)
+                    val reasons = c.reasons.map { reasonLabel(it) }.joinToString()
+                    Text("• $who — $reasons", style = MediNestTheme.typography.bodySmall)
                 }
             }
         },
