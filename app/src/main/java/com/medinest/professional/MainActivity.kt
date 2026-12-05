@@ -20,10 +20,13 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     @Inject lateinit var sessions: SessionManager
+    @Inject lateinit var documentStore: com.medinest.professional.core.files.DocumentStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Remove plaintext render files left behind if the app was killed while a PDF was open.
+        if (savedInstanceState == null) documentStore.clearRenderCache()
         // Keep patient data out of screenshots and the recent-apps preview in release builds.
         if (!BuildConfig.DEBUG) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent {

@@ -16,6 +16,11 @@ import com.medinest.professional.core.database.dao.StaffDao
 import com.medinest.professional.core.database.dao.PatientDao
 import com.medinest.professional.core.database.dao.ClinicalDao
 import com.medinest.professional.core.database.dao.MedicationDao
+import com.medinest.professional.core.database.dao.DocumentDao
+import com.medinest.professional.core.security.DataKeyProvider
+import com.medinest.professional.core.security.KeystoreDataKeyProvider
+import com.medinest.professional.core.files.MlKitOcrEngine
+import com.medinest.professional.core.files.OcrEngine
 import java.time.Clock
 import com.medinest.professional.core.database.MediNestDatabase
 import com.medinest.professional.core.database.dao.AuditLogDao
@@ -51,6 +56,19 @@ object CoreModule {
 
     @Provides
     fun provideStaffDao(db: MediNestDatabase): StaffDao = db.staffDao()
+
+    @Provides
+    fun provideDocumentDao(db: MediNestDatabase): DocumentDao = db.documentDao()
+
+    @Provides
+    @Singleton
+    fun provideDataKeyProvider(impl: KeystoreDataKeyProvider): DataKeyProvider = impl
+
+    @Provides
+    fun provideScheduler(impl: com.medinest.professional.core.data.WorkManagerScheduler): com.medinest.professional.core.data.DocumentProcessingScheduler = impl
+
+    @Provides
+    fun provideOcrEngine(impl: MlKitOcrEngine): OcrEngine = impl
 
     @Provides
     fun provideMedicationDao(db: MediNestDatabase): MedicationDao = db.medicationDao()
