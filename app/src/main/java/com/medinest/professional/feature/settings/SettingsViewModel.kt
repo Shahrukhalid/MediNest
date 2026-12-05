@@ -2,8 +2,10 @@ package com.medinest.professional.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.medinest.professional.core.data.AuthRepository
 import com.medinest.professional.core.data.preferences.UserPreferencesRepository
 import com.medinest.professional.core.model.ThemeMode
+import com.medinest.professional.core.security.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,11 +16,20 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val prefs: UserPreferencesRepository,
+    private val auth: AuthRepository,
+    private val sessions: SessionManager,
 ) : ViewModel() {
     val themeMode: StateFlow<ThemeMode> =
         prefs.themeMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.SYSTEM)
 
     fun onThemeSelected(mode: ThemeMode) {
         viewModelScope.launch { prefs.setThemeMode(mode) }
+    }
+
+    /** Lock keeps the username for quick re-entry; sign out is audited. Both clear the in-memory session. */
+    fun lockNow() = sessions.lock()
+
+    fun signOut() {
+        viewModelScope.launch { auth.logout() }
     }
 }
