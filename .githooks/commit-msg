@@ -1,0 +1,6 @@
+#!/bin/sh
+# Block AI co-author / attribution lines in commit messages.
+if grep -Eiq '(co-authored-by|generated (with|by)|claude-session).*(claude|anthropic|codex|openai|chatgpt|copilot|antigravity|gemini|google|cursor|devin|\bai\b)|noreply@anthropic\.com' "$1"; then
+  echo "ERROR: AI attribution found in commit message. Remove it (see CONTRIBUTING.md)." >&2
+  exit 1
+fi
