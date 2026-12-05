@@ -15,7 +15,22 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build, unit tests, lint
-        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --continue assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest 2>&1 | tee gradle.log
+      - name: Failure summary
+        if: failure()
+        run: |
+          {
+            echo '### Gradle errors'
+            echo '```'
+            grep -E '^e: |^w: .*error|FAILED|What went wrong|Execution failed|Lint found|error:|Could not' gradle.log | head -60
+            echo '```'
+            echo '### Log tail'
+            echo '```'
+            tail -40 gradle.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4

@@ -15,7 +15,7 @@ class UserPreferencesRepositoryTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private fun repo(scope: TestScope) = UserPreferencesRepository(
-        PreferenceDataStoreFactory.create(scope = scope.backgroundScope) { tmp.newFile("prefs.preferences_pb") },
+        PreferenceDataStoreFactory.create(scope = scope.backgroundScope) { java.io.File(tmp.root, "prefs.preferences_pb") },
     )
 
     @Test
