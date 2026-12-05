@@ -69,4 +69,4 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: ./gradlew --no-daemon connectedDebugAndroidTest > connected.log 2>&1 || (grep -E "FAILED|Exception|What went wrong|e: " connected.log | head -60 >> "$GITHUB_STEP_SUMMARY"; tail -60 connected.log; exit 1)
+          script: bash scripts/ci-connected-tests.sh
