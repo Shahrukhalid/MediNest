@@ -81,3 +81,14 @@ Finalised encounters are immutable; changes create `encounter_amendments` rows p
 
 ## 7. Roadmap
 Phases 1–13 as in the spec; each ends with a build-verified PR and a phase report.
+
+## 8. Phase 2 — authentication, clinic and staff (implemented)
+- **Roles:** Administrator, Doctor, Nurse, Medical assistant, Receptionist, stored as text (fixed enum; permissions live in code in `RolePolicy`, so a lookup table would add nothing). Any account can also hold **administrator rights**, so an independent doctor can run the clinic. Receptionists get no clinical-note or prescribing permissions. Only doctors prescribe.
+- **Enforcement:** UI hides actions, and repositories re-check every call with `SessionManager.require(permission)` (data layer). Doctor-to-patient assignment (`staff_patient_access`) arrives with patients in Phase 3.
+- **Credentials:** PBKDF2-HMAC-SHA256, 120,000 iterations, 16-byte random salt, constant-time comparison. Per-account iteration count; accounts are re-hashed on login when it is raised. Unknown usernames take the same time as real ones, and errors are generic.
+- **Lockout:** 5 free attempts, then 30 s doubling up to 15 min. An admin password reset clears it.
+- **Sessions:** in memory only (process death requires signing in again). Auto-lock after 5 min without interaction, checked every 15 s and on app start. "Lock" keeps the username, and "Sign out" is audited. Release builds set FLAG_SECURE.
+- **Safeguards:** setup runs once, atomically. Admins cannot deactivate themselves or the last active administrator. Every change writes an audit entry (identifiers only).
+- **Database v2:** `clinics`, `staff_users` (unique username, FK to clinic, RESTRICT on delete). Migration 1→2 is additive and tested on an emulator in CI.
+- **Scope note:** this is single-device, multi-account access control. It is not secure multi-device collaboration; that needs server-side identity (future sync work).
+- **Deferred:** biometric unlock and database encryption (Phase 12), clinic logo upload (Phase 6 file storage).

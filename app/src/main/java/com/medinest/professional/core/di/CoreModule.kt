@@ -6,6 +6,14 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.medinest.professional.core.data.RoomTransactionRunner
+import com.medinest.professional.core.data.TransactionRunner
+import com.medinest.professional.core.database.ALL_MIGRATIONS
+import com.medinest.professional.core.database.dao.ClinicDao
+import com.medinest.professional.core.database.dao.StaffDao
+import java.time.Clock
 import com.medinest.professional.core.database.MediNestDatabase
 import com.medinest.professional.core.database.dao.AuditLogDao
 import dagger.Module
@@ -23,11 +31,30 @@ object CoreModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): MediNestDatabase =
         Room.databaseBuilder(context, MediNestDatabase::class.java, MediNestDatabase.NAME)
+            .addMigrations(*ALL_MIGRATIONS)
             // No fallbackToDestructiveMigration: clinical data must never be dropped silently.
+            .addCallback(object : RoomDatabase.Callback() {
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    db.execSQL("PRAGMA foreign_keys = ON")
+                }
+            })
             .build()
 
     @Provides
     fun provideAuditLogDao(db: MediNestDatabase): AuditLogDao = db.auditLogDao()
+
+    @Provides
+    fun provideClinicDao(db: MediNestDatabase): ClinicDao = db.clinicDao()
+
+    @Provides
+    fun provideStaffDao(db: MediNestDatabase): StaffDao = db.staffDao()
+
+    @Provides
+    @Singleton
+    fun provideClock(): Clock = Clock.systemUTC()
+
+    @Provides
+    fun provideTransactionRunner(db: MediNestDatabase): TransactionRunner = RoomTransactionRunner(db)
 
     @Provides
     @Singleton
