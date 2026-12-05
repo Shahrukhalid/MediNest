@@ -1,0 +1,287 @@
+package com.medinest.professional.feature.patients
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.medinest.professional.R
+import com.medinest.professional.core.designsystem.component.ButtonKind
+import com.medinest.professional.core.designsystem.component.ClinicalStatus
+import com.medinest.professional.core.designsystem.component.EmptyState
+import com.medinest.professional.core.designsystem.component.ErrorState
+import com.medinest.professional.core.designsystem.component.FormField
+import com.medinest.professional.core.designsystem.component.GlassPanel
+import com.medinest.professional.core.designsystem.component.MediNestButton
+import com.medinest.professional.core.designsystem.component.NeuCard
+import com.medinest.professional.core.designsystem.component.SectionHeading
+import com.medinest.professional.core.designsystem.component.SkeletonBlock
+import com.medinest.professional.core.designsystem.component.StatusChip
+import com.medinest.professional.core.designsystem.theme.MediNestTheme
+import com.medinest.professional.core.model.AllergySeverity
+import com.medinest.professional.core.model.ConditionStatus
+import com.medinest.professional.core.model.Patient
+import com.medinest.professional.core.model.PatientAge
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+@Composable
+fun PatientProfileScreen(onEdit: (String) -> Unit, viewModel: PatientProfileViewModel = hiltViewModel()) {
+    val patient by viewModel.patient.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    val sp = MediNestTheme.spacing
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
+        when (val p = patient) {
+            LoadState.Loading -> repeat(3) { SkeletonBlock() }
+            is LoadState.Error -> ErrorState(p.message)
+            is LoadState.Ready -> {
+                val pt = p.value
+                if (pt == null) ErrorState(stringResource(R.string.patient_not_found)) else {
+                    Header(pt, viewModel)
+                    message?.let { m ->
+                        ErrorState(m)
+                        TextButton(onClick = viewModel::dismissMessage) { Text(stringResource(R.string.dismiss)) }
+                    }
+                    if (viewModel.canEdit) MediNestButton(stringResource(R.string.edit_patient), { onEdit(pt.id) }, kind = ButtonKind.Secondary)
+                    Tabs(pt, viewModel)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(p: Patient, vm: PatientProfileViewModel) {
+    val sp = MediNestTheme.spacing
+    GlassPanel(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(sp.xs)) {
+            PatientAvatar(p.fullName, size = 84.dp)
+            Text(p.fullName, style = MediNestTheme.typography.headlineSmall)
+            Text(stringResource(R.string.patient_id_label, p.displayId), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        }
+        Row(Modifier.padding(top = sp.md), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+            InfoTile(stringResource(R.string.age), PatientAge.describe(p.dateOfBirth, vm.today()), Modifier.weight(1f))
+            InfoTile(stringResource(R.string.field_sex), sexLabel(p.sex), Modifier.weight(1f))
+            InfoTile(stringResource(R.string.field_blood_group), p.bloodGroup?.label ?: "—", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Tabs(p: Patient, vm: PatientProfileViewModel) {
+    val tabs = buildList {
+        add(R.string.tab_overview)
+        if (vm.canViewClinical) add(R.string.tab_clinical)
+        add(R.string.tab_history)
+        add(R.string.tab_records)
+    }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    TabRow(selectedTabIndex = selected.coerceAtMost(tabs.lastIndex)) {
+        tabs.forEachIndexed { i, t -> Tab(selected = i == selected, onClick = { selected = i }, text = { Text(stringResource(t)) }) }
+    }
+    when (tabs.getOrNull(selected)) {
+        R.string.tab_overview -> Overview(p, vm)
+        R.string.tab_clinical -> Clinical(vm)
+        R.string.tab_history -> History(vm)
+        else -> Records()
+    }
+}
+
+@Composable
+private fun Overview(p: Patient, vm: PatientProfileViewModel) {
+    val (contact, doctor) = vm.contactAndDoctor.collectAsStateWithLifecycle().value
+    NeuCard(Modifier.fillMaxWidth()) {
+        Field(stringResource(R.string.field_dob), p.dateOfBirth.format(DATE))
+        Field(stringResource(R.string.field_phone), p.phone)
+        Field(stringResource(R.string.field_email), p.email)
+        Field(stringResource(R.string.field_address), p.address)
+        Field(stringResource(R.string.field_responsible), doctor ?: stringResource(R.string.unassigned))
+        Field(stringResource(R.string.registered_on), p.registeredAt.atZone(ZoneId.systemDefault()).toLocalDate().format(DATE))
+        Field(stringResource(R.string.field_notes), p.notes)
+    }
+    SectionHeading(stringResource(R.string.emergency_contact))
+    NeuCard(Modifier.fillMaxWidth()) {
+        if (contact == null) Text(stringResource(R.string.none_recorded), color = MediNestTheme.scheme.onSurfaceVariant)
+        else {
+            Text(contact.name, style = MediNestTheme.typography.titleSmall)
+            Text(listOfNotNull(contact.relationship, contact.phone).joinToString(" · "), style = MediNestTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun Field(label: String, value: String?) {
+    Column(Modifier.padding(vertical = 4.dp)) {
+        Text(label, style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        Text(value?.takeIf { it.isNotBlank() } ?: "—", style = MediNestTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun Clinical(vm: PatientProfileViewModel) {
+    val allergies by vm.allergies.collectAsStateWithLifecycle()
+    val conditions by vm.conditions.collectAsStateWithLifecycle()
+    var addAllergy by remember { mutableStateOf(false) }
+    var addCondition by remember { mutableStateOf(false) }
+    var confirmInactivate by remember { mutableStateOf<String?>(null) }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SectionHeading(stringResource(R.string.allergies), Modifier.weight(1f))
+        if (vm.canRecordAllergy) TextButton(onClick = { addAllergy = true }) { Text(stringResource(R.string.add)) }
+    }
+    when (val a = allergies) {
+        LoadState.Loading -> SkeletonBlock()
+        is LoadState.Error -> ErrorState(a.message)
+        is LoadState.Ready -> if (a.value.isEmpty()) {
+            StatusChip(stringResource(R.string.no_known_allergies_recorded), ClinicalStatus.Info)
+        } else a.value.forEach { al ->
+            NeuCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(al.substance, style = MediNestTheme.typography.titleSmall)
+                        al.reaction?.let { Text(it, style = MediNestTheme.typography.bodySmall) }
+                    }
+                    StatusChip(severityLabel(al.severity), if (al.severity == AllergySeverity.SEVERE) ClinicalStatus.Critical else ClinicalStatus.FollowUp)
+                }
+                if (vm.canRecordAllergy) TextButton(onClick = { confirmInactivate = al.id }) { Text(stringResource(R.string.mark_inactive)) }
+            }
+        }
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SectionHeading(stringResource(R.string.conditions), Modifier.weight(1f))
+        if (vm.canWriteClinical) TextButton(onClick = { addCondition = true }) { Text(stringResource(R.string.add)) }
+    }
+    when (val c = conditions) {
+        LoadState.Loading -> SkeletonBlock()
+        is LoadState.Error -> ErrorState(c.message)
+        is LoadState.Ready -> if (c.value.isEmpty()) Text(stringResource(R.string.none_recorded), color = MediNestTheme.scheme.onSurfaceVariant)
+        else c.value.forEach { mc ->
+            NeuCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(mc.name, style = MediNestTheme.typography.titleSmall)
+                        mc.notes?.let { Text(it, style = MediNestTheme.typography.bodySmall) }
+                    }
+                    StatusChip(
+                        stringResource(if (mc.status == ConditionStatus.ACTIVE) R.string.status_active else R.string.resolved),
+                        if (mc.status == ConditionStatus.ACTIVE) ClinicalStatus.FollowUp else ClinicalStatus.Healthy,
+                    )
+                }
+                if (vm.canWriteClinical) TextButton(onClick = {
+                    vm.setCondition(mc.id, if (mc.status == ConditionStatus.ACTIVE) ConditionStatus.RESOLVED else ConditionStatus.ACTIVE)
+                }) { Text(stringResource(if (mc.status == ConditionStatus.ACTIVE) R.string.mark_resolved else R.string.mark_active)) }
+            }
+        }
+    }
+
+    if (addAllergy) {
+        var substance by remember { mutableStateOf("") }
+        var reaction by remember { mutableStateOf("") }
+        var severity by remember { mutableStateOf(AllergySeverity.UNKNOWN) }
+        AlertDialog(
+            onDismissRequest = { addAllergy = false },
+            title = { Text(stringResource(R.string.add_allergy)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
+                    FormField(stringResource(R.string.field_substance), substance, { substance = it }, capitalization = KeyboardCapitalization.Sentences)
+                    FormField(stringResource(R.string.field_reaction), reaction, { reaction = it })
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.xs)) {
+                        AllergySeverity.entries.forEach { s -> FilterChip(s == severity, { severity = s }, { Text(severityLabel(s)) }) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(enabled = substance.isNotBlank(), onClick = { vm.addAllergy(substance, reaction, severity); addAllergy = false }) { Text(stringResource(R.string.save)) } },
+            dismissButton = { TextButton(onClick = { addAllergy = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (addCondition) {
+        var name by remember { mutableStateOf("") }
+        var notes by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { addCondition = false },
+            title = { Text(stringResource(R.string.add_condition)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
+                    FormField(stringResource(R.string.field_condition), name, { name = it }, capitalization = KeyboardCapitalization.Sentences)
+                    FormField(stringResource(R.string.field_notes), notes, { notes = it }, singleLine = false)
+                }
+            },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.addCondition(name, notes); addCondition = false }) { Text(stringResource(R.string.save)) } },
+            dismissButton = { TextButton(onClick = { addCondition = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    confirmInactivate?.let { id ->
+        AlertDialog(
+            onDismissRequest = { confirmInactivate = null },
+            title = { Text(stringResource(R.string.mark_inactive)) },
+            text = { Text(stringResource(R.string.mark_inactive_body)) },
+            confirmButton = { TextButton(onClick = { vm.deactivateAllergy(id); confirmInactivate = null }) { Text(stringResource(R.string.mark_inactive)) } },
+            dismissButton = { TextButton(onClick = { confirmInactivate = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun History(vm: PatientProfileViewModel) {
+    val t by vm.timeline.collectAsStateWithLifecycle()
+    when (val x = t) {
+        LoadState.Loading -> SkeletonBlock()
+        is LoadState.Error -> ErrorState(x.message)
+        is LoadState.Ready -> x.value.forEach { e ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(actionLabel(e.action), style = MediNestTheme.typography.titleSmall)
+                    Text(e.actorName ?: "—", style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                }
+                Text(TIME.format(e.at), style = MediNestTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun actionLabel(a: String) = when (a) {
+    "CREATE" -> stringResource(R.string.act_registered)
+    "UPDATE" -> stringResource(R.string.act_updated)
+    "VIEW" -> stringResource(R.string.act_viewed)
+    "ALLERGY_ADDED" -> stringResource(R.string.act_allergy_added)
+    "ALLERGY_INACTIVATED" -> stringResource(R.string.act_allergy_inactivated)
+    "CONDITION_ADDED" -> stringResource(R.string.act_condition_added)
+    "CONDITION_RESOLVED" -> stringResource(R.string.act_condition_resolved)
+    "CONDITION_ACTIVE" -> stringResource(R.string.act_condition_reactivated)
+    "ACCESS_GRANTED" -> stringResource(R.string.act_access_granted)
+    else -> a
+}
+
+@Composable
+private fun Records() {
+    EmptyState(stringResource(R.string.records_pending_title), stringResource(R.string.records_pending_body))
+}
+
+private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm").withZone(ZoneId.systemDefault())
