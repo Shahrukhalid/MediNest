@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
@@ -255,8 +257,8 @@ private fun FeedingSection(vm: PediatricViewModel) {
     val list = (feeding as? LoadState.Ready)?.value.orEmpty()
     val stats = PediatricStats.feeding24h(list, Instant.now())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatCard(stringResource(R.string.feeds_24h), stats.count.toString(), androidx.compose.material.icons.Icons.Filled.Favorite, MediNestTheme.colors.iconChipOrange, Modifier.weight(1f))
-        StatCard(stringResource(R.string.ml_24h), fmt1(stats.totalMl), androidx.compose.material.icons.Icons.Filled.Favorite, MediNestTheme.colors.iconChipBlue, Modifier.weight(1f))
+        StatCard(stringResource(R.string.feeds_24h), stats.count.toString(), Icons.Filled.Favorite, MediNestTheme.colors.iconChipOrange, Modifier.weight(1f))
+        StatCard(stringResource(R.string.ml_24h), fmt1(stats.totalMl), Icons.Filled.Favorite, MediNestTheme.colors.iconChipBlue, Modifier.weight(1f))
     }
     if (vm.canRecord) MediNestButton(stringResource(R.string.log_feeding), { adding = true }, Modifier.fillMaxWidth())
     LoadList(feeding, stringResource(R.string.none_recorded)) { f ->
@@ -306,8 +308,8 @@ private fun SleepSection(vm: PediatricViewModel) {
     val last24 = PediatricStats.sleepMinutes24h(list, now)
     val week = (1..7).map { PediatricStats.sleepMinutes24h(list, now.minusSeconds(86_400L * (it - 1))) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatCard(stringResource(R.string.sleep_24h), "${last24 / 60}h ${last24 % 60}m", androidx.compose.material.icons.Icons.Filled.Favorite, MediNestTheme.colors.iconChipPurple, Modifier.weight(1f))
-        StatCard(stringResource(R.string.sleep_7d_avg), "${week.average().toLong() / 60}h", androidx.compose.material.icons.Icons.Filled.Favorite, MediNestTheme.colors.iconChipBlue, Modifier.weight(1f))
+        StatCard(stringResource(R.string.sleep_24h), "${last24 / 60}h ${last24 % 60}m", Icons.Filled.Favorite, MediNestTheme.colors.iconChipPurple, Modifier.weight(1f))
+        StatCard(stringResource(R.string.sleep_7d_avg), "${week.average().toLong() / 60}h", Icons.Filled.Favorite, MediNestTheme.colors.iconChipBlue, Modifier.weight(1f))
     }
     if (vm.canRecord) MediNestButton(stringResource(R.string.log_sleep), { adding = true }, Modifier.fillMaxWidth())
     LoadList(sleep, stringResource(R.string.none_recorded)) { s ->
@@ -335,8 +337,8 @@ private fun DigestionSection(vm: PediatricViewModel) {
     var adding by remember { mutableStateOf(false) }
     val counts = PediatricStats.digestion24h((dig as? LoadState.Ready)?.value.orEmpty(), Instant.now()).counts
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatCard(stringResource(R.string.wet_24h), (counts[DigestionEvent.WET_DIAPER] ?: 0).toString(), androidx.compose.material.icons.Icons.Filled.Favorite, MediNestTheme.colors.iconChipBlue, Modifier.weight(1f))
-        StatCard(stringResource(R.string.stools_24h), ((counts[DigestionEvent.STOOL] ?: 0) + (counts[DigestionEvent.DIARRHEA] ?: 0)).toString(), androidx.compose.material.icons.Icons.Filled.Favorite, MediNestTheme.colors.iconChipOrange, Modifier.weight(1f))
+        StatCard(stringResource(R.string.wet_24h), (counts[DigestionEvent.WET_DIAPER] ?: 0).toString(), Icons.Filled.Favorite, MediNestTheme.colors.iconChipBlue, Modifier.weight(1f))
+        StatCard(stringResource(R.string.stools_24h), ((counts[DigestionEvent.STOOL] ?: 0) + (counts[DigestionEvent.DIARRHEA] ?: 0)).toString(), Icons.Filled.Favorite, MediNestTheme.colors.iconChipOrange, Modifier.weight(1f))
     }
     if (vm.canRecord) MediNestButton(stringResource(R.string.log_digestion), { adding = true }, Modifier.fillMaxWidth())
     LoadList(dig, stringResource(R.string.none_recorded)) { d ->
