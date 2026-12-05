@@ -142,3 +142,17 @@ Phases 1–13 as in the spec; each ends with a build-verified PR and a phase rep
 - **Permissions:** view documents (doctors, nurses), upload (doctors, nurses, medical assistants), lab entry and verification (doctors, nurses). Receptionists have no document access.
 - **Database v6:** `medical_documents`, `document_text`, `document_annotations`, `lab_reports`, `lab_results`. Migration 5→6 is additive.
 - **Limitations:** extracted text and lab values sit in the Room database, which is not yet encrypted (Phase 12). Camera capture, patient photos and clinic logos are not yet wired to this storage.
+
+## 13. Phase 7 — pediatric care and WHO growth (implemented)
+- **WHO reference data** (`app/src/main/assets/who/`): WHO Child Growth Standards (2006) LMS parameters.
+  - Daily tables (0–1856 days) for weight-for-age and length/height-for-age (length to 730 days, height after).
+  - Head circumference-for-age is weekly to 13 weeks, then monthly.
+  - **Verification:** the daily tables (packaged in cgmzscore 3.3.1) were cross-checked against an independent monthly copy (pygrowup 0.8.2); all 1,104 printed SD values matched the LMS-derived values within 0.05, the printed rounding. Unit tests pin published WHO medians and independently computed z-scores.
+- **Engine** (`WhoGrowth`): WHO LMS z-scores, WHO restricted application for weight beyond ±3 SD, and the ±0.7 cm length/height adjustment. Percentiles come from the normal CDF. Only birth–5 years and female/male sex are assessed; otherwise "not assessed" is shown, never an estimate. Ages are not corrected for prematurity (stated on screen). The 2007 WHO 5–19 references and BMI-for-age are not included yet.
+- **Growth charts:** custom Canvas with WHO −3/−2/median/+2/+3 SD curves and the child's recorded values. The source and an interpretation note are shown below the chart.
+- **Logs:** feeding (breast side/duration, expressed milk, formula, solids, quantity), sleep (nap/night with start and end), digestion (stool consistency/colour, wet diapers, vomiting, gas, constipation, diarrhea). 24-hour and 7-day summaries are computed by app code. Errors are flagged, never deleted.
+- **Vaccinations:** given, due, missed or declined, with lot and site. No national schedule is assumed (it is configurable per country later).
+- **Milestones:** domain, description and observed date. No developmental norms are embedded.
+- **Temperature history:** the vital-signs tab (Phase 4) already records temperature and shows no adult range cues for children.
+- **Permissions:** doctors, nurses and medical assistants record; clinical staff view; receptionists have no access. The Pediatric tab appears for patients under 18.
+- **Database v7:** `feeding_logs`, `sleep_logs`, `growth_measurements`, `digestion_logs`, `vaccinations`, `developmental_milestones`. Migration 6→7 is additive.

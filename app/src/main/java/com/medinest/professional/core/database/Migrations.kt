@@ -217,4 +217,44 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+/** v6 → v7: pediatric logs, growth measurements, vaccinations and milestones (Phase 7). Additive only. */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        val audit = "`entered_in_error` INTEGER NOT NULL, `recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")"
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `feeding_logs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `fed_at` INTEGER NOT NULL, `feed_type` TEXT NOT NULL, " +
+                "`side` TEXT, `duration_min` INTEGER, `quantity_ml` REAL, `notes` TEXT, $audit",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_feeding_logs_patient_id_fed_at` ON `feeding_logs` (`patient_id`, `fed_at`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sleep_logs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `start_at` INTEGER NOT NULL, `end_at` INTEGER NOT NULL, " +
+                "`sleep_kind` TEXT NOT NULL, `notes` TEXT, $audit",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_sleep_logs_patient_id_start_at` ON `sleep_logs` (`patient_id`, `start_at`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `growth_measurements` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `measured_on` INTEGER NOT NULL, " +
+                "`weight_kg` REAL, `length_cm` REAL, `length_method` TEXT, `head_circumference_cm` REAL, `notes` TEXT, $audit",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_growth_measurements_patient_id_measured_on` ON `growth_measurements` (`patient_id`, `measured_on`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `digestion_logs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `occurred_at` INTEGER NOT NULL, `event_kind` TEXT NOT NULL, " +
+                "`stool_consistency` TEXT, `stool_color` TEXT, `notes` TEXT, $audit",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_digestion_logs_patient_id_occurred_at` ON `digestion_logs` (`patient_id`, `occurred_at`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vaccinations` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `vaccine_name` TEXT NOT NULL, `dose_label` TEXT, " +
+                "`status` TEXT NOT NULL, `given_on` INTEGER, `due_on` INTEGER, `lot_number` TEXT, `site` TEXT, `notes` TEXT, `recorded_at` INTEGER NOT NULL, " +
+                "`recorded_by` TEXT, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vaccinations_patient_id` ON `vaccinations` (`patient_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vaccinations_due_on` ON `vaccinations` (`due_on`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `developmental_milestones` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `domain` TEXT NOT NULL, " +
+                "`description` TEXT NOT NULL, `achieved_on` INTEGER, `notes` TEXT, `recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, PRIMARY KEY(`id`), " +
+                fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_developmental_milestones_patient_id` ON `developmental_milestones` (`patient_id`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
