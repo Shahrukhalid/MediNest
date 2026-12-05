@@ -16,6 +16,7 @@ import androidx.navigation.navArgument
 import com.medinest.professional.feature.patients.PatientDirectoryScreen
 import com.medinest.professional.feature.patients.PatientFormScreen
 import com.medinest.professional.feature.patients.PatientProfileScreen
+import com.medinest.professional.feature.consultation.ConsultationScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -61,7 +62,6 @@ private const val STAFF_ROUTE = "staff"
 /** Routes reached from inside screens rather than the bottom bar. */
 private enum class PendingRoute(val route: String, @StringRes val label: Int, val phase: Int) {
     ASSISTANT("assistant", R.string.nav_assistant, 10),
-    CONSULTATION("consultation", R.string.nav_consultation, 4),
 }
 
 @Composable
@@ -107,7 +107,7 @@ fun MediNestAppShell(session: Session) {
                                 else nav.navigateTopLevel(TopLevelDestination.PATIENTS)
                             },
                             openCalendar = { nav.navigateTopLevel(TopLevelDestination.CALENDAR) },
-                            openConsultation = { nav.navigate(PendingRoute.CONSULTATION.route) },
+                            openConsultation = { nav.navigateTopLevel(TopLevelDestination.PATIENTS) },
                             openAssistant = { nav.navigate(PendingRoute.ASSISTANT.route) },
                         ),
                     )
@@ -133,7 +133,13 @@ fun MediNestAppShell(session: Session) {
                     )
                 }
                 composable("patient/{patientId}", arguments = listOf(navArgument("patientId") { type = NavType.StringType })) {
-                    PatientProfileScreen(onEdit = { id -> nav.navigate("patient/$id/edit") })
+                    PatientProfileScreen(
+                        onEdit = { id -> nav.navigate("patient/$id/edit") },
+                        openEncounter = { id -> nav.navigate("encounter/$id") },
+                    )
+                }
+                composable("encounter/{encounterId}", arguments = listOf(navArgument("encounterId") { type = NavType.StringType })) {
+                    ConsultationScreen()
                 }
                 composable("patient/{patientId}/edit", arguments = listOf(navArgument("patientId") { type = NavType.StringType })) {
                     PatientFormScreen(onSaved = { nav.popBackStack() }, onCancel = { nav.popBackStack() })

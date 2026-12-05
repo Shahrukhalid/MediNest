@@ -12,7 +12,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
+import com.medinest.professional.feature.consultation.ConsultationsTab
+import com.medinest.professional.feature.consultation.VitalsTab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,7 +52,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun PatientProfileScreen(onEdit: (String) -> Unit, viewModel: PatientProfileViewModel = hiltViewModel()) {
+fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Unit, viewModel: PatientProfileViewModel = hiltViewModel()) {
     val patient by viewModel.patient.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val sp = MediNestTheme.spacing
@@ -68,7 +70,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, viewModel: PatientProfileView
                         TextButton(onClick = viewModel::dismissMessage) { Text(stringResource(R.string.dismiss)) }
                     }
                     if (viewModel.canEdit) MediNestButton(stringResource(R.string.edit_patient), { onEdit(pt.id) }, kind = ButtonKind.Secondary)
-                    Tabs(pt, viewModel)
+                    Tabs(pt, viewModel, openEncounter)
                 }
             }
         }
@@ -93,20 +95,24 @@ private fun Header(p: Patient, vm: PatientProfileViewModel) {
 }
 
 @Composable
-private fun Tabs(p: Patient, vm: PatientProfileViewModel) {
+private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String) -> Unit) {
     val tabs = buildList {
         add(R.string.tab_overview)
+        if (vm.canViewClinical) add(R.string.tab_consultations)
+        if (vm.canViewClinical || vm.canRecordAllergy) add(R.string.tab_vitals)
         if (vm.canViewClinical) add(R.string.tab_clinical)
         add(R.string.tab_history)
         add(R.string.tab_records)
     }
     var selected by rememberSaveable { mutableIntStateOf(0) }
-    TabRow(selectedTabIndex = selected.coerceAtMost(tabs.lastIndex)) {
+    ScrollableTabRow(selectedTabIndex = selected.coerceAtMost(tabs.lastIndex), edgePadding = 0.dp) {
         tabs.forEachIndexed { i, t -> Tab(selected = i == selected, onClick = { selected = i }, text = { Text(stringResource(t)) }) }
     }
     when (tabs.getOrNull(selected)) {
         R.string.tab_overview -> Overview(p, vm)
         R.string.tab_clinical -> Clinical(vm)
+        R.string.tab_consultations -> ConsultationsTab(openEncounter)
+        R.string.tab_vitals -> VitalsTab(PatientAge.years(p.dateOfBirth, vm.today()))
         R.string.tab_history -> History(vm)
         else -> Records()
     }

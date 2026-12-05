@@ -83,4 +83,49 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+/** v3 → v4: consultations, amendments, diagnoses and vital signs (Phase 4). Additive only. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `clinical_encounters` (`id` TEXT NOT NULL, `clinic_id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, " +
+                "`doctor_staff_id` TEXT NOT NULL, `encounter_at` INTEGER NOT NULL, `status` TEXT NOT NULL, `chief_complaint` TEXT NOT NULL, " +
+                "`symptoms` TEXT NOT NULL, `symptom_duration` TEXT NOT NULL, `relevant_history` TEXT NOT NULL, " +
+                "`examination_findings` TEXT NOT NULL, `assessment` TEXT NOT NULL, `treatment_plan` TEXT NOT NULL, " +
+                "`follow_up_instructions` TEXT NOT NULL, `follow_up_date` INTEGER, `notes` TEXT NOT NULL, `version` INTEGER NOT NULL, " +
+                "`finalized_at` INTEGER, `finalized_by` TEXT, `created_at` INTEGER NOT NULL, `created_by` TEXT, `updated_at` INTEGER NOT NULL, " +
+                "`updated_by` TEXT, PRIMARY KEY(`id`), " + fk("clinic_id", "clinics") + ", " + fk("patient_id", "patients") + ", " +
+                fk("doctor_staff_id", "staff_users") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinical_encounters_clinic_id` ON `clinical_encounters` (`clinic_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinical_encounters_patient_id_encounter_at` ON `clinical_encounters` (`patient_id`, `encounter_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinical_encounters_doctor_staff_id` ON `clinical_encounters` (`doctor_staff_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinical_encounters_follow_up_date` ON `clinical_encounters` (`follow_up_date`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `encounter_amendments` (`id` TEXT NOT NULL, `encounter_id` TEXT NOT NULL, `field` TEXT NOT NULL, " +
+                "`old_value` TEXT NOT NULL, `new_value` TEXT NOT NULL, `reason` TEXT NOT NULL, `amended_at` INTEGER NOT NULL, " +
+                "`amended_by` TEXT, PRIMARY KEY(`id`), " + fk("encounter_id", "clinical_encounters") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_encounter_amendments_encounter_id` ON `encounter_amendments` (`encounter_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `diagnoses` (`id` TEXT NOT NULL, `encounter_id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, " +
+                "`description` TEXT NOT NULL, `code` TEXT, `certainty` TEXT NOT NULL, `is_primary` INTEGER NOT NULL, " +
+                "`entered_in_error` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `created_by` TEXT, PRIMARY KEY(`id`), " +
+                fk("encounter_id", "clinical_encounters") + ", " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_diagnoses_encounter_id` ON `diagnoses` (`encounter_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_diagnoses_patient_id` ON `diagnoses` (`patient_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vital_signs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `encounter_id` TEXT, " +
+                "`type` TEXT NOT NULL, `value` REAL NOT NULL, `value2` REAL, `unit` TEXT NOT NULL, `measured_at` INTEGER NOT NULL, " +
+                "`source` TEXT NOT NULL, `notes` TEXT, `entered_in_error` INTEGER NOT NULL, `recorded_at` INTEGER NOT NULL, " +
+                "`recorded_by` TEXT, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ", " + fk("encounter_id", "clinical_encounters") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vital_signs_patient_id_type_measured_at` ON `vital_signs` (`patient_id`, `type`, `measured_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vital_signs_encounter_id` ON `vital_signs` (`encounter_id`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)

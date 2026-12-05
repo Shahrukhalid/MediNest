@@ -71,13 +71,13 @@ internal fun DashboardContent(state: DashboardUiState, actions: DashboardActions
             DashboardUiState.Loading -> repeat(2) { SkeletonBlock() }
             is DashboardUiState.Error -> ErrorState(state.message)
             is DashboardUiState.Ready -> {
-                // Counts not yet backed by tables (follow-ups: Phase 8) show "—", never a made-up number.
+                // A count that cannot be computed shows "—", never a made-up number.
                 Row(horizontalArrangement = Arrangement.spacedBy(s.md)) {
                     StatCard(stringResource(R.string.stat_total_patients), state.totalPatients?.toString(), Icons.Filled.Person, c.iconChipBlue, Modifier.weight(1f))
                     StatCard(stringResource(R.string.stat_new_patients_30d), state.newPatients30d?.toString(), Icons.Filled.Add, c.iconChipOrange, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(s.md)) {
-                    StatCard(stringResource(R.string.stat_follow_ups), null, Icons.Filled.Refresh, c.critical, Modifier.weight(1f))
+                    StatCard(stringResource(R.string.stat_follow_ups), state.pendingFollowUps?.toString(), Icons.Filled.Refresh, c.critical, Modifier.weight(1f))
                     StatCard(stringResource(R.string.audit_entries), state.auditEntryCount.toString(), Icons.Filled.List, c.iconChipGreen, Modifier.weight(1f))
                 }
             }
