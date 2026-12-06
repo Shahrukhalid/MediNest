@@ -25,7 +25,8 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | 14 | AI Copilot, design refresh, accent themes, interactive motion (beyond the original spec) | ✅ | #15 |
 | B | AI Hub brief Phase B: credential vault (Tink), provider-scoped consent, audit hash chain, backend client identity, quotas and audit | ✅ | #16 |
 | C | AI Hub provider layer: AiProvider interface, orchestrator (no silent provider switching), clinic gateway as first provider, provider per message | ✅ | #17 |
-| D | OpenRouter BYOK: vault-stored per-account key, validation, live models with capabilities, model choice and test, streaming with cost, admin policy, per-provider consent | ✅ awaiting merge | #18 |
+| D | OpenRouter BYOK: vault-stored per-account key, validation, live models with capabilities, model choice and test, streaming with cost, admin policy, per-provider consent | ✅ | #18 |
+| E | Direct provider adapters: Google Gemini, OpenAI, Anthropic and custom OpenAI-compatible endpoints (HTTPS and public addresses only) | ✅ awaiting merge | #19 |
 
 **Progress: 13 of 13 phases.** The remaining items are listed under "Known gaps". The remaining three include the heaviest security work (database encryption, backup and restore).
 

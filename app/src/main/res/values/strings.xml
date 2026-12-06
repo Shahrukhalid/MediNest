@@ -652,12 +652,12 @@
     <string name="ai_gateway_admin">Clinic AI gateway (administrator)</string>
     <string name="ai_provider_title">AI provider</string>
     <string name="ai_provider_gateway">Clinic AI gateway</string>
-    <string name="ai_provider_openrouter">OpenRouter (your key)</string>
+    <string name="ai_provider_openrouter">OpenRouter</string>
     <string name="ai_provider_note">Your choice applies to your account only. MediNest never switches provider on its own. Each provider needs its own patient consent.</string>
     <string name="byok_disabled_by_admin">Personal AI keys are turned off by your clinic administrator.</string>
     <string name="byok_allow">Allow staff to use their own AI keys</string>
     <string name="byok_title">OpenRouter: your own API key</string>
-    <string name="byok_explain">Use your free or paid OpenRouter key. It is checked with OpenRouter, stored encrypted on this device for your account only, and never included in backups or exports. Requests and charges go to your OpenRouter account.</string>
+    <string name="byok_explain">Use your own free or paid API key. It is checked with the provider, stored encrypted on this device for your account only, and never included in backups or exports. Requests and charges go to your account with that provider.</string>
     <string name="byok_saved_key">Saved key: %1$s</string>
     <string name="byok_validate">Check</string>
     <string name="byok_key">OpenRouter API key</string>
@@ -672,4 +672,13 @@
     <string name="byok_test">Test first model</string>
     <string name="byok_test_result">%1$s replied: %2$s</string>
     <string name="byok_usage">%1$d prompt + %2$d completion tokens</string>
+    <!-- Phase E -->
+    <string name="ai_provider_gemini">Google Gemini</string>
+    <string name="ai_provider_openai">OpenAI</string>
+    <string name="ai_provider_anthropic">Anthropic</string>
+    <string name="ai_provider_custom">Custom endpoint</string>
+    <string name="byok_title_for">%1$s: your own API key</string>
+    <string name="byok_key_generic">API key</string>
+    <string name="byok_endpoint">Endpoint base URL (OpenAI-compatible)</string>
+    <string name="byok_endpoint_hint">Must be a public https:// address, for example https://api.example.com/v1. Local and private network addresses are refused.</string>
 </resources>

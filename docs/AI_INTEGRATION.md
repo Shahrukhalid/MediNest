@@ -84,3 +84,21 @@ Settings → AI assistant settings → **AI provider** is available to every use
 - The administrator can switch personal keys off for the clinic ("Allow staff to use their own AI keys").
 - Background copilot work has no signed-in user, so it always uses the clinic gateway.
 - JSON mode is passed through only when requested; the app does not use tool calling yet.
+
+## Direct providers with your own key (Phase E, Mode C)
+Each provider has its own adapter in `core/network/ProviderApis.kt`, built from the provider's official API reference (checked 6 Dec 2026). Each one plugs into the AI Hub as a `ByokProvider`, with the same per-account vault key, validation, model list, model choice, test and consent handling as OpenRouter.
+
+| Provider | Authentication | Chat (streaming) | Models / key check | Capabilities shown |
+|---|---|---|---|---|
+| Google Gemini | `x-goog-api-key` header | `POST v1beta/models/{id}:streamGenerateContent?alt=sse`. The system prompt is sent as `systemInstruction`, assistant turns use role `model`, and JSON mode sets `responseMimeType` | `GET v1beta/models` (only models supporting `generateContent`). An invalid key returns 400 or 403 | Context window (`inputTokenLimit`), streaming |
+| OpenAI | `Authorization: Bearer` | `POST v1/chat/completions` with `stream_options.include_usage` | `GET v1/models`. Ids that are clearly not chat models (embeddings, speech, image, moderation, realtime) are hidden | Streaming only. The endpoint reports nothing else, so other capabilities stay unknown |
+| Anthropic | `x-api-key` and `anthropic-version: 2023-06-01` | `POST v1/messages` with `stream: true`, the system prompt as top-level `system`, and `max_tokens` (required). Reads `message_start`, `content_block_delta`, `message_delta` and `error` events | `GET v1/models` | Streaming |
+| Custom endpoint | `Authorization: Bearer` | Same as OpenAI | Same as OpenAI | Same as OpenAI |
+
+- Usage: token counts are stored when the provider reports them. Cost is shown only when the provider reports it, which today means OpenRouter only.
+- Custom endpoints are checked by `EndpointGuard`:
+  - https only, with no credentials in the URL;
+  - `localhost`, `.local`, loopback, private, link-local, unique-local and multicast addresses are refused (DNS is resolved when the address is saved);
+  - DNS rebinding after saving is not handled.
+  - Clinics that need an internal server should use the clinic gateway.
+- Consent: each provider has its own consent scope (`gemini`, `openai`, `anthropic`, `custom`).

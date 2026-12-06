@@ -62,6 +62,7 @@ data class ByokUi(
     val models: List<AiModelInfo> = emptyList(),
     val selected: List<String> = emptyList(),
     val test: ModelTestResult? = null,
+    val endpoint: String? = null,
     val busy: Boolean = false,
     val error: String? = null,
 )
@@ -77,8 +78,22 @@ class ByokViewModel @Inject constructor(private val repo: ByokRepository, sessio
     init { if (canUse) run { reload() } }
 
     private suspend fun reload() {
-        _ui.update { it.copy(active = repo.activeProviderId(), maskedKey = repo.maskedKey(), selected = repo.selectedModels()) }
+        val active = repo.activeProviderId()
+        val byok = active in AiProviders.BYOK
+        _ui.update {
+            it.copy(
+                active = active,
+                maskedKey = if (byok) repo.maskedKey(active) else "",
+                selected = if (byok) repo.selectedModels(active) else emptyList(),
+                endpoint = repo.endpoint(),
+                models = if (it.active == active) it.models else emptyList(),
+                check = if (it.active == active) it.check else null,
+                test = if (it.active == active) it.test else null,
+            )
+        }
     }
+
+    private val p get() = _ui.value.active
 
     private fun run(block: suspend () -> Unit) = viewModelScope.launch {
         _ui.update { it.copy(busy = true, error = null) }
@@ -89,15 +104,16 @@ class ByokViewModel @Inject constructor(private val repo: ByokRepository, sessio
     }
 
     fun select(id: String) = run { repo.setActiveProvider(id); reload() }
-    fun saveKey(key: String) = run { val c = repo.saveKey(key); _ui.update { it.copy(check = c) }; reload() }
-    fun validate() = run { val c = repo.validate(); _ui.update { it.copy(check = c) } }
-    fun deleteKey() = run { repo.deleteKey(); _ui.update { it.copy(check = null, models = emptyList()) }; reload() }
-    fun loadModels(refresh: Boolean) = run { val m = repo.models(refresh); _ui.update { it.copy(models = m) } }
+    fun saveKey(key: String) = run { val c = repo.saveKey(key, p); _ui.update { it.copy(check = c) }; reload() }
+    fun saveEndpoint(url: String) = run { repo.saveEndpoint(url); reload() }
+    fun validate() = run { val c = repo.validate(p); _ui.update { it.copy(check = c) } }
+    fun deleteKey() = run { val id = p; repo.deleteKey(id); _ui.update { it.copy(check = null, models = emptyList()) }; reload() }
+    fun loadModels(refresh: Boolean) = run { val m = repo.models(refresh, p); _ui.update { it.copy(models = m) } }
     fun toggleModel(id: String) = run {
         val cur = _ui.value.selected
-        repo.selectModels(if (id in cur) cur - id else cur + id); reload()
+        repo.selectModels(if (id in cur) cur - id else cur + id, p); reload()
     }
-    fun test() = run { val m = _ui.value.selected.firstOrNull() ?: return@run; val r = repo.testModel(m); _ui.update { it.copy(test = r) } }
+    fun test() = run { val m = _ui.value.selected.firstOrNull() ?: return@run; val r = repo.testModel(m, p); _ui.update { it.copy(test = r) } }
     fun setAllowed(on: Boolean) = run { repo.setByokAllowed(on) }
 }
 
@@ -114,7 +130,7 @@ fun ProviderSection(vm: ByokViewModel = hiltViewModel()) {
             SectionHeading(stringResource(R.string.ai_provider_title))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(ui.active == AiProviders.CLINIC_GATEWAY, { vm.select(AiProviders.CLINIC_GATEWAY) }, { Text(stringResource(R.string.ai_provider_gateway)) })
-                FilterChip(ui.active == AiProviders.OPENROUTER, { vm.select(AiProviders.OPENROUTER) }, { Text(stringResource(R.string.ai_provider_openrouter)) }, enabled = allowed)
+                PROVIDERS.forEach { (id, label) -> FilterChip(ui.active == id, { vm.select(id) }, { Text(stringResource(label)) }, enabled = allowed) }
             }
             Text(stringResource(R.string.ai_provider_note), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
             if (!allowed) StatusChip(stringResource(R.string.byok_disabled_by_admin), ClinicalStatus.Info)
@@ -124,15 +140,21 @@ fun ProviderSection(vm: ByokViewModel = hiltViewModel()) {
             }
             ui.error?.let { Text(it, color = MediNestTheme.scheme.error, style = MediNestTheme.typography.bodySmall) }
 
-            if (allowed) {
-                SectionHeading(stringResource(R.string.byok_title))
+            if (allowed && ui.active in AiProviders.BYOK) {
+                SectionHeading(stringResource(R.string.byok_title_for, stringResource(PROVIDERS.toMap().getValue(ui.active))))
                 Text(stringResource(R.string.byok_explain), style = MediNestTheme.typography.bodySmall)
+                if (ui.active == AiProviders.CUSTOM) {
+                    var url by remember(ui.endpoint) { mutableStateOf(ui.endpoint.orEmpty()) }
+                    OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.byok_endpoint)) })
+                    Text(stringResource(R.string.byok_endpoint_hint), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                    MediNestButton(stringResource(R.string.save), { vm.saveEndpoint(url) }, kind = ButtonKind.Secondary, enabled = url.isNotBlank() && !ui.busy)
+                }
                 if (ui.maskedKey.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.byok_saved_key, ui.maskedKey), Modifier.weight(1f), style = MediNestTheme.typography.bodyMedium)
                     TextButton(onClick = vm::validate, enabled = !ui.busy) { Text(stringResource(R.string.byok_validate)) }
                     TextButton(onClick = vm::deleteKey, enabled = !ui.busy) { Text(stringResource(R.string.remove)) }
                 }
-                PasswordField(stringResource(if (ui.maskedKey.isEmpty()) R.string.byok_key else R.string.byok_replace_key), key, { key = it })
+                PasswordField(stringResource(if (ui.maskedKey.isEmpty()) R.string.byok_key_generic else R.string.byok_replace_key), key, { key = it })
                 MediNestButton(stringResource(R.string.byok_save_key), { vm.saveKey(key); key = "" }, enabled = key.isNotBlank() && !ui.busy)
                 ui.check?.let { c ->
                     StatusChip(c.message, if (c.ok) ClinicalStatus.Healthy else ClinicalStatus.Critical)
@@ -160,6 +182,14 @@ fun ProviderSection(vm: ByokViewModel = hiltViewModel()) {
         }
     }
 }
+
+private val PROVIDERS = listOf(
+    AiProviders.OPENROUTER to R.string.ai_provider_openrouter,
+    AiProviders.GEMINI to R.string.ai_provider_gemini,
+    AiProviders.OPENAI to R.string.ai_provider_openai,
+    AiProviders.ANTHROPIC to R.string.ai_provider_anthropic,
+    AiProviders.CUSTOM to R.string.ai_provider_custom,
+)
 
 @Composable
 private fun ModelRow(m: AiModelInfo, selected: Boolean, onToggle: () -> Unit) {
