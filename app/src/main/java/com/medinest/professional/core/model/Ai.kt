@@ -212,3 +212,7 @@ object LabExplainPrompt {
 
     private fun fmt(v: Double): String = if (v == Math.floor(v) && !v.isInfinite()) v.toLong().toString() else v.toString()
 }
+
+object AiProviders {
+    const val CLINIC_GATEWAY = "clinic_gateway"
+}

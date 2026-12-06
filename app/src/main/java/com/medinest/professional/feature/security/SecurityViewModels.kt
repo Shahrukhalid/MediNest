@@ -119,4 +119,8 @@ class AuditLogViewModel @Inject constructor(private val repo: AuditRepository) :
     init { viewModelScope.launch { runCatching { _actions.value = repo.actions() } } }
 
     fun select(action: String?) { filter.value = action }
+
+    private val _integrity = MutableStateFlow<AuditRepository.Integrity?>(null)
+    val integrity: StateFlow<AuditRepository.Integrity?> = _integrity.asStateFlow()
+    fun verify() = viewModelScope.launch { _integrity.value = runCatching { repo.verify() }.getOrNull() }
 }

@@ -13,6 +13,9 @@ A small Node.js server that sits between the MediNest app and OpenRouter. The Op
 
 Behaviour:
 - Per-token rate limiting (`429` + `Retry-After`).
+- **Named clients:** `CLIENT_TOKENS` takes `name:token` pairs, one per device or staff member, with tokens of 16 or more characters. Revoke one device by removing its entry.
+- **Daily cap per client:** `DAILY_REQUEST_LIMIT` limits chat requests per UTC day (`429` when reached; 0 means unlimited).
+- **Audit log:** with `AUDIT_LOG_FILE` set, each request appends one JSON line with time, client name, path, status and model. Message content and tokens are never logged.
 - The upstream request is aborted when the app disconnects (user pressed Stop).
 - Request and response bodies are never logged.
 - The server refuses to start without a key and at least one client token.

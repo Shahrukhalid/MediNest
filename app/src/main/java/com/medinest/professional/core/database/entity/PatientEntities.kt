@@ -124,6 +124,8 @@ data class ConsentRecordEntity(
     val notes: String?,
     @ColumnInfo(name = "recorded_at") val recordedAt: Long,
     @ColumnInfo(name = "recorded_by") val recordedBy: String?,
+    /** Which AI provider the consent covers (Phase B). Null on records made before provider choice existed. */
+    @ColumnInfo(name = "provider_scope") val providerScope: String? = null,
 )
 
 data class PatientListRow(

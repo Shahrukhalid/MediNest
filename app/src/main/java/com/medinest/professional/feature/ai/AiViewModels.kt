@@ -112,9 +112,13 @@ class AssistantViewModel @Inject constructor(
         .catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private var job: Job? = null
+    private val _recipient = MutableStateFlow("")
+    /** Named recipient shown in the consent dialog, so consent is given for a specific provider. */
+    val recipient: StateFlow<String> = _recipient.asStateFlow()
 
     init {
         patientId?.let { id -> viewModelScope.launch { runCatching { _patient.value = patients.observePatient(id).first() } } }
+        viewModelScope.launch { _recipient.value = runCatching { ai.recipientDescription() }.getOrDefault("") }
     }
 
     fun toggle(c: ContextCategory) = _state.update { it.copy(categories = if (c in it.categories) it.categories - c else it.categories + c, preview = null) }

@@ -96,6 +96,9 @@ object CoreModule {
     fun provideCopilotScheduler(impl: com.medinest.professional.core.data.WorkManagerCopilotScheduler): com.medinest.professional.core.data.CopilotScheduler = impl
 
     @Provides
+    fun provideCredentialStore(impl: com.medinest.professional.core.security.TinkCredentialVault): com.medinest.professional.core.security.CredentialStore = impl
+
+    @Provides
     fun provideAnalyticsDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.AnalyticsDao = db.analyticsDao()
 
     @Provides

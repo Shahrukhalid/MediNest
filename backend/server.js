@@ -4,12 +4,15 @@
 
 const http = require('http');
 const { Readable } = require('stream');
-const { list, filterModels, buildUpstream, createRateLimiter, authorized } = require('./lib');
+const { list, filterModels, buildUpstream, createRateLimiter, authorized, parseClients, createDailyQuota, auditLine } = require('./lib');
+const fs = require('fs');
 
 const config = {
   port: Number(process.env.PORT || 8787),
   openRouterKey: process.env.OPENROUTER_API_KEY || '',
-  clientTokens: list(process.env.CLIENT_TOKENS),
+  clients: parseClients(process.env.CLIENT_TOKENS),
+  dailyLimit: Number(process.env.DAILY_REQUEST_LIMIT || 0),
+  auditFile: process.env.AUDIT_LOG_FILE || '',
   allowedModels: list(process.env.ALLOWED_MODELS),
   defaultModel: process.env.DEFAULT_MODEL || '',
   fallbackModels: list(process.env.FALLBACK_MODELS),
@@ -18,13 +21,18 @@ const config = {
   rateLimit: Number(process.env.RATE_LIMIT_PER_MINUTE || 30),
 };
 
-if (!config.openRouterKey || config.clientTokens.length === 0) {
-  console.error('Set OPENROUTER_API_KEY and CLIENT_TOKENS (see .env.example). Refusing to start.');
+if (!config.openRouterKey || config.clients.length === 0) {
+  console.error('Set OPENROUTER_API_KEY and CLIENT_TOKENS (name:token, tokens of 16+ characters; see .env.example). Refusing to start.');
   process.exit(1);
 }
 
 const OPENROUTER = 'https://openrouter.ai/api/v1';
 const allow = createRateLimiter({ limit: config.rateLimit });
+const quota = createDailyQuota({ limit: config.dailyLimit });
+function audit(entry) {
+  if (!config.auditFile) return;
+  fs.appendFile(config.auditFile, auditLine({ time: Date.now(), ...entry }) + '\n', () => {});
+}
 
 function send(res, status, obj, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });
@@ -56,9 +64,9 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'GET' && url.pathname === '/health') return send(res, 200, { ok: true });
 
-  const client = authorized(req.headers.authorization, config.clientTokens);
-  if (!client) return send(res, 401, { error: 'Unauthorized' });
-  const rl = allow(client);
+  const client = authorized(req.headers.authorization, config.clients);
+  if (!client) { audit({ client: null, method: req.method, path: url.pathname, status: 401 }); return send(res, 401, { error: 'Unauthorized' }); }
+  const rl = allow(client.name);
   if (!rl.ok) return send(res, 429, { error: 'Rate limit exceeded' }, { 'Retry-After': String(rl.retryAfterSec) });
 
   try {
@@ -72,7 +80,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url.pathname === '/v1/chat') {
       const built = buildUpstream(await readJson(req), { allowed: config.allowedModels });
-      if (built.error) return send(res, built.status, { error: built.error });
+      if (built.error) { audit({ client: client.name, method: 'POST', path: '/v1/chat', status: built.status }); return send(res, built.status, { error: built.error }); }
+      if (!quota(client.name).ok) { audit({ client: client.name, method: 'POST', path: '/v1/chat', status: 429, model: built.body.model }); return send(res, 429, { error: 'Daily request limit reached for this device' }); }
+      audit({ client: client.name, method: 'POST', path: '/v1/chat', status: 200, model: built.body.model });
       const controller = new AbortController();
       res.on('close', () => controller.abort()); // app cancelled: stop the upstream request too
       const r = await fetch(`${OPENROUTER}/chat/completions`, {
