@@ -72,7 +72,7 @@ fun AiSettingsScreen(vm: AiSettingsViewModel = hiltViewModel()) {
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
         Text(stringResource(R.string.ai_settings), style = MediNestTheme.clinicalType.pageTitle)
         Text(stringResource(R.string.ai_privacy_summary), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
-        ProviderSection()
+        if (!vm.canConfigure) ErrorState(stringResource(R.string.ai_admin_only))
         if (vm.canConfigure) SectionHeading(stringResource(R.string.ai_gateway_admin))
         if (vm.canConfigure) {
         GlassPanel(Modifier.fillMaxWidth()) {

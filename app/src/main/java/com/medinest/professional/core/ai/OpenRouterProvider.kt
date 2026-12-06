@@ -43,7 +43,12 @@ interface OpenRouterSettingsSource {
     /** Base URL of a custom OpenAI-compatible endpoint (validated before saving). */
     suspend fun endpoint(staffId: String): String? = null
     suspend fun setEndpoint(staffId: String, url: String?) = Unit
+    /** Last key check per account and provider, shown as "last validation" (no secret is stored). */
+    suspend fun lastCheck(staffId: String, provider: String): LastCheck? = null
+    suspend fun setLastCheck(staffId: String, provider: String, check: LastCheck) = Unit
 }
+
+data class LastCheck(val ok: Boolean, val message: String, val at: Long)
 
 @Singleton
 class DataStoreOpenRouterSettings @Inject constructor(private val dataStore: DataStore<Preferences>) : OpenRouterSettingsSource {
@@ -58,6 +63,12 @@ class DataStoreOpenRouterSettings @Inject constructor(private val dataStore: Dat
         dataStore.data.first()[modelsKey(staffId, provider)].orEmpty().split('\n').filter { it.isNotBlank() }
     override suspend fun setModels(staffId: String, models: List<String>, provider: String) {
         dataStore.edit { it[modelsKey(staffId, provider)] = models.joinToString("\n") }
+    }
+    private fun checkKey(staffId: String, provider: String) = stringPreferencesKey("byok_check_${provider}_$staffId")
+    override suspend fun lastCheck(staffId: String, provider: String): LastCheck? =
+        dataStore.data.first()[checkKey(staffId, provider)]?.split('\u001F')?.takeIf { it.size == 3 }?.let { LastCheck(it[0] == "1", it[2], it[1].toLongOrNull() ?: 0) }
+    override suspend fun setLastCheck(staffId: String, provider: String, check: LastCheck) {
+        dataStore.edit { it[checkKey(staffId, provider)] = listOf(if (check.ok) "1" else "0", check.at.toString(), check.message.take(200)).joinToString("\u001F") }
     }
     override suspend fun endpoint(staffId: String): String? = dataStore.data.first()[endpointKey(staffId)]
     override suspend fun setEndpoint(staffId: String, url: String?) {

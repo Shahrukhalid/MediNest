@@ -36,6 +36,15 @@ interface AiDao {
     fun observeAnalyses(patientId: String): Flow<List<AnalysisRow>>
     @Query("SELECT a.*, s.full_name AS by_name FROM ai_analyses a LEFT JOIN staff_users s ON s.id = a.reviewed_by WHERE a.lab_report_id = :reportId ORDER BY a.created_at DESC")
     fun observeLabAnalyses(reportId: String): Flow<List<AnalysisRow>>
+    /** Per-provider answers, tokens and reported cost for one account since [since] (AI settings usage card). */
+    @Query(
+        "SELECT COALESCE(m.provider, 'clinic_gateway') AS provider, COUNT(*) AS answers, " +
+            "COALESCE(SUM(m.prompt_tokens), 0) AS promptTokens, COALESCE(SUM(m.completion_tokens), 0) AS completionTokens, SUM(m.cost) AS cost " +
+            "FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id " +
+            "WHERE m.role = 'ASSISTANT' AND m.created_at >= :since AND c.staff_id = :staffId GROUP BY COALESCE(m.provider, 'clinic_gateway')",
+    )
+    suspend fun usageByProvider(staffId: String, since: Long): List<com.medinest.professional.core.database.entity.ProviderUsageRow>
+
     @Query("SELECT COUNT(*) FROM ai_analyses WHERE lab_report_id = :reportId") suspend fun labAnalysisCount(reportId: String): Int
     @Query("SELECT COUNT(*) FROM ai_analyses WHERE document_id = :documentId") suspend fun documentAnalysisCount(documentId: String): Int
 

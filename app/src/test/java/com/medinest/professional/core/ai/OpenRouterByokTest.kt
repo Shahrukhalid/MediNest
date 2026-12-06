@@ -55,6 +55,9 @@ class OpenRouterByokTest {
         override suspend fun setByokAllowed(allowed: Boolean) { byokAllowed.value = allowed }
         override suspend fun models(staffId: String, provider: String) = models["$provider|$staffId"].orEmpty()
         override suspend fun setModels(staffId: String, models: List<String>, provider: String) { this.models["$provider|$staffId"] = models }
+        val checks = mutableMapOf<String, LastCheck>()
+        override suspend fun lastCheck(staffId: String, provider: String) = checks["$provider|$staffId"]
+        override suspend fun setLastCheck(staffId: String, provider: String, check: LastCheck) { checks["$provider|$staffId"] = check }
     }
     private class MemCache : ModelCatalogCache {
         var raw: String? = null
@@ -129,6 +132,7 @@ class OpenRouterByokTest {
         server.enqueue(MockResponse().setResponseCode(401))
         assertFalse(repo.saveKey("sk-or-v1-rejected-key-000000").ok)
         assertTrue("rejected keys are not stored", vault.map.isEmpty())
+        assertEquals("the failed check is remembered", false, repo.lastCheck(AiProviders.OPENROUTER)!!.ok)
 
         server.enqueue(MockResponse().setBody(keyJson))
         assertTrue(repo.saveKey("sk-or-v1-accepted-key-0000000").ok)
@@ -142,6 +146,11 @@ class OpenRouterByokTest {
         assertEquals(listOf("paid/model", "free/model:free"), provider.modelChain())
         repo.setActiveProvider(AiProviders.OPENROUTER)
         assertEquals(AiProviders.OPENROUTER, hub.ready().id)
+        assertEquals(true, repo.lastCheck(AiProviders.OPENROUTER)!!.ok)
+        val list = repo.providers().associateBy { it.id }
+        assertTrue(list.getValue(AiProviders.OPENROUTER).configured)
+        assertEquals(listOf("paid/model", "free/model:free"), list.getValue(AiProviders.OPENROUTER).models)
+        assertTrue("usage is empty without a database", repo.usage().isEmpty())
 
         sessions.start(other)
         assertFalse("a colleague does not get this key", provider.status().configured)
