@@ -21,7 +21,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | 10 | OpenRouter AI assistant (+ backend proxy) | ✅ | #10 |
 | 11 | AI report analysis + medical reference APIs | ✅ | #11 |
 | 12 | Encryption, audit logs, backup and restore | ✅ | #12 |
-| 13 | Motion graphics, UI polish, testing, release preparation | ✅ awaiting merge | #13 |
+| 13 | Motion graphics, UI polish, testing, release preparation | ✅ | #13 |
 
 **Progress: 13 of 13 phases.** The remaining items are listed under "Known gaps". The remaining three include the heaviest security work (database encryption, backup and restore).
 
@@ -222,7 +222,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 4. Exports: patient history PDF, CSV and JSON.
 5. Audit log viewer for admins; key management and recovery documentation; logging review.
 
-### Phase 13 — Polish and release ✅ (PR #13)
+### Phase 13 — Polish and release ✅ (PR #13, merged)
 1. Lottie and onboarding animations, shared-element transitions, save effects, empty-state illustrations.
 2. Proper date and time pickers everywhere; language and notification settings; About, privacy and terms screens.
 3. Dashboard recent lists and mini charts; patient photos and clinic logo; archive UI; access-grant UI; camera capture.
