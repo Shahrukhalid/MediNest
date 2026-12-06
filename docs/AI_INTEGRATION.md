@@ -157,3 +157,14 @@ The model is **not bundled** in the APK. MedGemma 2 E4B is about 4.7 GB, larger 
 - **Still to do on real phones:**
   - Run "Test speed on this phone" on an 8 GB and a 12 GB device for each model and record the results here.
   - Confirm that both `.litertlm` files load on the pinned LiteRT-LM version.
+
+## Search in patient records (Phase H)
+- **Purpose:** before the on-device model answers in a patient conversation, MediNest searches that patient's own records on the phone and adds the most relevant passages, labelled `[P1]`, `[P2]`… so the answer can cite them.
+- **What is searched:** finalized consultations (all note fields) and the text of non-archived documents (OCR pages and notes).
+- **Passages:** records are split into passages of about 700 characters with a small overlap. They are stored in the encrypted database (`record_chunks`, DB v16, migration 15→16) and refreshed per patient on each question. Only new or changed passages are embedded again.
+- **Ranking:**
+  - **Meaning-based:** EmbeddingGemma 2 through LiteRT-LM `EmbeddingEngine`, ranked by cosine similarity. Google's task prefixes are used: `task: search result | text:` for passages and `task: search query | text:` for questions.
+  - **Keyword:** BM25 when the embedding model is not installed.
+- **Installing the embedding model:** it has its own storage slot next to the chat model, from the public `litert-community/embeddinggemma-2-740m-litert-lm` link. The checksum comes from Hugging Face and the download is resumable, as for the chat model. Size is about 1 GB, an estimate not yet confirmed.
+- **Privacy rule:** passages contain raw record text, which may include names or other identifiers. They are therefore only added when the active provider keeps data on the phone (`sendsDataOffDevice = false`). They are never sent to online providers, which still receive only the pseudonymized, clinician-selected context.
+- **Not yet measured:** retrieval quality on real clinical records, and how long embedding takes on phones.
