@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
@@ -49,14 +48,10 @@ android {
     }
     sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
     lint {
-        // The androidx lifecycle lint check crashes under AGP 8.7 lint with Kotlin 2.3 sources; the app uses no LiveData.
+        // This androidx lifecycle lint check has crashed with newer Kotlin sources; the app uses no LiveData.
         disable += "NullSafeMutableLiveData"
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-}
-
-kotlin {
-    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
 ksp {
@@ -82,7 +77,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    // Hilt 2.58 is the last release for AGP 8; it reads Kotlin 2.3 metadata with this newer (unshaded) library.
+    // Keeps Hilt's Kotlin metadata reader in step with the project's Kotlin version.
     ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
     implementation(libs.hilt.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
