@@ -59,6 +59,10 @@ import java.time.format.DateTimeFormatter
 fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit, openTrends: (String) -> Unit, openAssistant: (String) -> Unit, viewModel: PatientProfileViewModel = hiltViewModel()) {
     val patient by viewModel.patient.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val info by viewModel.info.collectAsStateWithLifecycle()
+    val fhirLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/fhir+json"),
+    ) { uri -> uri?.let(viewModel::exportFhir) }
     val sp = MediNestTheme.spacing
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
@@ -73,10 +77,15 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         ErrorState(m)
                         TextButton(onClick = viewModel::dismissMessage) { Text(stringResource(R.string.dismiss)) }
                     }
+                    info?.let { m ->
+                        StatusChip(m, ClinicalStatus.Healthy)
+                        TextButton(onClick = viewModel::dismissInfo) { Text(stringResource(R.string.dismiss)) }
+                    }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
                         if (viewModel.canEdit) MediNestButton(stringResource(R.string.edit_patient), { onEdit(pt.id) }, kind = ButtonKind.Secondary)
                         if (viewModel.canViewClinical || viewModel.canRecordAllergy) MediNestButton(stringResource(R.string.open_trends), { openTrends(pt.id) }, kind = ButtonKind.Secondary)
                         if (viewModel.canUseAi) MediNestButton(stringResource(R.string.ask_ai), { openAssistant(pt.id) }, kind = ButtonKind.Secondary)
+                        if (viewModel.canExportFhir) MediNestButton(stringResource(R.string.export_fhir), { fhirLauncher.launch("patient-${pt.displayId}-fhir.json") }, kind = ButtonKind.Secondary)
                     }
                     Tabs(pt, viewModel, openEncounter, openPrescription, openDocument, openLab, bookAppointment, openAppointment)
                 }
@@ -275,6 +284,12 @@ private fun Clinical(vm: PatientProfileViewModel) {
 @Composable
 private fun History(vm: PatientProfileViewModel) {
     val t by vm.timeline.collectAsStateWithLifecycle()
+    val approved by vm.approvedAi.collectAsStateWithLifecycle()
+    if (approved.isNotEmpty()) {
+        SectionHeading(stringResource(R.string.ai_approved_summaries))
+        approved.forEach { a -> com.medinest.professional.feature.ai.AiAnalysisCard(a, canReview = false, onReview = {}) }
+        SectionHeading(stringResource(R.string.activity))
+    }
     when (val x = t) {
         LoadState.Loading -> SkeletonBlock()
         is LoadState.Error -> ErrorState(x.message)
@@ -301,7 +316,11 @@ private fun actionLabel(a: String) = when (a) {
     "CONDITION_RESOLVED" -> stringResource(R.string.act_condition_resolved)
     "CONDITION_ACTIVE" -> stringResource(R.string.act_condition_reactivated)
     "ACCESS_GRANTED" -> stringResource(R.string.act_access_granted)
-    else -> a
+    "AI_DRAFT_APPROVED" -> stringResource(R.string.act_ai_approved)
+    "AI_DRAFT_REJECTED" -> stringResource(R.string.act_ai_rejected)
+    "AI_DRAFT_SAVED" -> stringResource(R.string.act_ai_draft)
+    "FHIR_EXPORTED" -> stringResource(R.string.act_fhir_exported)
+    else -> a.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
 }
 
 

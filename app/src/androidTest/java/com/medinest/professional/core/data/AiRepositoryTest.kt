@@ -91,7 +91,7 @@ class AiRepositoryTest {
             override suspend fun current() = this@AiRepositoryTest.settings.value
             override fun token() = "client-token"
         }
-        ai = AiRepository(db.aiDao(), db.patientDao(), db.clinicalDao(), db.medicationDao(), db.analyticsDao(), ped, transport, source, sessions, audit, tx, clock)
+        ai = AiRepository(db.aiDao(), db.patientDao(), db.clinicalDao(), db.medicationDao(), db.analyticsDao(), db.documentDao(), ped, transport, source, sessions, audit, tx, clock)
         doctor = auth.completeInitialSetup(Clinic("", "Clinic", null, null, null, null, "UTC", null), NewStaff("Dr Owner", "own", "pass1234", StaffRole.DOCTOR, true))
         fun s(m: StaffMember) = Session(m.id, doctor.clinicId, m.fullName, m.username, m.role, false)
         nurse = s(staff.createStaff(NewStaff("Nurse", "nur", "pass1234", StaffRole.NURSE, false)))
@@ -129,6 +129,50 @@ class AiRepositoryTest {
         assertEquals("backup/model", ai.observeMessages(conv).first().last().model)
         settings.value = settings.value.copy(enabled = false)
         fails<AiError.Disabled> { ai.send(conv, "again", emptySet()).toList() }
+    }
+
+    private suspend fun labReport(status: String, day: LocalDate, hb: Double): String {
+        val id = java.util.UUID.randomUUID().toString()
+        db.documentDao().insertReport(
+            com.medinest.professional.core.database.entity.LabReportEntity(id, patientId, null, day.toEpochDay(), "City Lab", "LAB_CBC", status, null, null, System.currentTimeMillis(), doctor.staffId),
+        )
+        db.documentDao().insertResult(
+            com.medinest.professional.core.database.entity.LabResultEntity(java.util.UUID.randomUUID().toString(), id, 0, "Haemoglobin", "haemoglobin", hb.toString(), hb, "g/dL",
+                12.0, 15.5, "", "", "OCR", 1, "Haemoglobin $hb g/dL"),
+        )
+        return id
+    }
+
+    @Test fun labExplanationUsesVerifiedValuesAndBecomesAnApprovableDraft() = runTest {
+        sessions.start(doctor)
+        ai.recordConsent(patientId, true, "")
+        labReport("VERIFIED", LocalDate.of(2025, 9, 1), 12.6)
+        val draftReport = labReport("DRAFT", LocalDate.of(2026, 3, 1), 11.0)
+        fails<com.medinest.professional.core.model.ValidationException> { ai.explainLabReport(draftReport).toList() }
+        val current = labReport("VERIFIED", LocalDate.of(2026, 3, 1), 11.2)
+        ai.explainLabReport(current).toList()
+        val payload = sent.last().second.joinToString("\n") { it.content }
+        assertTrue(payload.contains("Haemoglobin: 11.2 g/dL; laboratory interval 12–15.5; compared with interval: below"))
+        assertTrue(payload.contains("previous 12.6 on 2025-09-01, change -1.4"))
+        assertFalse(payload.contains("Zainab")); assertFalse(payload.contains("City Lab")); assertFalse(payload.contains("9876543"))
+        val a = ai.observeLabAnalyses(current).first().single()
+        assertEquals(AnalysisStatus.DRAFT, a.status)
+        assertEquals(current, a.labReportId)
+        assertTrue(a.sources.any { it.kind == "Calculated change" })
+        ai.review(a.id, true)
+        assertEquals(AnalysisStatus.APPROVED, ai.observeAnalyses(patientId).first().single { it.labReportId == current }.status)
+    }
+
+    @Test fun periodSummaryOnlySendsRecordsInsideTheRange() = runTest {
+        sessions.start(doctor)
+        ai.recordConsent(patientId, true, "")
+        labReport("VERIFIED", LocalDate.of(2025, 1, 10), 12.6)
+        labReport("VERIFIED", LocalDate.of(2026, 3, 1), 11.2)
+        val ctx = ai.buildContext(patientId, setOf(ContextCategory.LABS, ContextCategory.ALLERGIES), com.medinest.professional.core.model.DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)))
+        assertTrue(ctx.text.contains("Period: 2026-01-01 to 2026-12-31"))
+        assertTrue(ctx.text.contains("2026-03-01 Haemoglobin: 11.2"))
+        assertFalse(ctx.text.contains("2025-01-10"))
+        assertTrue("current allergies are not limited by period", ctx.text.contains("Penicillin"))
     }
 
     @Test fun draftsNeedClinicianApprovalAndNursesCannotUseAi() = runTest {

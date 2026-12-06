@@ -58,6 +58,13 @@ class SessionManager(private val clock: Clock, val timeoutMs: Long) {
         return s
     }
 
+    /** Throws unless the session holds at least one of [anyOf]. */
+    fun requireAny(vararg anyOf: Permission): Session {
+        val s = _session.value ?: throw AccessDeniedException(anyOf.first())
+        if (anyOf.none { s.has(it) }) throw AccessDeniedException(anyOf.first())
+        return s
+    }
+
     companion object {
         const val DEFAULT_TIMEOUT_MS = 5 * 60 * 1000L
     }

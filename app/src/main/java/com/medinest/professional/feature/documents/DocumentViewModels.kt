@@ -188,6 +188,7 @@ data class LabEditor(
 @HiltViewModel
 class LabReportViewModel @Inject constructor(
     private val repo: DocumentRepository,
+    private val ai: com.medinest.professional.core.data.AiRepository,
     sessions: SessionManager,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -229,4 +230,40 @@ class LabReportViewModel @Inject constructor(
     }
 
     fun isVerified(r: LabReport?) = r?.status == LabReportStatus.VERIFIED
+
+    // ----- AI explanation of the verified report (draft until a clinician approves) -----
+    val canUseAi = s?.has(Permission.USE_AI) == true && s.has(Permission.VIEW_CLINICAL_NOTES)
+    val canReview = s?.has(Permission.WRITE_CLINICAL_NOTES) == true
+    val analyses: StateFlow<List<com.medinest.professional.core.model.AiAnalysis>> =
+        (if (s?.has(Permission.VIEW_CLINICAL_NOTES) == true) ai.observeLabAnalyses(reportId) else flowOf(emptyList()))
+            .catch { emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val _ai = MutableStateFlow(LabAiState())
+    val aiState: StateFlow<LabAiState> = _ai.asStateFlow()
+    private var aiJob: kotlinx.coroutines.Job? = null
+
+    fun explain() {
+        if (_ai.value.busy) return
+        aiJob = viewModelScope.launch {
+            _ai.value = LabAiState(busy = true)
+            try {
+                ai.explainLabReport(reportId).collect { ev ->
+                    if (ev is com.medinest.professional.core.model.AiEvent.Delta) _ai.update { it.copy(streaming = it.streaming + ev.text) }
+                }
+                _ai.value = LabAiState(info = "AI explanation saved as a draft for clinician review")
+            } catch (e: CancellationException) {
+                _ai.value = LabAiState(info = "Stopped. Nothing was saved."); throw e
+            } catch (e: Exception) {
+                _ai.value = LabAiState(error = (e as? com.medinest.professional.core.model.AiError)?.message ?: e.toFormError().message)
+            }
+        }
+    }
+
+    fun stopAi() { aiJob?.cancel() }
+
+    fun review(id: String, approve: Boolean) = viewModelScope.launch {
+        try { ai.review(id, approve) } catch (e: CancellationException) { throw e } catch (e: Exception) { _ai.update { it.copy(error = e.toFormError().message) } }
+    }
 }
+
+data class LabAiState(val busy: Boolean = false, val streaming: String = "", val error: String? = null, val info: String? = null)

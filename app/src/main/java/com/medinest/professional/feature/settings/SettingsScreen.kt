@@ -39,6 +39,7 @@ fun SettingsScreen(
     openStaff: () -> Unit,
     openCatalog: () -> Unit,
     openAiSettings: () -> Unit,
+    openReference: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val mode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -67,6 +68,12 @@ fun SettingsScreen(
         if (session.has(Permission.PRESCRIBE) || session.has(Permission.MANAGE_CLINIC)) {
             NeuCard(Modifier.fillMaxWidth(), onClick = openCatalog) {
                 Text(stringResource(R.string.medicine_catalog), style = MediNestTheme.typography.titleMedium)
+            }
+        }
+        if (session.has(Permission.MANAGE_CLINIC) || session.has(Permission.PRESCRIBE) || session.has(Permission.VIEW_CLINICAL_NOTES)) {
+            NeuCard(Modifier.fillMaxWidth(), onClick = openReference) {
+                Text(stringResource(R.string.reference_title), style = MediNestTheme.typography.titleMedium)
+                Text(stringResource(R.string.reference_settings_hint), style = MediNestTheme.typography.bodySmall)
             }
         }
         if (session.has(Permission.CONFIGURE_AI)) {

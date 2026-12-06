@@ -61,6 +61,9 @@ interface MedicationDao {
     @Query("SELECT * FROM patient_medications WHERE patient_id = :patientId ORDER BY CASE status WHEN 'ACTIVE' THEN 0 ELSE 1 END, recorded_at DESC")
     fun observePatientMedications(patientId: String): Flow<List<PatientMedicationEntity>>
 
+    @Query("SELECT * FROM patient_medications WHERE patient_id = :patientId ORDER BY recorded_at")
+    suspend fun allMedications(patientId: String): List<PatientMedicationEntity>
+
     @Query("SELECT * FROM patient_medications WHERE patient_id = :patientId AND status = 'ACTIVE'")
     suspend fun activeMedications(patientId: String): List<PatientMedicationEntity>
 

@@ -47,7 +47,7 @@ data class AiMessageEntity(
         ForeignKey(entity = PatientEntity::class, parentColumns = ["id"], childColumns = ["patient_id"], onDelete = ForeignKey.RESTRICT),
         ForeignKey(entity = AiMessageEntity::class, parentColumns = ["id"], childColumns = ["message_id"], onDelete = ForeignKey.RESTRICT),
     ],
-    indices = [Index("patient_id", "status"), Index("message_id")],
+    indices = [Index("patient_id", "status"), Index("message_id"), Index("lab_report_id")],
 )
 data class AiAnalysisEntity(
     @PrimaryKey val id: String,
@@ -60,6 +60,17 @@ data class AiAnalysisEntity(
     @ColumnInfo(name = "created_by") val createdBy: String?,
     @ColumnInfo(name = "reviewed_at") val reviewedAt: Long?,
     @ColumnInfo(name = "reviewed_by") val reviewedBy: String?,
+    @ColumnInfo(name = "lab_report_id") val labReportId: String? = null,
+    @ColumnInfo(name = "sources") val sources: String? = null,
 )
 
 data class AnalysisRow(@Embedded val a: AiAnalysisEntity, @ColumnInfo(name = "by_name") val byName: String?)
+
+/** Cached public reference data (RxNorm, openFDA). Contains no patient information and is never joined to patient tables. */
+@Entity(tableName = "reference_cache")
+data class ReferenceCacheEntity(
+    @PrimaryKey @ColumnInfo(name = "cache_key") val key: String,
+    val source: String,
+    val payload: String,
+    @ColumnInfo(name = "retrieved_at") val retrievedAt: Long,
+)

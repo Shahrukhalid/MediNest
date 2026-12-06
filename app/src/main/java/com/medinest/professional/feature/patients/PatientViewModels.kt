@@ -144,6 +144,9 @@ private fun Patient.toDraft(c: EmergencyContact?) = PatientDraft(
 class PatientProfileViewModel @Inject constructor(
     private val repo: PatientRepository,
     private val appointmentRepo: com.medinest.professional.core.data.AppointmentRepository,
+    private val ai: com.medinest.professional.core.data.AiRepository,
+    private val interop: com.medinest.professional.core.data.InteropRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     sessions: SessionManager,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -166,6 +169,28 @@ class PatientProfileViewModel @Inject constructor(
     val canUseAi = session?.has(Permission.USE_AI) == true
     val appointments: StateFlow<LoadState<List<com.medinest.professional.core.model.Appointment>>> =
         kotlinx.coroutines.flow.flow { emitAll(appointmentRepo.observeForPatient(patientId)) }.asLoadState(viewModelScope, "Could not load appointments.")
+    val canExportFhir = canViewClinical && session?.has(Permission.VIEW_PATIENT_DEMOGRAPHICS) == true
+    /** Clinician-approved AI summaries, attached to the patient's clinical history. */
+    val approvedAi: StateFlow<List<com.medinest.professional.core.model.AiAnalysis>> =
+        (if (canViewClinical) ai.observeAnalyses(patientId) else flowOf(emptyList()))
+            .map { l -> l.filter { it.status == com.medinest.professional.core.model.AnalysisStatus.APPROVED } }
+            .catch { emit(emptyList()) }
+            .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val _info = MutableStateFlow<String?>(null)
+    val info: StateFlow<String?> = _info.asStateFlow()
+
+    /** Writes an HL7 FHIR R4 bundle to a file the user chose. Success is reported only after the bytes were written. */
+    fun exportFhir(uri: android.net.Uri) = viewModelScope.launch {
+        try {
+            val json = interop.exportFhirBundle(patientId)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                (context.contentResolver.openOutputStream(uri) ?: throw java.io.IOException("Cannot open file")).use { it.write(json.toByteArray()) }
+            }
+            _info.value = "FHIR R4 bundle exported"
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
+    }
+    fun dismissInfo() { _info.value = null }
+
     private val _zone = MutableStateFlow(java.time.ZoneId.systemDefault())
     val zone: StateFlow<java.time.ZoneId> = _zone.asStateFlow()
 

@@ -3,6 +3,7 @@ package com.medinest.professional.core.data
 import com.medinest.professional.core.database.dao.AiDao
 import com.medinest.professional.core.database.dao.AnalyticsDao
 import com.medinest.professional.core.database.dao.ClinicalDao
+import com.medinest.professional.core.database.dao.DocumentDao
 import com.medinest.professional.core.database.dao.MedicationDao
 import com.medinest.professional.core.database.dao.PatientDao
 import com.medinest.professional.core.database.entity.AiAnalysisEntity
@@ -24,6 +25,14 @@ import com.medinest.professional.core.model.ConflictException
 import com.medinest.professional.core.model.ConsentType
 import com.medinest.professional.core.model.ContextCategory
 import com.medinest.professional.core.model.ContextSource
+import com.medinest.professional.core.model.AnalysisKind
+import com.medinest.professional.core.model.DateRange
+import com.medinest.professional.core.model.LabExplainPrompt
+import com.medinest.professional.core.model.LabMath
+import com.medinest.professional.core.model.LabReportStatus
+import com.medinest.professional.core.model.LabResult
+import com.medinest.professional.core.model.NameMatching
+import com.medinest.professional.core.model.ResultSource
 import com.medinest.professional.core.model.EncounterStatus
 import com.medinest.professional.core.model.GrowthIndicator
 import com.medinest.professional.core.model.PatientAge
@@ -38,6 +47,7 @@ import com.medinest.professional.core.model.Validators
 import com.medinest.professional.core.network.AiTransport
 import com.medinest.professional.core.security.SessionManager
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -67,8 +77,9 @@ data class PatientFacts(
 )
 
 object ContextRenderer {
-    fun render(f: PatientFacts, categories: Set<ContextCategory>, sources: List<ContextSource>): PatientContext {
+    fun render(f: PatientFacts, categories: Set<ContextCategory>, sources: List<ContextSource>, period: DateRange? = null): PatientContext {
         val parts = buildList {
+            if (period != null) add("Period: ${period.from} to ${period.to}. Allergies, conditions and current medicines are the current list, not limited to this period.")
             if (ContextCategory.DEMOGRAPHICS in categories) add("Age: ${f.age ?: "not recorded"}; sex: ${f.sex?.name?.lowercase() ?: "not recorded"}")
             fun section(c: ContextCategory, title: String, items: List<String>) {
                 if (c in categories) add("$title:\n" + (items.takeIf { it.isNotEmpty() }?.joinToString("\n") { "- $it" } ?: "- none recorded (absence is not confirmation)"))
@@ -104,6 +115,7 @@ class AiRepository @Inject constructor(
     private val clinical: ClinicalDao,
     private val meds: MedicationDao,
     private val analytics: AnalyticsDao,
+    private val documents: DocumentDao,
     private val pediatric: PediatricRepository,
     private val transport: AiTransport,
     private val settings: AiSettingsSource,
@@ -163,13 +175,16 @@ class AiRepository @Inject constructor(
     // ---------- Context ----------
 
     /** Builds the exact text that would be sent, plus its sources, for the clinician to preview. */
-    suspend fun buildContext(patientId: String, categories: Set<ContextCategory>): PatientContext {
+    suspend fun buildContext(patientId: String, categories: Set<ContextCategory>, range: DateRange? = null): PatientContext {
         val s = requireUser()
         val p = requirePatient(s, patientId)
         val sources = mutableListOf<ContextSource>()
         val today = LocalDate.now(clock)
         val dob = LocalDate.ofEpochDay(p.dateOfBirthEpochDay)
         fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toString()
+        fun inRange(d: LocalDate) = range == null || d in range
+        fun inRange(ms: Long) = inRange(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate())
+        val perSeries = if (range == null) 5 else 10
 
         val allergies = if (ContextCategory.ALLERGIES in categories) patients.observeActiveAllergies(p.id).first().map {
             sources += ContextSource("Allergy", it.substance, day(it.recordedAt)); "${it.substance} (${it.severity.lowercase()}${it.reaction?.let { r -> ", $r" } ?: ""})"
@@ -184,26 +199,26 @@ class AiRepository @Inject constructor(
         val vitals = if (ContextCategory.VITALS in categories) listOf(
             "BLOOD_PRESSURE" to "mmHg", "HEART_RATE" to "bpm", "TEMPERATURE" to "°C", "OXYGEN_SATURATION" to "%", "RESPIRATORY_RATE" to "/min", "WEIGHT" to "kg", "HEIGHT" to "cm",
         ).flatMap { (type, unit) ->
-            analytics.vitals(p.id, type).takeLast(5).map { v ->
+            analytics.vitals(p.id, type).filter { inRange(it.t) }.takeLast(perSeries).map { v ->
                 sources += ContextSource("Vital sign", type.lowercase().replace('_', ' '), day(v.t))
                 "${day(v.t)} ${type.lowercase().replace('_', ' ')}: ${num(v.v)}${v.v2?.let { "/${num(it)}" } ?: ""} $unit"
             }
         } else emptyList()
         val labs = if (ContextCategory.LABS in categories) analytics.labTestNames(p.id).take(15).flatMap { test ->
-            analytics.labSeries(p.id, com.medinest.professional.core.model.NameMatching.normalize(test)).takeLast(3).map { r ->
+            analytics.labSeries(p.id, NameMatching.normalize(test)).filter { inRange(LocalDate.ofEpochDay(it.day)) }.takeLast(if (range == null) 3 else 6).map { r ->
                 val d = LocalDate.ofEpochDay(r.day).toString()
                 sources += ContextSource("Lab result", test, d)
                 "$d $test: ${num(r.v)} ${r.unit}" + if (r.lo != null || r.hi != null) " (lab reference ${r.lo?.let(::num) ?: ""}–${r.hi?.let(::num) ?: ""})" else " (no reference interval printed)"
             }
         } else emptyList()
         val consultations = if (ContextCategory.CONSULTATIONS in categories) clinical.observeEncountersForPatient(p.id).first()
-            .filter { it.e.status == EncounterStatus.FINALIZED.name }.take(3).map { row ->
+            .filter { it.e.status == EncounterStatus.FINALIZED.name && inRange(it.e.encounterAt) }.take(if (range == null) 3 else 10).map { row ->
                 val e = row.e
                 val dx = clinical.observeDiagnoses(e.id).first().filterNot { it.enteredInError }.joinToString { "${it.description} (${it.certainty.lowercase()})" }
                 sources += ContextSource("Consultation", e.chiefComplaint, day(e.encounterAt))
                 "${day(e.encounterAt)}: complaint: ${e.chiefComplaint}; assessment: ${e.assessment.ifBlank { "not recorded" }}; diagnoses: ${dx.ifBlank { "none recorded" }}"
             } else emptyList()
-        val growth = if (ContextCategory.GROWTH in categories && PatientAge.isChild(dob, today)) runCatching { pediatric.observeGrowth(p.id).first() }.getOrDefault(emptyList()).take(5).map { g ->
+        val growth = if (ContextCategory.GROWTH in categories && PatientAge.isChild(dob, today)) runCatching { pediatric.observeGrowth(p.id).first() }.getOrDefault(emptyList()).filter { inRange(it.measuredOn) }.take(perSeries).map { g ->
             sources += ContextSource("Growth", "WHO assessment", g.measuredOn.toString())
             "${g.measuredOn}: " + g.assessments.entries.joinToString { (ind, a) ->
                 val v = when (ind) { GrowthIndicator.WEIGHT_FOR_AGE -> "${g.weightKg} kg"; GrowthIndicator.LENGTH_HEIGHT_FOR_AGE -> "${g.lengthCm} cm"; else -> "${g.headCm} cm" }
@@ -212,7 +227,7 @@ class AiRepository @Inject constructor(
         } else emptyList()
 
         val facts = PatientFacts(PatientAge.describe(dob, today), Sex.valueOf(p.sex), allergies, conditions, medicines, vitals, labs, consultations, growth)
-        return ContextRenderer.render(facts, categories, sources)
+        return ContextRenderer.render(facts, categories, sources, range)
     }
 
     private fun num(v: Double) = com.medinest.professional.core.designsystem.component.fmtNum(v)
@@ -248,7 +263,7 @@ class AiRepository @Inject constructor(
      * Sends a question. With a patient conversation, consent is checked and the selected context is attached.
      * Tries the configured model, then fallbacks, when a model is unavailable before any text arrived.
      */
-    fun send(conversationId: String, question: String, categories: Set<ContextCategory>): Flow<AiEvent> = flow {
+    fun send(conversationId: String, question: String, categories: Set<ContextCategory>, range: DateRange? = null): Flow<AiEvent> = flow {
         val s = requireUser()
         val q = question.trim().takeIf { it.isNotEmpty() } ?: throw ValidationException("question", "Type a question")
         if (q.length > 4000) throw ValidationException("question", "Question is too long")
@@ -257,16 +272,24 @@ class AiRepository @Inject constructor(
         val context = conv.patientId?.let { pid ->
             requirePatient(s, pid)
             if (dao.latestConsent(pid, ConsentType.AI_SHARING.name)?.granted != true) throw AiError.ConsentRequired()
-            if (categories.isEmpty()) null else buildContext(pid, categories)
+            if (categories.isEmpty()) null else buildContext(pid, categories, range)
         }
         val history = dao.messages(conversationId).map { ChatTurn(AiRole.valueOf(it.role), it.content) }
+        val sources = context?.sources.orEmpty()
         val chain = modelChain()
-        dao.insertMessage(AiMessageEntity(UUID.randomUUID().toString(), conversationId, AiRole.USER.name, q, null, null, null, SourceCodec.encode(context?.sources.orEmpty()), clock.millis()))
+        dao.insertMessage(AiMessageEntity(UUID.randomUUID().toString(), conversationId, AiRole.USER.name, q, null, null, null, SourceCodec.encode(sources), clock.millis()))
         conv.patientId?.let { audit.log(s.staffId, "AI_REQUEST", "patient", it) }
+        stream(url, token, chain, conversationId, PromptBuilder.messages(context, history, q), sources)
+    }
 
-        val messages = PromptBuilder.messages(context, history, q)
+    /**
+     * Streams an answer, trying the configured model and then fallbacks when a model is unavailable before any text
+     * arrived. The complete answer is stored as an AI message; returns its id (null if the model returned no text).
+     */
+    private suspend fun FlowCollector<AiEvent>.stream(url: String, token: String, chain: List<String>, conversationId: String, messages: List<ChatTurn>, sources: List<ContextSource>): String? {
         for ((i, model) in chain.withIndex()) {
             var started = false
+            var savedId: String? = null
             val text = StringBuilder()
             try {
                 transport.chat(url, token, model, messages).collect { ev ->
@@ -274,21 +297,70 @@ class AiRepository @Inject constructor(
                         is AiEvent.Delta -> { started = true; text.append(ev.text); emit(ev) }
                         is AiEvent.Done -> {
                             if (text.isNotEmpty()) {
+                                savedId = UUID.randomUUID().toString()
                                 dao.insertMessage(
-                                    AiMessageEntity(UUID.randomUUID().toString(), conversationId, AiRole.ASSISTANT.name, text.toString(), ev.model,
-                                        ev.usage?.promptTokens, ev.usage?.completionTokens, SourceCodec.encode(context?.sources.orEmpty()), clock.millis()),
+                                    AiMessageEntity(savedId!!, conversationId, AiRole.ASSISTANT.name, text.toString(), ev.model,
+                                        ev.usage?.promptTokens, ev.usage?.completionTokens, SourceCodec.encode(sources), clock.millis()),
                                 )
                             }
                             emit(ev)
                         }
                     }
                 }
-                return@flow
+                return savedId
             } catch (e: AiError.ModelUnavailable) {
                 if (started || i == chain.lastIndex) throw e
             }
         }
+        return null
     }
+
+    // ---------- Lab report explanation (Part 14, steps 13–16) ----------
+
+    /**
+     * Asks AI to explain one VERIFIED lab report. Only verified values, the laboratory's interval and changes calculated
+     * by [LabMath] are sent. The answer is stored as a DRAFT analysis linked to the report; a clinician approves it
+     * before it becomes part of the patient's timeline.
+     */
+    fun explainLabReport(reportId: String): Flow<AiEvent> = flow {
+        val s = requireUser()
+        val report = documents.getReport(reportId) ?: throw ConflictException("Report not found")
+        val p = requirePatient(s, report.patientId)
+        if (report.status != LabReportStatus.VERIFIED.name) throw ValidationException("report", "Verify the extracted values before asking AI to explain them")
+        val (url, token) = connection()
+        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name)?.granted != true) throw AiError.ConsentRequired()
+
+        val reportDate = LocalDate.ofEpochDay(report.reportDate)
+        val previous = documents.previousVerified(p.id, report.id, report.reportDate).groupBy { it.res.testNameNormalized }
+            .mapValues { (_, l) -> l.first() }
+        val rows = documents.results(report.id).map { e ->
+            val r = LabResult(e.id, e.testName, e.valueText, e.valueNum, e.unit, e.refLow, e.refHigh, e.refText, e.labFlag, ResultSource.valueOf(e.source), e.sourcePage, null)
+            val prev = previous[e.testNameNormalized]
+            val prevModel = prev?.res?.let { LabResult(it.id, it.testName, it.valueText, it.valueNum, it.unit, it.refLow, it.refHigh) }
+            LabExplainPrompt.Row(r, LabMath.refStatus(r), LabMath.change(r, prevModel, prev?.let { LocalDate.ofEpochDay(it.reportDate) }))
+        }
+        if (rows.isEmpty()) throw ValidationException("report", "This report has no results")
+        val today = LocalDate.now(clock)
+        val question = LabExplainPrompt.question(reportDate, PatientAge.describe(LocalDate.ofEpochDay(p.dateOfBirthEpochDay), today), Sex.valueOf(p.sex), rows)
+        val sources = LabExplainPrompt.sources(reportDate, rows)
+
+        val chain = modelChain()
+        val convId = UUID.randomUUID().toString()
+        dao.insertConversation(AiConversationEntity(convId, p.id, s.staffId, "Lab report $reportDate", clock.millis()))
+        dao.insertMessage(AiMessageEntity(UUID.randomUUID().toString(), convId, AiRole.USER.name, question, null, null, null, SourceCodec.encode(sources), clock.millis()))
+        audit.log(s.staffId, "AI_LAB_EXPLAIN_REQUEST", "patient", p.id)
+        val messageId = stream(url, token, chain, convId, PromptBuilder.messages(null, emptyList(), question), sources) ?: return@flow
+        val answer = dao.message(messageId) ?: return@flow
+        tx.run {
+            dao.insertAnalysis(
+                AiAnalysisEntity(UUID.randomUUID().toString(), p.id, messageId, AnalysisKind.LAB_REPORT, answer.content, AnalysisStatus.DRAFT.name,
+                    clock.millis(), s.staffId, null, null, report.id, SourceCodec.encode(sources)),
+            )
+            audit.log(s.staffId, "AI_DRAFT_SAVED", "patient", p.id)
+        }
+    }
+
+    fun observeLabAnalyses(reportId: String): Flow<List<AiAnalysis>> = dao.observeLabAnalyses(reportId).map { l -> l.map { it.toModel() } }
 
     // ---------- Drafts requiring clinician review ----------
 
@@ -299,14 +371,17 @@ class AiRepository @Inject constructor(
         val pid = conv.patientId ?: throw ValidationException("patient", "Only patient conversations can be saved to a record")
         requirePatient(s, pid)
         tx.run {
-            dao.insertAnalysis(AiAnalysisEntity(UUID.randomUUID().toString(), pid, m.id, kind, m.content, AnalysisStatus.DRAFT.name, clock.millis(), s.staffId, null, null))
+            dao.insertAnalysis(AiAnalysisEntity(UUID.randomUUID().toString(), pid, m.id, kind, m.content, AnalysisStatus.DRAFT.name, clock.millis(), s.staffId, null, null, null, m.sources))
             audit.log(s.staffId, "AI_DRAFT_SAVED", "patient", pid)
         }
     }
 
-    fun observeAnalyses(patientId: String): Flow<List<AiAnalysis>> = dao.observeAnalyses(patientId).map { l ->
-        l.map { AiAnalysis(it.a.id, it.a.patientId, it.a.kind, it.a.content, AnalysisStatus.valueOf(it.a.status), Instant.ofEpochMilli(it.a.createdAt), it.byName) }
-    }
+    fun observeAnalyses(patientId: String): Flow<List<AiAnalysis>> = dao.observeAnalyses(patientId).map { l -> l.map { it.toModel() } }
+
+    private fun com.medinest.professional.core.database.entity.AnalysisRow.toModel() = AiAnalysis(
+        a.id, a.patientId, a.kind, a.content, AnalysisStatus.valueOf(a.status), Instant.ofEpochMilli(a.createdAt), byName,
+        a.labReportId, SourceCodec.decode(a.sources), a.reviewedAt?.let { Instant.ofEpochMilli(it) },
+    )
 
     fun observePendingDrafts(): Flow<Int> = dao.observePendingCount()
 

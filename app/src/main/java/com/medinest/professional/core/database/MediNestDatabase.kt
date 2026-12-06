@@ -48,7 +48,7 @@ import com.medinest.professional.core.database.entity.StaffPatientAccessEntity
 
 /**
  * Room is the single source of truth (spec Part 19).
- * v1: audit log. v2: clinics, staff. v3: patients. v4: consultations, vitals. v5: prescriptions. v6: documents, labs. v7: pediatrics. v8: appointments. v9: AI; clinical entities are added phase by phase with
+ * v1: audit log. v2: clinics, staff. v3: patients. v4: consultations, vitals. v5: prescriptions. v6: documents, labs. v7: pediatrics. v8: appointments. v9: AI. v10: AI lab explanations, reference cache; clinical entities are added phase by phase with
  * explicit migrations (see docs/DATABASE_SCHEMA.md). Encryption at rest is added in Phase 12.
  */
 @Database(
@@ -62,8 +62,9 @@ import com.medinest.professional.core.database.entity.StaffPatientAccessEntity
         FeedingLogEntity::class, SleepLogEntity::class, GrowthMeasurementEntity::class, DigestionLogEntity::class,
         VaccinationEntity::class, MilestoneEntity::class, AppointmentEntity::class,
         AiConversationEntity::class, AiMessageEntity::class, AiAnalysisEntity::class,
+        com.medinest.professional.core.database.entity.ReferenceCacheEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class MediNestDatabase : RoomDatabase() {
@@ -78,6 +79,7 @@ abstract class MediNestDatabase : RoomDatabase() {
     abstract fun appointmentDao(): AppointmentDao
     abstract fun analyticsDao(): AnalyticsDao
     abstract fun aiDao(): AiDao
+    abstract fun referenceCacheDao(): com.medinest.professional.core.database.dao.ReferenceCacheDao
 
     companion object {
         const val NAME = "medinest.db"
