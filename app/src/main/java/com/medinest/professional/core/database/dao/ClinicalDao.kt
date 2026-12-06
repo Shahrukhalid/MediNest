@@ -69,6 +69,8 @@ interface ClinicalDao {
     @Update suspend fun updateVital(v: VitalSignEntity)
 
     @Query("SELECT * FROM vital_signs WHERE id = :id") suspend fun getVital(id: String): VitalSignEntity?
+    @Query("SELECT * FROM vital_signs WHERE patient_id = :patientId AND entered_in_error = 0 ORDER BY measured_at")
+    suspend fun validVitals(patientId: String): List<VitalSignEntity>
 
     @Query(
         "SELECT v.*, s.full_name AS by_name FROM vital_signs v LEFT JOIN staff_users s ON s.id = v.recorded_by " +

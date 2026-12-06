@@ -64,6 +64,13 @@ interface DocumentDao {
     @Query("SELECT * FROM lab_results WHERE report_id = :reportId ORDER BY position") suspend fun results(reportId: String): List<LabResultEntity>
     @Query("SELECT * FROM lab_results WHERE report_id = :reportId ORDER BY position") fun observeResults(reportId: String): Flow<List<LabResultEntity>>
 
+    /** All verified results of a patient, oldest report first (FHIR export). */
+    @Query(
+        "SELECT x.*, r.report_date AS report_date_prev FROM lab_results x JOIN lab_reports r ON r.id = x.report_id " +
+            "WHERE r.patient_id = :patientId AND r.status = 'VERIFIED' ORDER BY r.report_date, x.position",
+    )
+    suspend fun verifiedResults(patientId: String): List<PreviousResultRow>
+
     /** Latest verified result per test from reports dated before [beforeEpochDay]. */
     @Query(
         "SELECT x.*, r.report_date AS report_date_prev FROM lab_results x JOIN lab_reports r ON r.id = x.report_id " +

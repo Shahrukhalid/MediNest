@@ -57,7 +57,29 @@ data class AiMessage(
     val sources: List<ContextSource>,
     val createdAt: Instant,
 )
-data class AiAnalysis(val id: String, val patientId: String, val kind: String, val content: String, val status: AnalysisStatus, val createdAt: Instant, val reviewedByName: String?)
+data class AiAnalysis(
+    val id: String,
+    val patientId: String,
+    val kind: String,
+    val content: String,
+    val status: AnalysisStatus,
+    val createdAt: Instant,
+    val reviewedByName: String?,
+    val labReportId: String? = null,
+    val sources: List<ContextSource> = emptyList(),
+    val reviewedAt: Instant? = null,
+)
+
+object AnalysisKind {
+    const val LAB_REPORT = "lab_report_explanation"
+    const val PERIOD = "period_summary"
+}
+
+/** Inclusive period for summaries; the clinician picks it, nothing outside it is sent (except current allergies, conditions and medicines). */
+data class DateRange(val from: java.time.LocalDate, val to: java.time.LocalDate) {
+    init { require(!from.isAfter(to)) { "Start date is after end date" } }
+    operator fun contains(d: java.time.LocalDate) = !d.isBefore(from) && !d.isAfter(to)
+}
 
 enum class QuickAction(val label: String, val prompt: String, val needsPatient: Boolean) {
     SUMMARY("Summarize history", "Summarize this patient's recorded medical history.", true),
@@ -66,6 +88,7 @@ enum class QuickAction(val label: String, val prompt: String, val needsPatient: 
     MEDS("Medication summary", "Summarize the current medication list and anything that warrants clinician review.", true),
     VISIT("Draft visit summary", "Draft a concise visit summary for clinician review based only on the provided records.", true),
     PATIENT_FRIENDLY("Patient-friendly explanation", "Write a plain-language explanation of the recorded findings suitable for the patient or caregiver.", true),
+    PERIOD("Summarize selected period", "Summarize what was recorded during the selected period, in date order.", true),
     QUESTIONS("Questions for review", "Suggest questions the clinician may want to ask or review at the next visit.", true),
     TERM("Explain a term", "Explain this medical term in plain language: ", false),
 }
@@ -104,4 +127,43 @@ object SseParser {
         val usage = json.optJSONObject("usage")?.let { Usage(it.optInt("prompt_tokens"), it.optInt("completion_tokens")) }
         return Chunk(delta?.takeIf { it.isNotEmpty() }, json.optString("model").takeIf { it.isNotEmpty() }, usage, false, null)
     }
+}
+
+/**
+ * Builds the request for explaining one verified laboratory report. Inputs are verified values, the laboratory's own
+ * reference interval, and changes calculated by application code. No name, patient number, contact details or
+ * laboratory identity is included.
+ */
+object LabExplainPrompt {
+    data class Row(val result: LabResult, val status: RefStatus, val change: LabMath.Change?)
+
+    fun question(reportDate: java.time.LocalDate, age: String?, sex: Sex?, rows: List<Row>): String = buildString {
+        appendLine("Explain this verified laboratory report for the treating clinician.")
+        appendLine("Patient: age ${age ?: "not recorded"}, sex ${sex?.name?.lowercase() ?: "not recorded"}. Report date: $reportDate.")
+        appendLine("Values were extracted, then verified by clinic staff. Comparisons with the laboratory's interval and changes were calculated by MediNest, not by you.")
+        appendLine()
+        rows.forEach { r ->
+            val x = r.result
+            append("- ${x.testName}: ${x.valueText}${if (x.unit.isNotBlank()) " ${x.unit}" else ""}")
+            append(
+                when {
+                    x.refLow != null || x.refHigh != null -> "; laboratory interval ${x.refLow?.let(::fmt) ?: ""}–${x.refHigh?.let(::fmt) ?: ""}"
+                    x.refText.isNotBlank() -> "; laboratory reference: ${x.refText}"
+                    else -> "; no reference interval printed"
+                },
+            )
+            append("; compared with interval: ${r.status.name.lowercase()}")
+            if (x.labFlag.isNotBlank()) append("; laboratory flag: ${x.labFlag}")
+            r.change?.let { c -> append("; previous ${fmt(c.previous)} on ${c.previousDate}, change ${if (c.delta > 0) "+" else ""}${fmt(c.delta)}${c.percent?.let { p -> " (${if (p > 0) "+" else ""}$p%)" } ?: ""}") }
+            appendLine()
+        }
+        appendLine()
+        append("Do not diagnose from single values. Note where context is missing. Use the headings: Summary; Reported measurements; Historical comparison; Possible explanations; Uncertainties; Suggested professional review.")
+    }
+
+    fun sources(reportDate: java.time.LocalDate, rows: List<Row>): List<ContextSource> =
+        rows.map { ContextSource("Lab result", it.result.testName + (it.result.sourcePage?.let { p -> " (page $p)" } ?: ""), reportDate.toString()) } +
+            rows.mapNotNull { r -> r.change?.let { ContextSource("Calculated change", r.result.testName, it.previousDate.toString()) } }
+
+    private fun fmt(v: Double): String = if (v == Math.floor(v) && !v.isInfinite()) v.toLong().toString() else v.toString()
 }

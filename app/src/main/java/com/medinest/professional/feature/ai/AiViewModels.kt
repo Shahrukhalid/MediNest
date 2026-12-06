@@ -14,6 +14,7 @@ import com.medinest.professional.core.model.AiMessage
 import com.medinest.professional.core.model.AiModel
 import com.medinest.professional.core.model.AiSettings
 import com.medinest.professional.core.model.ContextCategory
+import com.medinest.professional.core.model.DateRange
 import com.medinest.professional.core.model.Patient
 import com.medinest.professional.core.model.PatientContext
 import com.medinest.professional.core.model.Permission
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 private fun Throwable.userMessage(): String = when (this) {
@@ -80,6 +82,8 @@ data class ChatState(
     val categories: Set<ContextCategory> = setOf(ContextCategory.DEMOGRAPHICS, ContextCategory.ALLERGIES, ContextCategory.CONDITIONS, ContextCategory.MEDICATIONS),
     val preview: PatientContext? = null,
     val info: String? = null,
+    /** Days back from today to include; null means no period limit. */
+    val rangeDays: Int? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -113,11 +117,14 @@ class AssistantViewModel @Inject constructor(
     }
 
     fun toggle(c: ContextCategory) = _state.update { it.copy(categories = if (c in it.categories) it.categories - c else it.categories + c, preview = null) }
+    fun setRange(days: Int?) = _state.update { it.copy(rangeDays = days, preview = null) }
+    private fun range(): DateRange? = _state.value.rangeDays?.let { d -> LocalDate.now().let { DateRange(it.minusDays(d.toLong()), it) } }
+
     fun dismiss() = _state.update { it.copy(error = null, info = null, preview = null) }
 
     fun preview() = viewModelScope.launch {
         val pid = patientId ?: return@launch
-        try { _state.update { it.copy(preview = ai.buildContext(pid, it.categories)) } }
+        try { _state.update { it.copy(preview = ai.buildContext(pid, it.categories, range())) } }
         catch (e: CancellationException) { throw e } catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } }
     }
 
@@ -126,7 +133,10 @@ class AssistantViewModel @Inject constructor(
         try { ai.recordConsent(pid, granted, notes) } catch (e: CancellationException) { throw e } catch (e: Exception) { _state.update { it.copy(error = e.userMessage()) } }
     }
 
-    fun quick(a: QuickAction, extra: String = "") = send(a.prompt + extra)
+    fun quick(a: QuickAction, extra: String = "") {
+        if (a == QuickAction.PERIOD && _state.value.rangeDays == null) { _state.update { it.copy(info = "Choose a period first") }; return }
+        send(a.prompt + extra)
+    }
 
     fun send(text: String) {
         if (_state.value.busy || text.isBlank()) return
@@ -134,7 +144,7 @@ class AssistantViewModel @Inject constructor(
             _state.update { it.copy(busy = true, error = null, streaming = "") }
             try {
                 val conv = _state.value.conversationId ?: ai.startConversation(patientId, text.take(60)).also { id -> _state.update { it.copy(conversationId = id) } }
-                ai.send(conv, text, if (patientId != null) _state.value.categories else emptySet()).collect { ev ->
+                ai.send(conv, text, if (patientId != null) _state.value.categories else emptySet(), if (patientId != null) range() else null).collect { ev ->
                     if (ev is AiEvent.Delta) _state.update { it.copy(streaming = it.streaming + ev.text) }
                 }
                 _state.update { it.copy(busy = false, streaming = "") }

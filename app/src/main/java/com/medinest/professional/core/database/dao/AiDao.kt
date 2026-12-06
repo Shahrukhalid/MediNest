@@ -34,6 +34,8 @@ interface AiDao {
     @Query("SELECT * FROM ai_analyses WHERE id = :id") suspend fun analysis(id: String): AiAnalysisEntity?
     @Query("SELECT a.*, s.full_name AS by_name FROM ai_analyses a LEFT JOIN staff_users s ON s.id = a.reviewed_by WHERE a.patient_id = :patientId ORDER BY a.created_at DESC")
     fun observeAnalyses(patientId: String): Flow<List<AnalysisRow>>
+    @Query("SELECT a.*, s.full_name AS by_name FROM ai_analyses a LEFT JOIN staff_users s ON s.id = a.reviewed_by WHERE a.lab_report_id = :reportId ORDER BY a.created_at DESC")
+    fun observeLabAnalyses(reportId: String): Flow<List<AnalysisRow>>
     @Query("SELECT COUNT(*) FROM ai_analyses WHERE status = 'DRAFT'")
     fun observePendingCount(): Flow<Int>
 

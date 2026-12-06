@@ -29,3 +29,11 @@ The app holds only:
 ## Not included
 - No working backend URL or credentials (each clinic deploys its own proxy).
 - AI report analysis and medical reference APIs come in Phase 11.
+
+## Lab report explanation and period summaries (Phase 11)
+- **Explain verified results with AI** is available on a lab report only after its values are verified.
+- What is sent: verified values, units, the laboratory's own reference interval and flag, the interval comparison and changes calculated by `LabMath`, plus age and sex.
+- What is never sent: name, patient number, contact details or the laboratory's name.
+- The answer is stored as a `DRAFT` row in `ai_analyses`, linked by `lab_report_id` and listing its sources (each result with page, and each calculated change). A clinician with note-writing rights approves or rejects it.
+- Approved summaries appear under **Clinician-approved AI summaries** in the patient's History tab.
+- **Period summaries:** the assistant can limit vitals, labs, consultations and growth to the last 30 days, 90 days or 12 months. Allergies, conditions and current medicines are always the current list, and the context says so.

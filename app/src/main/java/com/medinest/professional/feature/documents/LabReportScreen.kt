@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.medinest.professional.R
+import com.medinest.professional.core.designsystem.component.AiGeneratedBadge
 import com.medinest.professional.core.designsystem.component.ButtonKind
 import com.medinest.professional.core.designsystem.component.ClinicalStatus
 import com.medinest.professional.core.designsystem.component.ErrorState
@@ -43,6 +44,7 @@ import com.medinest.professional.core.model.LabMath
 import com.medinest.professional.core.model.LabResult
 import com.medinest.professional.core.model.RefStatus
 import com.medinest.professional.core.model.ResultSource
+import com.medinest.professional.feature.ai.AiAnalysisCard
 import com.medinest.professional.feature.consultation.DATE_TIME
 import com.medinest.professional.feature.patients.LoadState
 import java.time.format.DateTimeFormatter
@@ -97,6 +99,7 @@ fun LabReportScreen(openDocument: (String) -> Unit, vm: LabReportViewModel = hil
                     }
                 }
                 Text(stringResource(R.string.lab_reference_note), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                if (verified) LabAiSection(vm)
             }
         }
     }
@@ -170,4 +173,34 @@ private fun ResultRow(r: LabResult, change: LabMath.Change?) {
             }
         }
     }
+}
+
+/** Steps 13–16: AI explains verified values; the result stays a draft until a clinician approves it. */
+@Composable
+private fun LabAiSection(vm: LabReportViewModel) {
+    val st by vm.aiState.collectAsStateWithLifecycle()
+    val analyses by vm.analyses.collectAsStateWithLifecycle()
+    val sp = MediNestTheme.spacing
+    SectionHeading(stringResource(R.string.lab_ai_title))
+    GlassPanel(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.lab_origin_legend), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        Row(Modifier.padding(top = sp.xs), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            StatusChip(stringResource(R.string.origin_verified), ClinicalStatus.Healthy)
+            StatusChip(stringResource(R.string.origin_calculated), ClinicalStatus.Info)
+            StatusChip(stringResource(R.string.origin_ai), ClinicalStatus.FollowUp)
+        }
+        if (vm.canUseAi) {
+            if (st.busy) {
+                AiGeneratedBadge()
+                Text(st.streaming.ifEmpty { "…" }, style = MediNestTheme.clinicalType.document)
+                TextButton(onClick = vm::stopAi) { Text(stringResource(R.string.ai_stop)) }
+            } else {
+                MediNestButton(stringResource(R.string.lab_ai_explain), vm::explain, modifier = Modifier.padding(top = sp.sm))
+            }
+            Text(stringResource(R.string.lab_ai_note), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        }
+        st.error?.let { ErrorState(it) }
+        st.info?.let { StatusChip(it, ClinicalStatus.Info) }
+    }
+    analyses.forEach { a -> AiAnalysisCard(a, vm.canReview, { vm.review(a.id, it) }) }
 }
