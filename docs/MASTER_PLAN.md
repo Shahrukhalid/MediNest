@@ -28,8 +28,9 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | D | OpenRouter BYOK: vault-stored per-account key, validation, live models with capabilities, model choice and test, streaming with cost, admin policy, per-provider consent | ✅ | #18 |
 | E | Direct provider adapters: Google Gemini, OpenAI, Anthropic and custom OpenAI-compatible endpoints (HTTPS and public addresses only) | ✅ | #19 |
 | F | AI settings UI: AI hub page (active provider, status of every provider, offline AI status, 30-day usage and cost, privacy summary, admin policy) and a dedicated page per provider (connection, last check, model search and filters, test) | ✅ | #20 |
-| G (part 1) | Offline model manager: device check (memory, storage, ABI, thermal), install from direct link or Hugging Face with resumable background download, or from a file; SHA-256 verification required | ✅ awaiting merge | #21 |
-| G (part 2) | LiteRT-LM runtime for MedGemma 2 E4B + lighter fallback; real-device benchmarks | ⏳ | — |
+| G (part 1) | Offline model manager: device check (memory, storage, ABI, thermal), install from direct link or Hugging Face with resumable background download, or from a file; SHA-256 verification required | ✅ | #21 |
+| G (part 2) | LiteRT-LM runtime: on-device MedGemma provider (GPU→CPU), select as active provider, on-phone speed test | ✅ awaiting merge | #22 |
+| G (part 3) | Lighter fallback model for 8 GB phones; benchmarks on real devices | ⏳ | — |
 
 **Progress: 13 of 13 phases.** The remaining items are listed under "Known gaps". The remaining three include the heaviest security work (database encryption, backup and restore).
 

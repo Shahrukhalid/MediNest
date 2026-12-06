@@ -222,5 +222,6 @@ object AiProviders {
     const val OPENAI = "openai"
     const val ANTHROPIC = "anthropic"
     const val CUSTOM = "custom"
+    const val ON_DEVICE = "on_device"
     val BYOK = listOf(OPENROUTER, GEMINI, OPENAI, ANTHROPIC, CUSTOM)
 }

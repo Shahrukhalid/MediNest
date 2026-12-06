@@ -32,7 +32,12 @@ import androidx.lifecycle.viewModelScope
 import com.medinest.professional.R
 import com.medinest.professional.core.ai.offline.DeviceCapabilities
 import com.medinest.professional.core.ai.offline.DeviceTier
+import com.medinest.professional.core.ai.offline.BenchResult
 import com.medinest.professional.core.ai.offline.ModelRepository
+import com.medinest.professional.core.ai.offline.OnDeviceBenchmark
+import com.medinest.professional.core.ai.offline.OnDeviceProvider
+import com.medinest.professional.core.data.ByokRepository
+import com.medinest.professional.core.model.AiProviders
 import com.medinest.professional.core.ai.offline.ModelState
 import com.medinest.professional.core.ai.offline.OfflineModelSpec
 import com.medinest.professional.core.designsystem.component.ButtonKind
@@ -60,7 +65,12 @@ import java.time.Instant
 import javax.inject.Inject
 
 @HiltViewModel
-class OfflineModelViewModel @Inject constructor(private val repo: ModelRepository, sessions: SessionManager) : ViewModel() {
+class OfflineModelViewModel @Inject constructor(
+    private val repo: ModelRepository,
+    private val byok: ByokRepository,
+    private val onDevice: OnDeviceProvider,
+    sessions: SessionManager,
+) : ViewModel() {
     val canManage = sessions.current()?.has(Permission.CONFIGURE_AI) == true
     val device: DeviceCapabilities = repo.device()
     val state: StateFlow<ModelState> = repo.state().stateIn(viewModelScope, SharingStarted.Eagerly, ModelState.NotInstalled)
@@ -76,6 +86,23 @@ class OfflineModelViewModel @Inject constructor(private val repo: ModelRepositor
     fun cancel() = act { repo.cancel() }
     fun remove() = act { repo.remove() }
     fun import(uri: Uri, sha: String) = act { repo.importFile(uri, sha) }
+
+    private val _active = MutableStateFlow(false)
+    val active: StateFlow<Boolean> = _active.asStateFlow()
+    private val _bench = MutableStateFlow<BenchResult?>(null)
+    val bench: StateFlow<BenchResult?> = _bench.asStateFlow()
+    private val _testing = MutableStateFlow(false)
+    val testing: StateFlow<Boolean> = _testing.asStateFlow()
+
+    init { viewModelScope.launch { _active.value = runCatching { byok.activeProviderId() == AiProviders.ON_DEVICE }.getOrDefault(false) } }
+
+    fun use() = act { byok.setActiveProvider(AiProviders.ON_DEVICE); _active.value = true }
+
+    /** Measures this phone with a short non-patient prompt. Nothing is sent anywhere. */
+    fun test() = act {
+        _testing.value = true
+        try { _bench.value = OnDeviceBenchmark.run(onDevice) } finally { _testing.value = false }
+    }
 }
 
 private fun gb(b: Long) = "%.1f GB".format(b / 1_073_741_824.0)
@@ -85,6 +112,9 @@ private fun gb(b: Long) = "%.1f GB".format(b / 1_073_741_824.0)
 fun OfflineModelScreen(vm: OfflineModelViewModel = hiltViewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
+    val active by vm.active.collectAsStateWithLifecycle()
+    val bench by vm.bench.collectAsStateWithLifecycle()
+    val testing by vm.testing.collectAsStateWithLifecycle()
     var url by remember { mutableStateOf("") }
     var sha by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
@@ -118,7 +148,12 @@ fun OfflineModelScreen(vm: OfflineModelViewModel = hiltViewModel()) {
                     StatusChip(stringResource(R.string.offline_installed), ClinicalStatus.Healthy)
                     Text(stringResource(R.string.offline_installed_line, gb(s.model.sizeBytes), s.model.source, DATE_TIME.format(Instant.ofEpochMilli(s.model.installedAt))), style = MediNestTheme.typography.bodySmall)
                     Text("SHA-256 ${s.model.sha256.take(16)}…", style = MediNestTheme.typography.labelSmall)
-                    Text(stringResource(R.string.offline_runtime_pending), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                    if (active) StatusChip(stringResource(R.string.offline_in_use), ClinicalStatus.Healthy)
+                    else MediNestButton(stringResource(R.string.offline_use), vm::use, enabled = d.tier != DeviceTier.UNSUPPORTED)
+                    MediNestButton(stringResource(if (testing) R.string.offline_testing else R.string.offline_test), vm::test, kind = ButtonKind.Secondary, enabled = !testing && d.tier != DeviceTier.UNSUPPORTED)
+                    if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    bench?.let { b -> Text(stringResource(R.string.offline_bench_line, "%.1f".format(b.firstTextMs / 1000.0), "%.1f".format(b.charsPerSecond)), style = MediNestTheme.typography.bodySmall) }
+                    Text(stringResource(R.string.offline_not_validated), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
                     if (vm.canManage) TextButton(onClick = vm::remove) { Text(stringResource(R.string.offline_remove)) }
                 }
             }
