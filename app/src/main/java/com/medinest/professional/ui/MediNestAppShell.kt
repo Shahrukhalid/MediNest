@@ -74,6 +74,8 @@ private const val AI_SETTINGS_ROUTE = "ai-settings"
 private const val REFERENCE_ROUTE = "reference"
 private const val BACKUP_ROUTE = "backup"
 private const val AUDIT_ROUTE = "audit-log"
+private const val ARCHIVED_ROUTE = "archived-patients"
+private const val INFO_ROUTE = "info/{page}"
 
 @Composable
 fun MediNestAppShell(session: Session) {
@@ -120,6 +122,7 @@ fun MediNestAppShell(session: Session) {
                             openCalendar = { nav.navigateTopLevel(TopLevelDestination.CALENDAR) },
                             openConsultation = { nav.navigateTopLevel(TopLevelDestination.PATIENTS) },
                             openAssistant = { nav.navigate("assistant") },
+                            openPatient = { id -> nav.navigate("patient/$id") },
                         ),
                     )
                 }
@@ -133,6 +136,8 @@ fun MediNestAppShell(session: Session) {
                         openReference = { nav.navigate(REFERENCE_ROUTE) },
                         openBackup = { nav.navigate(BACKUP_ROUTE) },
                         openAudit = { nav.navigate(AUDIT_ROUTE) },
+                        openArchived = { nav.navigate(ARCHIVED_ROUTE) },
+                        openInfo = { page -> nav.navigate("info/$page") },
                     )
                 }
                 composable(TopLevelDestination.PATIENTS.route) {
@@ -206,6 +211,10 @@ fun MediNestAppShell(session: Session) {
                 composable(AI_SETTINGS_ROUTE) { AiSettingsScreen() }
                 composable(BACKUP_ROUTE) { com.medinest.professional.feature.security.BackupScreen() }
                 composable(AUDIT_ROUTE) { com.medinest.professional.feature.security.AuditLogScreen() }
+                composable(ARCHIVED_ROUTE) { com.medinest.professional.feature.patients.ArchivedPatientsScreen() }
+                composable(INFO_ROUTE, arguments = listOf(navArgument("page") { type = NavType.StringType })) { e ->
+                    com.medinest.professional.feature.settings.InfoScreen(e.arguments?.getString("page").orEmpty())
+                }
                 composable(REFERENCE_ROUTE) { com.medinest.professional.feature.reference.ReferenceScreen() }
                 TopLevelDestination.entries.filter { it.plannedPhase != null }.forEach { dest ->
                     composable(dest.route) {

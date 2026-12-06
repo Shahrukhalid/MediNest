@@ -46,6 +46,8 @@ fun SettingsScreen(
     openReference: () -> Unit,
     openBackup: () -> Unit,
     openAudit: () -> Unit,
+    openArchived: () -> Unit,
+    openInfo: (String) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val mode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -126,6 +128,22 @@ fun SettingsScreen(
                 Text(stringResource(R.string.audit_title), style = MediNestTheme.typography.titleMedium)
             }
         }
+        if (session.has(Permission.MANAGE_CLINIC)) {
+            NeuCard(Modifier.fillMaxWidth(), onClick = openArchived) {
+                Text(stringResource(R.string.archived_patients), style = MediNestTheme.typography.titleMedium)
+            }
+        }
+        SectionHeading(stringResource(R.string.notifications_section))
+        NeuCard(Modifier.fillMaxWidth(), onClick = {
+            context.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }) {
+            Text(stringResource(R.string.notification_settings), style = MediNestTheme.typography.titleMedium)
+            Text(stringResource(R.string.notification_settings_hint), style = MediNestTheme.typography.bodySmall)
+        }
         SectionHeading(stringResource(R.string.settings_theme))
         NeuCard(Modifier.fillMaxWidth()) {
             Column(Modifier.selectableGroup()) {
@@ -143,6 +161,15 @@ fun SettingsScreen(
                 }
             }
         }
+        SectionHeading(stringResource(R.string.about_section))
+        AboutLinks(openInfo)
+    }
+}
+
+@Composable
+private fun AboutLinks(openInfo: (String) -> Unit) {
+    listOf("about" to R.string.about_title, "privacy" to R.string.privacy_title, "terms" to R.string.terms_title).forEach { (page, label) ->
+        NeuCard(Modifier.fillMaxWidth(), onClick = { openInfo(page) }) { Text(stringResource(label), style = MediNestTheme.typography.titleMedium) }
     }
 }
 

@@ -1,5 +1,6 @@
 package com.medinest.professional.feature.analytics
 
+import com.medinest.professional.core.designsystem.component.DateField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -92,8 +93,8 @@ fun PatientTrendsScreen(vm: PatientTrendsViewModel = hiltViewModel()) {
             stringResource(when (it) { RangePreset.D7 -> R.string.r_7d; RangePreset.D30 -> R.string.r_30d; RangePreset.D90 -> R.string.r_90d; RangePreset.Y1 -> R.string.r_1y; RangePreset.ALL -> R.string.r_all; RangePreset.CUSTOM -> R.string.r_custom })
         }) { p -> vm.update { copy(preset = p) } }
         if (q.preset == RangePreset.CUSTOM) Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
-            FormField(stringResource(R.string.from_date), q.customFrom, { v -> vm.update { copy(customFrom = v) } }, Modifier.weight(1f))
-            FormField(stringResource(R.string.to_date), q.customTo, { v -> vm.update { copy(customTo = v) } }, Modifier.weight(1f))
+            DateField(stringResource(R.string.from_date), q.customFrom, { v -> vm.update { copy(customFrom = v) } }, Modifier.weight(1f))
+            DateField(stringResource(R.string.to_date), q.customTo, { v -> vm.update { copy(customTo = v) } }, Modifier.weight(1f))
         }
         ChipRow(Granularity.entries, q.granularity, {
             stringResource(when (it) { Granularity.RAW -> R.string.g_raw; Granularity.DAY -> R.string.g_daily; Granularity.WEEK -> R.string.g_weekly; Granularity.MONTH -> R.string.g_monthly })

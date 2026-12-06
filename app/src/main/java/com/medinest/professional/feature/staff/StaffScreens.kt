@@ -177,6 +177,7 @@ fun ClinicSettingsScreen(viewModel: ClinicViewModel = hiltViewModel()) {
             SkeletonBlock()
         } else {
         val ro = !f.canEdit
+        ClinicLogoSection()
         FormField(stringResource(R.string.field_clinic_name), c.name, { v -> viewModel.edit { copy(name = v) } }, error = err("clinicName"), enabled = !ro)
         FormField(stringResource(R.string.field_address), c.address.orEmpty(), { v -> viewModel.edit { copy(address = v) } }, singleLine = false, enabled = !ro)
         FormField(stringResource(R.string.field_phone), c.phone.orEmpty(), { v -> viewModel.edit { copy(phone = v) } }, error = err("phone"), keyboardType = KeyboardType.Phone, enabled = !ro)
@@ -185,7 +186,7 @@ fun ClinicSettingsScreen(viewModel: ClinicViewModel = hiltViewModel()) {
         FormField(stringResource(R.string.field_timezone), c.timezone, { v -> viewModel.edit { copy(timezone = v) } }, error = err("timezone"), enabled = !ro)
         FormField(stringResource(R.string.field_practitioner_info), c.practitionerInfo.orEmpty(), { v -> viewModel.edit { copy(practitionerInfo = v) } }, singleLine = false, enabled = !ro)
         f.error?.takeIf { it.field == null }?.let { Text(it.message, color = MediNestTheme.scheme.error) }
-        if (f.saved) StatusChip(stringResource(R.string.saved), ClinicalStatus.Healthy)
+        com.medinest.professional.core.designsystem.component.SavedConfirmation(f.saved, stringResource(R.string.saved))
         if (f.canEdit) MediNestButton(stringResource(R.string.save), viewModel::save, Modifier.fillMaxWidth(), enabled = !f.saving)
         }
     }

@@ -48,6 +48,15 @@ interface PatientDao {
     // Access
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun grantAccess(a: StaffPatientAccessEntity)
 
+    @Query("DELETE FROM staff_patient_access WHERE patient_id = :patientId AND staff_id = :staffId")
+    suspend fun revokeAccess(patientId: String, staffId: String)
+
+    @Query("SELECT s.* FROM staff_users s JOIN staff_patient_access a ON a.staff_id = s.id WHERE a.patient_id = :patientId ORDER BY s.full_name COLLATE NOCASE")
+    fun observeGrantedStaff(patientId: String): Flow<List<StaffUserEntity>>
+
+    @Query("SELECT * FROM patients WHERE clinic_id = :clinicId AND is_archived = 1 ORDER BY full_name COLLATE NOCASE")
+    fun observeArchived(clinicId: String): Flow<List<PatientEntity>>
+
     @Query("SELECT EXISTS(SELECT 1 FROM staff_patient_access WHERE patient_id = :patientId AND staff_id = :staffId)")
     suspend fun hasAccessGrant(patientId: String, staffId: String): Boolean
 

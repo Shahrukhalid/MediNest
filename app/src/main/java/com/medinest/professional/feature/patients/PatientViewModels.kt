@@ -146,6 +146,7 @@ class PatientProfileViewModel @Inject constructor(
     private val appointmentRepo: com.medinest.professional.core.data.AppointmentRepository,
     private val ai: com.medinest.professional.core.data.AiRepository,
     private val interop: com.medinest.professional.core.data.InteropRepository,
+    private val manage: com.medinest.professional.core.data.PatientManagementRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     sessions: SessionManager,
     savedState: SavedStateHandle,
@@ -191,6 +192,31 @@ class PatientProfileViewModel @Inject constructor(
     }
     fun dismissInfo() { _info.value = null }
 
+    // ----- Photo, archive and access (Phase 13) -----
+    val canArchive = session?.has(Permission.MANAGE_CLINIC) == true
+    private val _photo = MutableStateFlow<android.graphics.Bitmap?>(null)
+    val photo: StateFlow<android.graphics.Bitmap?> = _photo.asStateFlow()
+    private val _canManageAccess = MutableStateFlow(false)
+    val canManageAccess: StateFlow<Boolean> = _canManageAccess.asStateFlow()
+    val grants: StateFlow<List<com.medinest.professional.core.data.StaffRef>> = kotlinx.coroutines.flow.flow { if (manage.canManageAccess(patientId)) emitAll(manage.observeGrants(patientId)) else emit(emptyList()) }
+        .catch { emit(emptyList()) }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
+    val doctors: StateFlow<List<com.medinest.professional.core.data.StaffRef>> = manage.observeDoctors()
+        .catch { emit(emptyList()) }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private fun loadPhoto() = viewModelScope.launch {
+        _photo.value = runCatching { manage.photo(patientId)?.let(com.medinest.professional.core.files.Images::decode) }.getOrNull()
+    }
+
+    fun setPhoto(uri: android.net.Uri?) = act {
+        val bytes = uri?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.medinest.professional.core.files.Images.downscale(context, it, 512) } }
+        manage.setPhoto(patientId, bytes)
+        loadPhoto()
+    }
+
+    fun archive() = act { manage.setArchived(patientId, true); _info.value = "Patient archived. Restore from Settings → Archived patients." }
+    fun grant(staffId: String) = act { manage.grant(patientId, staffId) }
+    fun revoke(staffId: String) = act { manage.revoke(patientId, staffId) }
+
     /** Loads the patient history document; the screen hands it to the system print dialog (printer or Save as PDF). */
     fun printHistory(onReady: (List<Pair<String, Int>>) -> Unit) = viewModelScope.launch {
         try { onReady(interop.patientHistoryLines(patientId)) } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
@@ -206,6 +232,8 @@ class PatientProfileViewModel @Inject constructor(
     val message: StateFlow<String?> = _message.asStateFlow()
 
     init {
+        loadPhoto()
+        viewModelScope.launch { _canManageAccess.value = runCatching { manage.canManageAccess(patientId) }.getOrDefault(false) }
         viewModelScope.launch {
             runCatching { _zone.value = appointmentRepo.clinicZone() }
             runCatching {

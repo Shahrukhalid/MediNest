@@ -33,12 +33,21 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { it[BIOMETRIC_KEY] = enabled }
     }
 
+    val onboardingSeen: Flow<Boolean> = dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it[ONBOARDING_KEY] == true }
+
+    suspend fun setOnboardingSeen() {
+        dataStore.edit { it[ONBOARDING_KEY] = true }
+    }
+
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[THEME_KEY] = mode.name }
     }
 
     private companion object {
         val THEME_KEY = stringPreferencesKey("theme_mode")
+        val ONBOARDING_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("onboarding_seen")
         val BIOMETRIC_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("biometric_unlock")
     }
 }

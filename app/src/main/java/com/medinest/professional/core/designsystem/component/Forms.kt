@@ -32,11 +32,13 @@ fun FormField(
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     singleLine: Boolean = true,
     enabled: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
+        trailingIcon = trailing,
         isError = error != null,
         supportingText = error?.let { { Text(it, color = MediNestTheme.scheme.error) } },
         singleLine = singleLine,

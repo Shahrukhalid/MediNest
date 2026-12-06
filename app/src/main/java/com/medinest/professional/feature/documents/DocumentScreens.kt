@@ -1,5 +1,6 @@
 package com.medinest.professional.feature.documents
 
+import com.medinest.professional.core.designsystem.component.DateField
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -94,6 +95,8 @@ fun DocumentsTab(openDocument: (String) -> Unit, openLab: (String) -> Unit, vm: 
     var picked by remember { mutableStateOf<Uri?>(null) }
     var newLab by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> picked = uri }
+    var cameraTarget by remember { mutableStateOf<Uri?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) picked = cameraTarget else vm.clearCamera() }
     LaunchedEffect(opened) {
         opened?.let { if (it.startsWith("doc:")) openDocument(it.removePrefix("doc:")) else openLab(it.removePrefix("lab:")); vm.consumeOpened() }
     }
@@ -103,6 +106,9 @@ fun DocumentsTab(openDocument: (String) -> Unit, openLab: (String) -> Unit, vm: 
         if (vm.canUpload) MediNestButton(stringResource(R.string.upload_document), {
             picker.launch(arrayOf("application/pdf", "image/jpeg", "image/png", "image/webp"))
         }, icon = Icons.Filled.Add)
+        if (vm.canUpload) MediNestButton(stringResource(R.string.take_photo), {
+            val target = vm.newCameraUri(); cameraTarget = target; camera.launch(target)
+        }, kind = ButtonKind.Secondary)
         if (vm.canEnterLabs) MediNestButton(stringResource(R.string.new_lab_report), { newLab = true }, kind = ButtonKind.Secondary)
     }
 
@@ -166,13 +172,13 @@ fun DocumentsTab(openDocument: (String) -> Unit, openLab: (String) -> Unit, vm: 
         var error by remember(uri) { mutableStateOf<String?>(null) }
         var saving by remember(uri) { mutableStateOf(false) }
         AlertDialog(
-            onDismissRequest = { if (!saving) picked = null },
+            onDismissRequest = { if (!saving) { picked = null; vm.clearCamera() } },
             title = { Text(stringResource(R.string.upload_document)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FormField(stringResource(R.string.doc_title), title, { title = it })
                     CategoryChips(category, allowNone = false) { category = it }
-                    FormField(stringResource(R.string.report_date_hint), date, { date = it })
+                    DateField(stringResource(R.string.report_date_hint), date, { date = it })
                     FormField(stringResource(R.string.field_notes), notes, { notes = it })
                     Text(stringResource(R.string.upload_privacy_note), style = MediNestTheme.typography.labelSmall)
                     error?.let { Text(it, color = MediNestTheme.scheme.error) }
@@ -190,7 +196,7 @@ fun DocumentsTab(openDocument: (String) -> Unit, openLab: (String) -> Unit, vm: 
                     }
                 }) { Text(stringResource(if (saving) R.string.saving else R.string.save)) }
             },
-            dismissButton = { TextButton(enabled = !saving, onClick = { picked = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(enabled = !saving, onClick = { picked = null; vm.clearCamera() }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     if (newLab) {
@@ -203,7 +209,7 @@ fun DocumentsTab(openDocument: (String) -> Unit, openLab: (String) -> Unit, vm: 
             title = { Text(stringResource(R.string.new_lab_report)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FormField(stringResource(R.string.report_date_hint), date, { date = it })
+                    DateField(stringResource(R.string.report_date_hint), date, { date = it })
                     FormField(stringResource(R.string.lab_name), lab, { lab = it })
                     CategoryChips(category, allowNone = false) { category = it }
                     error?.let { Text(it, color = MediNestTheme.scheme.error) }

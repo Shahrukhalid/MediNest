@@ -1,5 +1,7 @@
 package com.medinest.professional.feature.pediatric
 
+import com.medinest.professional.core.designsystem.component.DateTimeField
+import com.medinest.professional.core.designsystem.component.DateField
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -176,7 +178,7 @@ private fun GrowthSection(patient: Patient, vm: PediatricViewModel) {
                 ?: return@EntryDialog FormError("measuredOn", "Use the format YYYY-MM-DD")
             vm.addGrowth(GrowthInput(d, w, l, method, h, notes))
         }) {
-            FormField(stringResource(R.string.measured_on), date, { date = it })
+            DateField(stringResource(R.string.measured_on), date, { date = it })
             FormField("${stringResource(R.string.vital_weight)} (kg)", w, { w = it })
             FormField("${stringResource(R.string.length_height)} (cm)", l, { l = it })
             Chips(LengthMethod.entries, method, { stringResource(if (it == LengthMethod.RECUMBENT) R.string.recumbent else R.string.standing) }) { method = it }
@@ -276,7 +278,7 @@ private fun FeedingSection(vm: PediatricViewModel) {
         var qty by remember { mutableStateOf("") }
         var notes by remember { mutableStateOf("") }
         EntryDialog(stringResource(R.string.log_feeding), { adding = false }, submit = { vm.addFeeding(at, type, side, dur, qty, notes) }) {
-            FormField(stringResource(R.string.time_hint), at, { at = it })
+            DateTimeField(stringResource(R.string.time_hint), at, { at = it })
             Chips(FeedType.entries, type, { it.label }) { type = it }
             if (type == FeedType.BREAST) Chips(BreastSide.entries, side, { it.name.lowercase() }) { side = it }
             FormField(stringResource(R.string.duration_min), dur, { dur = it })
@@ -352,7 +354,7 @@ private fun DigestionSection(vm: PediatricViewModel) {
         var color by remember { mutableStateOf("") }
         var notes by remember { mutableStateOf("") }
         EntryDialog(stringResource(R.string.log_digestion), { adding = false }, submit = { vm.addDigestion(at, event, cons, color, notes) }) {
-            FormField(stringResource(R.string.time_hint), at, { at = it })
+            DateTimeField(stringResource(R.string.time_hint), at, { at = it })
             Chips(DigestionEvent.entries, event, { it.label }) { event = it }
             if (event == DigestionEvent.STOOL || event == DigestionEvent.DIARRHEA) {
                 Chips(StoolConsistency.entries, cons, { it.name.lowercase() }) { cons = it }
@@ -402,8 +404,8 @@ private fun VaccineSection(vm: PediatricViewModel) {
             FormField(stringResource(R.string.vaccine), name, { name = it })
             FormField(stringResource(R.string.dose_label), dose, { dose = it })
             Chips(VaccineStatus.entries, status, { it.name.lowercase() }) { status = it }
-            if (status == VaccineStatus.GIVEN) FormField(stringResource(R.string.date_given), given, { given = it })
-            FormField(stringResource(R.string.due_date), due, { due = it })
+            if (status == VaccineStatus.GIVEN) DateField(stringResource(R.string.date_given), given, { given = it })
+            DateField(stringResource(R.string.due_date), due, { due = it })
             FormField(stringResource(R.string.lot_number), lot, { lot = it })
             FormField(stringResource(R.string.site), site, { site = it })
             FormField(stringResource(R.string.field_notes), notes, { notes = it })
@@ -414,7 +416,7 @@ private fun VaccineSection(vm: PediatricViewModel) {
         var lot by remember { mutableStateOf("") }
         var site by remember { mutableStateOf("") }
         EntryDialog(stringResource(R.string.mark_given), { giving = null }, submit = { vm.markGiven(id, date, lot, site) }) {
-            FormField(stringResource(R.string.date_given), date, { date = it })
+            DateField(stringResource(R.string.date_given), date, { date = it })
             FormField(stringResource(R.string.lot_number), lot, { lot = it })
             FormField(stringResource(R.string.site), site, { site = it })
         }
@@ -443,7 +445,7 @@ private fun MilestoneSection(vm: PediatricViewModel) {
         EntryDialog(stringResource(R.string.add_milestone), { adding = false }, submit = { vm.addMilestone(domain, desc, date, notes) }) {
             Chips(MilestoneDomain.entries, domain, { it.label }) { domain = it }
             FormField(stringResource(R.string.milestone_desc), desc, { desc = it })
-            FormField(stringResource(R.string.achieved_on), date, { date = it })
+            DateField(stringResource(R.string.achieved_on), date, { date = it })
             FormField(stringResource(R.string.field_notes), notes, { notes = it })
         }
     }

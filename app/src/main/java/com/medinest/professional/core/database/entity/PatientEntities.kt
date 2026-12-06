@@ -43,6 +43,8 @@ data class PatientEntity(
     @ColumnInfo(name = "created_by") val createdBy: String?,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "updated_by") val updatedBy: String?,
+    /** Encrypted photo in DocumentStore as "path|sha256"; null when none. */
+    @ColumnInfo(name = "photo_ref") val photoRef: String? = null,
 )
 
 @Entity(
