@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -39,7 +40,8 @@ import com.medinest.professional.core.ai.offline.OnDeviceProvider
 import com.medinest.professional.core.data.ByokRepository
 import com.medinest.professional.core.model.AiProviders
 import com.medinest.professional.core.ai.offline.ModelState
-import com.medinest.professional.core.ai.offline.OfflineModelSpec
+import com.medinest.professional.core.ai.offline.OfflineModel
+import com.medinest.professional.core.ai.offline.OfflineModels
 import com.medinest.professional.core.designsystem.component.ButtonKind
 import com.medinest.professional.core.designsystem.component.ClinicalStatus
 import com.medinest.professional.core.designsystem.component.ErrorState
@@ -82,10 +84,10 @@ class OfflineModelViewModel @Inject constructor(
         try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { _error.value = e.toFormError().message }
     }
 
-    fun download(url: String, sha: String, token: String, wifiOnly: Boolean) = act { repo.startDownload(url, sha, token, wifiOnly) }
+    fun download(model: OfflineModel, url: String, sha: String, token: String, wifiOnly: Boolean) = act { repo.startDownload(url, sha, token, wifiOnly, model.id) }
     fun cancel() = act { repo.cancel() }
     fun remove() = act { repo.remove() }
-    fun import(uri: Uri, sha: String) = act { repo.importFile(uri, sha) }
+    fun import(model: OfflineModel, uri: Uri, sha: String) = act { repo.importFile(uri, sha, model.id) }
 
     private val _active = MutableStateFlow(false)
     val active: StateFlow<Boolean> = _active.asStateFlow()
@@ -107,7 +109,7 @@ class OfflineModelViewModel @Inject constructor(
 
 private fun gb(b: Long) = "%.1f GB".format(b / 1_073_741_824.0)
 
-/** Offline medical AI: device check, then install from a direct link or a file on the phone, with checksum verification. */
+/** Offline AI: device check per model, model choice (MedGemma or the lighter general model), then install from a direct link or a file on the phone, with checksum verification. */
 @Composable
 fun OfflineModelScreen(vm: OfflineModelViewModel = hiltViewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
@@ -119,23 +121,27 @@ fun OfflineModelScreen(vm: OfflineModelViewModel = hiltViewModel()) {
     var sha by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var wifiOnly by remember { mutableStateOf(true) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.import(uri, sha) }
     val d = vm.device
+    var choice by remember { mutableStateOf(d.recommendedModel() ?: OfflineModels.MEDGEMMA) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.import(choice, uri, sha) }
     val sp = MediNestTheme.spacing
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
         Text(stringResource(R.string.ai_offline_title), style = MediNestTheme.clinicalType.pageTitle)
-        Text(OfflineModelSpec.NAME, style = MediNestTheme.typography.titleSmall)
         Text(stringResource(R.string.offline_explain), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
 
         GlassPanel(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(sp.xs)) {
                 SectionHeading(stringResource(R.string.offline_device))
                 Text(stringResource(R.string.offline_device_line, gb(d.totalRamBytes), gb(d.availableRamBytes), gb(d.freeStorageBytes), d.abis.firstOrNull() ?: "?"), style = MediNestTheme.typography.bodySmall)
-                when (d.tier) {
-                    DeviceTier.RECOMMENDED -> StatusChip(stringResource(R.string.offline_tier_ok), ClinicalStatus.Healthy)
-                    DeviceTier.MINIMUM -> StatusChip(stringResource(R.string.offline_tier_min), ClinicalStatus.FollowUp)
-                    DeviceTier.UNSUPPORTED -> StatusChip(stringResource(R.string.offline_tier_no), ClinicalStatus.Critical)
+                OfflineModels.all.forEach { m ->
+                    val (label, status) = when (d.tierFor(m)) {
+                        DeviceTier.RECOMMENDED -> R.string.offline_fit_ok to ClinicalStatus.Healthy
+                        DeviceTier.MINIMUM -> R.string.offline_fit_min to ClinicalStatus.FollowUp
+                        DeviceTier.UNSUPPORTED -> R.string.offline_fit_no to ClinicalStatus.Critical
+                    }
+                    StatusChip(stringResource(label, m.name), status)
                 }
+                d.recommendedModel()?.let { Text(stringResource(R.string.offline_recommended, it.name), style = MediNestTheme.typography.bodySmall) }
                 if (d.tooHot) StatusChip(stringResource(R.string.offline_too_hot), ClinicalStatus.FollowUp)
                 Text(stringResource(R.string.offline_benchmark_note), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
             }
@@ -145,12 +151,13 @@ fun OfflineModelScreen(vm: OfflineModelViewModel = hiltViewModel()) {
         when (val s = st) {
             is ModelState.Installed -> GlassPanel(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(sp.xs)) {
-                    StatusChip(stringResource(R.string.offline_installed), ClinicalStatus.Healthy)
+                    StatusChip(stringResource(R.string.offline_installed_model, OfflineModels.byId(s.model.id)?.name ?: s.model.id), ClinicalStatus.Healthy)
+                    OfflineModels.byId(s.model.id)?.takeIf { !it.medical }?.let { m -> Text(stringResource(R.string.offline_general_warning, m.licence), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.error) }
                     Text(stringResource(R.string.offline_installed_line, gb(s.model.sizeBytes), s.model.source, DATE_TIME.format(Instant.ofEpochMilli(s.model.installedAt))), style = MediNestTheme.typography.bodySmall)
                     Text("SHA-256 ${s.model.sha256.take(16)}…", style = MediNestTheme.typography.labelSmall)
                     if (active) StatusChip(stringResource(R.string.offline_in_use), ClinicalStatus.Healthy)
-                    else MediNestButton(stringResource(R.string.offline_use), vm::use, enabled = d.tier != DeviceTier.UNSUPPORTED)
-                    MediNestButton(stringResource(if (testing) R.string.offline_testing else R.string.offline_test), vm::test, kind = ButtonKind.Secondary, enabled = !testing && d.tier != DeviceTier.UNSUPPORTED)
+                    else MediNestButton(stringResource(R.string.offline_use), vm::use, enabled = d.anySupported)
+                    MediNestButton(stringResource(if (testing) R.string.offline_testing else R.string.offline_test), vm::test, kind = ButtonKind.Secondary, enabled = !testing && d.anySupported)
                     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
                     bench?.let { b -> Text(stringResource(R.string.offline_bench_line, "%.1f".format(b.firstTextMs / 1000.0), "%.1f".format(b.charsPerSecond)), style = MediNestTheme.typography.bodySmall) }
                     Text(stringResource(R.string.offline_not_validated), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
@@ -173,9 +180,16 @@ fun OfflineModelScreen(vm: OfflineModelViewModel = hiltViewModel()) {
             is ModelState.Failed, ModelState.NotInstalled -> {
                 if (s is ModelState.Failed) ErrorState(s.message)
                 if (!vm.canManage) Text(stringResource(R.string.offline_admin_only), style = MediNestTheme.typography.bodySmall)
-                if (vm.canManage && d.tier != DeviceTier.UNSUPPORTED) GlassPanel(Modifier.fillMaxWidth()) {
+                if (vm.canManage && d.anySupported) GlassPanel(Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(sp.sm)) {
                         SectionHeading(stringResource(R.string.offline_install))
+                        Row(horizontalArrangement = Arrangement.spacedBy(sp.xs)) {
+                            OfflineModels.all.filter { d.tierFor(it) != DeviceTier.UNSUPPORTED }.forEach { m ->
+                                FilterChip(selected = choice == m, onClick = { choice = m }, label = { Text(m.name) })
+                            }
+                        }
+                        Text(stringResource(if (choice.medical) R.string.offline_choice_medical else R.string.offline_general_warning, choice.licence), style = MediNestTheme.typography.labelSmall, color = if (choice.medical) MediNestTheme.scheme.onSurfaceVariant else MediNestTheme.scheme.error)
+                        choice.presetUrl?.let { preset -> TextButton(onClick = { url = preset; sha = "" }) { Text(stringResource(R.string.offline_use_preset)) } }
                         OutlinedTextField(url, { url = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.offline_url)) })
                         Text(stringResource(R.string.offline_url_hint), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
                         OutlinedTextField(sha, { sha = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.offline_sha)) })
@@ -185,7 +199,7 @@ fun OfflineModelScreen(vm: OfflineModelViewModel = hiltViewModel()) {
                             Switch(wifiOnly, { wifiOnly = it })
                         }
                         Text(stringResource(R.string.offline_license), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
-                        MediNestButton(stringResource(R.string.offline_download), { vm.download(url, sha, token, wifiOnly); token = "" }, enabled = url.startsWith("https://"))
+                        MediNestButton(stringResource(R.string.offline_download), { vm.download(choice, url, sha, token, wifiOnly); token = "" }, enabled = url.startsWith("https://"))
                         MediNestButton(stringResource(R.string.offline_import), { picker.launch(arrayOf("*/*")) }, kind = ButtonKind.Secondary, enabled = sha.length == 64)
                         Text(stringResource(R.string.offline_import_hint), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
                     }

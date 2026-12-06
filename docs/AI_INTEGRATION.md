@@ -146,3 +146,14 @@ The model is **not bundled** in the APK. MedGemma 2 E4B is about 4.7 GB, larger 
   - The context window of the converted model limits how much patient history fits.
   - Behaviour on 8 GB phones must be checked on real devices; a lighter fallback model is still planned.
   - Pinned to LiteRT-LM 0.10.2, which needs Kotlin 2.3 (toolchain upgrade, PR #23). Releases from 0.11 onward ship Java 25 bytecode, which needs AGP 9; moving to them is a later toolchain step. A model file produced for a newer runtime may not load on 0.10.2. In that case the app shows "Model … is not available" and nothing is sent anywhere.
+
+## Lighter offline model (Phase G, part 3)
+- **Model catalogue** (`OfflineModels`), with one model installed at a time:
+  - **MedGemma 2 E4B:** medical; minimum 8 GB of memory, 12 GB recommended. Health AI Developer Foundations terms.
+  - **Gemma 4 E2B:** general, not medically tuned; minimum 6 GB, 8 GB recommended. Apache 2.0. The public Hugging Face link (`litert-community/gemma-4-E2B-it-litert-lm`) can be filled in with one tap; its checksum comes from Hugging Face.
+- **Recommendation per phone:** MedGemma where it is recommended (12 GB or more), otherwise Gemma 4 E2B. MedGemma stays installable on 8 GB phones, with a "may be slow" warning.
+- **Gating:** each install and each answer is gated by the chosen model's own memory rule.
+- **Warning for the general model:** when it is installed, the app says it is not trained for medicine and is for drafting and summaries only, with every clinical statement to be checked.
+- **Still to do on real phones:**
+  - Run "Test speed on this phone" on an 8 GB and a 12 GB device for each model and record the results here.
+  - Confirm that both `.litertlm` files load on LiteRT-LM 0.10.2.
