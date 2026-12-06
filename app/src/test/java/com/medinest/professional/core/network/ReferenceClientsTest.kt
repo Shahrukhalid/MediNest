@@ -33,7 +33,10 @@ class ReferenceClientsTest {
         val c = OpenFdaLabelClient(client, server.url("/"))
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"code":"NOT_FOUND"}}"""))
         assertNull(c.labelRaw("308182"))
-        assertTrue(server.takeRequest().path!!.startsWith("/drug/label.json?search=openfda.rxcui:%22308182%22"))
+        val req = server.takeRequest().requestUrl!!
+        assertEquals("/drug/label.json", req.encodedPath)
+        assertEquals("openfda.rxcui:\"308182\"", req.queryParameter("search"))
+        assertEquals("1", req.queryParameter("limit"))
         server.enqueue(MockResponse().setResponseCode(429))
         try { c.labelRaw("308182"); fail() } catch (e: ReferenceError.RateLimited) { }
         server.enqueue(MockResponse().setResponseCode(500))
