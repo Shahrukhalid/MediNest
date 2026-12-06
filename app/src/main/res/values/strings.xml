@@ -748,4 +748,9 @@
     <string name="offline_choice_medical">Medical model. Licence: %1$s.</string>
     <string name="offline_general_warning">General model, not trained for medicine: use it for drafting and summaries only, and check every clinical statement. Licence: %1$s.</string>
     <string name="offline_use_preset">Fill in the public download link</string>
+    <string name="search_model_title">Search in patient records</string>
+    <string name="search_model_explain">When the offline model answers about a patient, MediNest first searches that patient\'s consultations and document text on this phone and gives it the most relevant passages. EmbeddingGemma 2 makes the search understand meaning; without it, keyword search is used. Passages never leave the phone and are not used with online AI providers.</string>
+    <string name="search_model_on">Meaning-based search on (EmbeddingGemma 2)</string>
+    <string name="search_model_off">Keyword search (install EmbeddingGemma 2 for meaning-based search)</string>
+    <string name="search_model_download">Download EmbeddingGemma 2 (about 1 GB, Gemma terms of use)</string>
 </resources>

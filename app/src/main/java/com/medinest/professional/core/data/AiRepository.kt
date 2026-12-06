@@ -127,6 +127,7 @@ class AiRepository @Inject constructor(
     private val audit: AuditLogger,
     private val tx: TransactionRunner,
     private val clock: Clock,
+    private val records: com.medinest.professional.core.ai.offline.RecordIndex? = null,
 ) {
     private fun requireUser(): Session = sessions.require(Permission.USE_AI)
 
@@ -276,11 +277,18 @@ class AiRepository @Inject constructor(
             if (categories.isEmpty()) null else buildContext(pid, categories, range)
         }
         val history = dao.messages(conversationId).map { ChatTurn(AiRole.valueOf(it.role), it.content) }
-        val sources = context?.sources.orEmpty()
+        // Phase H: with an on-device provider, add passages of the patient's own records found by search on the phone.
+        // Raw record text can contain identifiers, so this is never done for providers that send data off the device.
+        val passages = if (conv.patientId != null && !ap.sendsDataOffDevice && records != null)
+            runCatching { records.search(conv.patientId, q) }.getOrDefault(emptyList()) else emptyList()
+        val sources = context?.sources.orEmpty() + passages.mapIndexed { i, p -> ContextSource("Record passage", "[P${i + 1}] ${p.kind}: ${p.label}", p.date) }
         val chain = ap.modelChain()
         dao.insertMessage(AiMessageEntity(UUID.randomUUID().toString(), conversationId, AiRole.USER.name, q, null, null, null, SourceCodec.encode(sources), clock.millis(), ap.id))
         conv.patientId?.let { audit.log(s.staffId, "AI_REQUEST", "patient", it) }
-        stream(ap, chain, conversationId, PromptBuilder.messages(context, history, q), sources)
+        val messages = PromptBuilder.messages(context, history, q).let { m ->
+            if (passages.isEmpty()) m else m.dropLast(1) + ChatTurn(AiRole.SYSTEM, com.medinest.professional.core.ai.offline.RecordPrompt.render(passages)) + m.last()
+        }
+        stream(ap, chain, conversationId, messages, sources)
     }
 
     /**
