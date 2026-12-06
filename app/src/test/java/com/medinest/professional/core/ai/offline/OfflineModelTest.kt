@@ -39,6 +39,18 @@ class OfflineModelTest {
         assertTrue(caps(16.0, freeGb = 6.0).hasRoomFor(OfflineModelSpec.APPROX_BYTES))
     }
 
+    @Test fun lighterModelCoversSmallerPhones() {
+        val six = caps(5.6); val eight = caps(7.5); val twelve = caps(11.3)
+        assertEquals(DeviceTier.UNSUPPORTED, six.tierFor(OfflineModels.MEDGEMMA))
+        assertEquals(DeviceTier.MINIMUM, six.tierFor(OfflineModels.GEMMA_E2B))
+        assertEquals(OfflineModels.GEMMA_E2B, six.recommendedModel())
+        assertEquals(OfflineModels.GEMMA_E2B, eight.recommendedModel())   // MedGemma would only be "minimum" here
+        assertEquals(OfflineModels.MEDGEMMA, twelve.recommendedModel())
+        assertNull(caps(4.0).recommendedModel()); assertFalse(caps(4.0).anySupported)
+        assertTrue(OfflineModels.MEDGEMMA.medical); assertFalse(OfflineModels.GEMMA_E2B.medical)
+        OfflineModels.all.mapNotNull { it.presetUrl }.forEach { assertTrue(it.startsWith("https://")) }
+    }
+
     @Test fun checksumsAreNormalizedAndVerified() {
         assertEquals(sha, Checksums.normalize("\"sha256:${sha.uppercase()}\""))
         assertNull(Checksums.normalize("abc"))

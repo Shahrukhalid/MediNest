@@ -38,6 +38,33 @@ object OfflineModelSpec {
     const val APPROX_BYTES = 4_690_000_000L
 }
 
+/**
+ * Models the app knows how to describe and gate. Only one is installed at a time (one storage slot). The catalogue
+ * never bundles or hosts a file; [presetUrl] is only filled in where the public file location has been checked.
+ */
+data class OfflineModel(
+    val id: String,
+    val name: String,
+    /** True only for models tuned on medical data. */
+    val medical: Boolean,
+    val minRamGb: Double,
+    val recommendedRamGb: Double,
+    val approxBytes: Long,
+    val licence: String,
+    val presetUrl: String? = null,
+)
+
+object OfflineModels {
+    val MEDGEMMA = OfflineModel(OfflineModelSpec.ID, "MedGemma 2 E4B", medical = true, minRamGb = 7.2, recommendedRamGb = 11.0,
+        approxBytes = OfflineModelSpec.APPROX_BYTES, licence = "Health AI Developer Foundations terms")
+    /** Lighter fallback for 6–8 GB phones: Gemma 4 E2B, a general model (not medically tuned), Apache 2.0. */
+    val GEMMA_E2B = OfflineModel("gemma-4-e2b-it", "Gemma 4 E2B (general, lighter)", medical = false, minRamGb = 5.5, recommendedRamGb = 7.2,
+        approxBytes = 2_600_000_000L, licence = "Apache 2.0",
+        presetUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm")
+    val all = listOf(MEDGEMMA, GEMMA_E2B)
+    fun byId(id: String?): OfflineModel? = all.firstOrNull { it.id == id }
+}
+
 // ----------------------------------------------------------------------------------------------- device capability
 
 enum class DeviceTier { RECOMMENDED, MINIMUM, UNSUPPORTED }
@@ -58,11 +85,24 @@ data class DeviceCapabilities(
      * little less than their marketed RAM, hence the 7.2 / 11 GB thresholds. This is a gate, not a performance promise:
      * real speed must be benchmarked on real devices.
      */
-    val tier: DeviceTier get() = when {
-        !arm64 || lowRamDevice || totalRamGb < 7.2 -> DeviceTier.UNSUPPORTED
-        totalRamGb < 11.0 -> DeviceTier.MINIMUM
+    val tier: DeviceTier get() = tierFor(OfflineModels.MEDGEMMA)
+
+    fun tierFor(model: OfflineModel): DeviceTier = when {
+        !arm64 || lowRamDevice || totalRamGb < model.minRamGb -> DeviceTier.UNSUPPORTED
+        totalRamGb < model.recommendedRamGb -> DeviceTier.MINIMUM
         else -> DeviceTier.RECOMMENDED
     }
+
+    /** MedGemma where it is recommended; otherwise the lighter model if this phone can run it; else MedGemma's minimum. */
+    fun recommendedModel(): OfflineModel? = when {
+        tierFor(OfflineModels.MEDGEMMA) == DeviceTier.RECOMMENDED -> OfflineModels.MEDGEMMA
+        tierFor(OfflineModels.GEMMA_E2B) == DeviceTier.RECOMMENDED -> OfflineModels.GEMMA_E2B
+        tierFor(OfflineModels.MEDGEMMA) != DeviceTier.UNSUPPORTED -> OfflineModels.MEDGEMMA
+        tierFor(OfflineModels.GEMMA_E2B) != DeviceTier.UNSUPPORTED -> OfflineModels.GEMMA_E2B
+        else -> null
+    }
+
+    val anySupported: Boolean get() = OfflineModels.all.any { tierFor(it) != DeviceTier.UNSUPPORTED }
 
     /** Android thermal status SEVERE (3) or worse means heavy work should not start. */
     val tooHot: Boolean get() = (thermalStatus ?: 0) >= 3
@@ -93,7 +133,7 @@ data class InstalledModel(val id: String, val fileName: String, val sizeBytes: L
     }
 }
 
-/** Files live in app-private, no-backup storage: `noBackupFilesDir/models`. */
+/** Files live in app-private, no-backup storage: `noBackupFilesDir/models`. One slot; the manifest records which model it holds. */
 class ModelStore(root: File) {
     val dir: File = File(root, "models").apply { mkdirs() }
     val partFile: File get() = File(dir, OfflineModelSpec.ID + OfflineModelSpec.FILE_EXT + ".part")

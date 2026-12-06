@@ -89,21 +89,22 @@ class ModelRepository @Inject constructor(
      * Starts or resumes the download. [sha256] may be blank only if the server publishes a checksum (Hugging Face does).
      * The token is stored in the vault for resumes and removed after a successful install.
      */
-    suspend fun startDownload(url: String, sha256: String, token: String, wifiOnly: Boolean) {
+    suspend fun startDownload(url: String, sha256: String, token: String, wifiOnly: Boolean, modelId: String = OfflineModels.MEDGEMMA.id) {
         val s = sessions.require(Permission.CONFIGURE_AI)
         val safe = try { withContext(Dispatchers.IO) { EndpointGuard.validate(url) } } catch (e: IllegalArgumentException) { throw ValidationException("url", e.message ?: "Invalid link") }
         val expected = if (sha256.isBlank()) null else Checksums.normalize(sha256) ?: throw ValidationException("sha256", "Enter the 64-character SHA-256 checksum")
+        val model = OfflineModels.byId(modelId) ?: throw ValidationException("model", "Unknown model")
         val dev = device()
-        if (dev.tier == DeviceTier.UNSUPPORTED) throw ValidationException("device", "This phone cannot run the offline model (needs 64-bit ARM and at least 8 GB RAM)")
-        if (!dev.hasRoomFor(OfflineModelSpec.APPROX_BYTES - store.partFile.length())) throw ValidationException("storage", "Not enough free storage for the model (about 5 GB needed)")
+        if (dev.tierFor(model) == DeviceTier.UNSUPPORTED) throw ValidationException("device", "This phone cannot run ${model.name} (needs 64-bit ARM and enough memory)")
+        if (!dev.hasRoomFor(model.approxBytes - store.partFile.length())) throw ValidationException("storage", "Not enough free storage for ${model.name}")
         if (token.isNotBlank()) vault.put(tokenRef(s.clinicId), token.trim())
         val req = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
-            .setInputData(workDataOf("url" to safe.toString(), "sha256" to expected, "clinicId" to s.clinicId))
+            .setInputData(workDataOf("url" to safe.toString(), "sha256" to expected, "clinicId" to s.clinicId, "modelId" to model.id))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).setRequiresStorageNotLow(true).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, req)
-        audit.log(s.staffId, "OFFLINE_MODEL_DOWNLOAD_STARTED", "device", null)
+        audit.log(s.staffId, "OFFLINE_MODEL_DOWNLOAD_STARTED", "device", model.id)
     }
 
     fun cancel() { sessions.require(Permission.CONFIGURE_AI); WorkManager.getInstance(context).cancelUniqueWork(WORK) }
@@ -118,19 +119,23 @@ class ModelRepository @Inject constructor(
     }
 
     /** Imports a model file chosen with the system picker; it must match the SHA-256 the admin enters. */
-    suspend fun importFile(uri: Uri, sha256: String) {
+    suspend fun importFile(uri: Uri, sha256: String, modelId: String = OfflineModels.MEDGEMMA.id) {
         val s = sessions.require(Permission.CONFIGURE_AI)
+        val model = OfflineModels.byId(modelId) ?: throw ValidationException("model", "Unknown model")
+        if (device().tierFor(model) == DeviceTier.UNSUPPORTED) throw ValidationException("device", "This phone cannot run ${model.name}")
         val expected = Checksums.normalize(sha256) ?: throw ValidationException("sha256", "Enter the 64-character SHA-256 checksum of the file")
         withContext(Dispatchers.IO) {
             val tmp = File(store.dir, "import.tmp")
             (context.contentResolver.openInputStream(uri) ?: throw ValidationException("file", "Cannot open the file")).use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 20) } }
             if (!verifyOrDelete(tmp, expected)) throw ValidationException("sha256", "The file does not match the checksum. It was not installed.")
             val size = tmp.length()
-            store.commit(tmp, InstalledModel(OfflineModelSpec.ID, store.modelFile.name, size, expected, "file import", clock.millis()))
+            runtime.unload()
+            store.commit(tmp, InstalledModel(model.id, store.modelFile.name, size, expected, "file import", clock.millis()))
         }
-        audit.log(s.staffId, "OFFLINE_MODEL_IMPORTED", "device", null)
+        audit.log(s.staffId, "OFFLINE_MODEL_IMPORTED", "device", model.id)
     }
 
+    internal fun unloadRuntime() = runtime.unload()
     internal fun token(clinicId: String): String? = vault.get(tokenRef(clinicId))
     internal fun clearToken(clinicId: String) = vault.delete(tokenRef(clinicId))
 
@@ -176,7 +181,9 @@ class ModelDownloadWorker @AssistedInject constructor(
             }
             setProgress(workDataOf("stage" to "verify"))
             if (!verifyOrDelete(store.partFile, expected)) return Result.failure(workDataOf("error" to "Checksum mismatch: the downloaded file was deleted and not installed."))
-            store.commit(store.partFile, InstalledModel(OfflineModelSpec.ID, store.modelFile.name, size, expected, url.host, clock.millis()))
+            val modelId = inputData.getString("modelId") ?: OfflineModels.MEDGEMMA.id
+            models.unloadRuntime()
+            store.commit(store.partFile, InstalledModel(modelId, store.modelFile.name, size, expected, url.host, clock.millis()))
             models.clearToken(clinicId)
             Result.success()
         } catch (e: ModelDownloadException) {
