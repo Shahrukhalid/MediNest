@@ -33,6 +33,12 @@ class FakeAuditLogDao : AuditLogDao {
     override fun observeCount(): Flow<Int> = entries.map { it.size }
     override fun observeForEntity(type: String, id: String) =
         entries.map { l -> l.filter { it.entityType == type && it.entityId == id }.sortedByDescending { it.occurredAtEpochMs } }
+    override fun observeLog(action: String?, actor: String?, limit: Int) = entries.map { l ->
+        l.filter { (action == null || it.action == action) && (actor == null || it.actorStaffId == actor) }
+            .sortedByDescending { it.occurredAtEpochMs }.take(limit)
+            .map { com.medinest.professional.core.database.entity.AuditRow(it, null) }
+    }
+    override suspend fun actions() = entries.value.map { it.action }.distinct().sorted()
 }
 
 class FakeClinicDao : ClinicDao {

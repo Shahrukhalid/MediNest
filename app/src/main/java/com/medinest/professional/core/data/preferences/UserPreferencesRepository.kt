@@ -24,11 +24,21 @@ class UserPreferencesRepository @Inject constructor(
             prefs[THEME_KEY]?.let { stored -> ThemeMode.entries.firstOrNull { it.name == stored } } ?: ThemeMode.SYSTEM
         }
 
+    /** Per-device opt-in to unlock a locked session with strong biometrics. */
+    val biometricUnlock: Flow<Boolean> = dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it[BIOMETRIC_KEY] == true }
+
+    suspend fun setBiometricUnlock(enabled: Boolean) {
+        dataStore.edit { it[BIOMETRIC_KEY] = enabled }
+    }
+
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[THEME_KEY] = mode.name }
     }
 
     private companion object {
         val THEME_KEY = stringPreferencesKey("theme_mode")
+        val BIOMETRIC_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("biometric_unlock")
     }
 }

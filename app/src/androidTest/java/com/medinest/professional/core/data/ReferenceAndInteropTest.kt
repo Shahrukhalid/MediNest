@@ -88,7 +88,7 @@ class ReferenceAndInteropTest {
             override fun parse(raw: String) = ReferenceParsers.openFdaLabel(raw)
         }
         refs = ReferenceRepository(region, terminology, labels, db.referenceCacheDao(), sessions, audit, clock)
-        interop = InteropRepository(db.patientDao(), db.clinicalDao(), db.medicationDao(), db.documentDao(), sessions, audit, clock)
+        interop = InteropRepository(db.patientDao(), db.clinicalDao(), db.medicationDao(), db.documentDao(), db.aiDao(), db.clinicDao(), sessions, audit, clock)
         admin = auth.completeInitialSetup(Clinic("", "Clinic", null, null, null, null, "UTC", null), NewStaff("Dr Admin", "adm", "pass1234", StaffRole.DOCTOR, true))
         val r = staff.createStaff(NewStaff("Front Desk", "rec", "pass1234", StaffRole.RECEPTIONIST, false))
         reception = Session(r.id, admin.clinicId, r.fullName, r.username, r.role, false)

@@ -1,7 +1,6 @@
 package com.medinest.professional
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -16,7 +15,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+/** FragmentActivity (a ComponentActivity) so the system biometric prompt can attach. */
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     @Inject lateinit var sessions: SessionManager

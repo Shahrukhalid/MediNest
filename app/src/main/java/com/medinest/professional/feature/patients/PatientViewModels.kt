@@ -191,6 +191,11 @@ class PatientProfileViewModel @Inject constructor(
     }
     fun dismissInfo() { _info.value = null }
 
+    /** Loads the patient history document; the screen hands it to the system print dialog (printer or Save as PDF). */
+    fun printHistory(onReady: (List<Pair<String, Int>>) -> Unit) = viewModelScope.launch {
+        try { onReady(interop.patientHistoryLines(patientId)) } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
+    }
+
     private val _zone = MutableStateFlow(java.time.ZoneId.systemDefault())
     val zone: StateFlow<java.time.ZoneId> = _zone.asStateFlow()
 

@@ -542,4 +542,32 @@
     <string name="reference_enable">Allow online reference lookups</string>
     <string name="reference_privacy">Lookups send only the medicine name or concept ID to the U.S. National Library of Medicine and the FDA. No patient information is sent.</string>
     <string name="reference_clear_cache">Clear saved copies</string>
+    <!-- Phase 12 -->
+    <string name="security_section">Security and data</string>
+    <string name="biometric_unlock">Unlock with biometrics</string>
+    <string name="biometric_hint">After the app locks, resume with fingerprint or face instead of your password. Signing in after sign-out or a restart still needs the password.</string>
+    <string name="biometric_unavailable">No strong biometric is set up on this device.</string>
+    <string name="biometric_enable_title">Confirm to enable biometric unlock</string>
+    <string name="biometric_unlock_title">Unlock MediNest</string>
+    <string name="biometric_use_password">Use password</string>
+    <string name="backup_title">Backup, restore and export</string>
+    <string name="backup_settings_hint">Encrypted full backups and patient data export</string>
+    <string name="backup_no_permission">Only administrators can create backups or export data.</string>
+    <string name="backup_create">Create encrypted backup</string>
+    <string name="backup_explain">The backup contains the whole database and every document, encrypted with the password you choose. It can be restored on another phone. Without the password it cannot be opened, and MediNest cannot recover the password.</string>
+    <string name="backup_password">Backup password</string>
+    <string name="restore_title">Restore from backup</string>
+    <string name="restore_explain">Choose a MediNest backup file and enter its password. The file is fully verified before anything is changed.</string>
+    <string name="restore_choose">Choose backup file</string>
+    <string name="restore_warning">Restoring replaces ALL data on this device with the backup. This cannot be undone. Continue?</string>
+    <string name="restore_done">Backup restored</string>
+    <string name="restore_done_body">Backup from %1$s restored: %2$d patients, %3$d documents. MediNest will now restart. Sign in with an account from the backup.</string>
+    <string name="restart_now">Restart now</string>
+    <string name="export_title">Data export</string>
+    <string name="export_explain">Exports contain identifiable health information and are not encrypted. Store them securely.</string>
+    <string name="export_patients_csv">Export patient list (CSV)</string>
+    <string name="audit_title">Audit log</string>
+    <string name="audit_explain">Every sign-in, record change, AI request, export and backup is recorded. Entries cannot be edited or deleted.</string>
+    <string name="audit_system">System</string>
+    <string name="print_history">Print history</string>
 </resources>

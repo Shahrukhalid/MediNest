@@ -69,6 +69,10 @@ dependencies {
     // On-device OCR (bundled model): document images never leave the device.
     implementation(libs.mlkit.text.recognition)
     implementation(libs.okhttp)
+    implementation(libs.sqlcipher.android)
+    implementation(libs.androidx.sqlite)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

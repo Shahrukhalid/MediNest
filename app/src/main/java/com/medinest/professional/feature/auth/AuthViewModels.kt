@@ -14,6 +14,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -78,7 +79,21 @@ data class LoginForm(
 class LoginViewModel @Inject constructor(
     private val auth: AuthRepository,
     sessions: SessionManager,
+    prefs: com.medinest.professional.core.data.preferences.UserPreferencesRepository,
 ) : ViewModel() {
+    /** Offer biometric unlock only for an in-memory locked session on a device where the user opted in. */
+    val biometricOffer: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(prefs.biometricUnlock, sessions.session) { enabled, current ->
+        enabled && current == null && sessions.resumable() != null
+    }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
+    fun biometricSucceeded() = viewModelScope.launch {
+        val ok = runCatching { auth.resumeWithBiometric() }.getOrDefault(false)
+        if (!ok) _form.update { it.copy(message = "Sign in with your password") }
+    }
+
+    fun biometricFailed(message: String?) { if (message != null) _form.update { it.copy(message = message) } }
+
     private val _form = MutableStateFlow(LoginForm(username = sessions.lastUsername.orEmpty()))
     val form: StateFlow<LoginForm> = _form.asStateFlow()
 
