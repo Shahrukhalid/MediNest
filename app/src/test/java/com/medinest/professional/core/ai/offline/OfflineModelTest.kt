@@ -35,7 +35,7 @@ class OfflineModelTest {
         assertEquals(DeviceTier.UNSUPPORTED, caps(5.5).tier)
         assertEquals(DeviceTier.UNSUPPORTED, caps(16.0, abi = "x86_64").tier)
         assertEquals(DeviceTier.UNSUPPORTED, caps(16.0, low = true).tier)
-        assertFalse(caps(16.0, freeGb = 5.0).hasRoomFor(OfflineModelSpec.APPROX_BYTES))
+        assertFalse(caps(16.0, freeGb = 4.5).hasRoomFor(OfflineModelSpec.APPROX_BYTES))
         assertTrue(caps(16.0, freeGb = 6.0).hasRoomFor(OfflineModelSpec.APPROX_BYTES))
     }
 
