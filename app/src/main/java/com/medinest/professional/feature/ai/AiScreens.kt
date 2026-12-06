@@ -1,5 +1,7 @@
 package com.medinest.professional.feature.ai
 
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.RepeatMode

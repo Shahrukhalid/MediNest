@@ -34,6 +34,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -41,7 +42,7 @@ import javax.inject.Inject
 class CopilotCardViewModel @Inject constructor(copilot: CopilotRepository, sessions: SessionManager) : ViewModel() {
     val visible = sessions.current()?.let { it.has(Permission.USE_AI) || it.has(Permission.CONFIGURE_AI) } == true
     val canConfigure = sessions.current()?.has(Permission.CONFIGURE_AI) == true
-    val status: StateFlow<CopilotStatus?> = copilot.observeStatus().catch { emit(null) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val status: StateFlow<CopilotStatus?> = copilot.observeStatus().map<CopilotStatus, CopilotStatus?> { it }.catch { emit(null) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
 
 /** The "alive" AI presence on the dashboard: what the copilot did in the last day, from stored records only. */
