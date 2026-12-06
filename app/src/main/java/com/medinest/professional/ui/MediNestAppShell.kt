@@ -55,7 +55,6 @@ import com.medinest.professional.feature.staff.ClinicSettingsScreen
 import com.medinest.professional.feature.staff.StaffScreen
 import com.medinest.professional.core.model.Permission
 import com.medinest.professional.core.model.Session
-import com.medinest.professional.ui.common.PendingFeatureScreen
 
 enum class TopLevelDestination(val route: String, @StringRes val label: Int, val icon: ImageVector, val plannedPhase: Int?) {
     DASHBOARD("dashboard", R.string.nav_dashboard, Icons.Filled.Home, null),
@@ -218,11 +217,6 @@ fun MediNestAppShell(session: Session) {
                     com.medinest.professional.feature.settings.InfoScreen(e.arguments?.getString("page").orEmpty())
                 }
                 composable(REFERENCE_ROUTE) { com.medinest.professional.feature.reference.ReferenceScreen() }
-                TopLevelDestination.entries.filter { it.plannedPhase != null }.forEach { dest ->
-                    composable(dest.route) {
-                        PendingFeatureScreen(title = stringResource(dest.label), phase = dest.plannedPhase!!)
-                    }
-                }
             }
         }
     }

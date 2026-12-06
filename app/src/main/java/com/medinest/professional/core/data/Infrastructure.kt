@@ -21,19 +21,23 @@ class RoomTransactionRunner(private val db: MediNestDatabase) : TransactionRunne
 class AuditLogger @Inject constructor(
     private val dao: AuditLogDao,
     private val clock: Clock,
+    private val tx: TransactionRunner? = null,
 ) {
+    /** Reads the last hash and inserts in one transaction, so concurrent writers cannot fork the chain. */
     suspend fun log(actorStaffId: String?, action: String, entityType: String, entityId: String?) {
-        dao.insert(
-            AuditLogEntity(
-                id = UUID.randomUUID().toString(),
-                actorStaffId = actorStaffId,
-                action = action,
-                entityType = entityType,
-                entityId = entityId,
-                occurredAtEpochMs = clock.millis(),
-                deviceId = null,
-            ),
-        )
+        val write: suspend () -> Unit = {
+            val id = UUID.randomUUID().toString()
+            val at = clock.millis()
+            val prev = dao.lastHash() ?: com.medinest.professional.core.database.entity.AuditChain.GENESIS
+            dao.insert(
+                AuditLogEntity(
+                    id = id, actorStaffId = actorStaffId, action = action, entityType = entityType, entityId = entityId,
+                    occurredAtEpochMs = at, deviceId = null, prevHash = prev,
+                    hash = com.medinest.professional.core.database.entity.AuditChain.hash(prev, id, actorStaffId, action, entityType, entityId, at),
+                ),
+            )
+        }
+        if (tx != null) tx.run { write() } else write()
     }
 }
 

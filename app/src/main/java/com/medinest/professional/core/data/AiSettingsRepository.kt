@@ -53,7 +53,7 @@ class SecretStore @Inject constructor(
 interface AiSettingsSource {
     val settings: Flow<AiSettings>
     suspend fun current(): AiSettings
-    fun token(): String?
+    suspend fun token(): String?
 }
 
 /** AI configuration. AI is OFF by default and only administrators (CONFIGURE_AI) can change it. */
@@ -61,27 +61,44 @@ interface AiSettingsSource {
 class AiSettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
     private val secrets: SecretStore,
+    private val vault: com.medinest.professional.core.security.CredentialStore,
     private val sessions: SessionManager,
 ) : AiSettingsSource {
+    /** Gateway token: clinic-wide credential in the Tink vault, bound to this clinic. */
+    private fun ref(clinicId: String) = com.medinest.professional.core.security.CredentialRef(clinicId, null, com.medinest.professional.core.model.AiProviders.CLINIC_GATEWAY, "gateway_token")
+
+    /** Reads the vault; moves a token saved by an older version (SecretStore) into the vault the first time. */
+    private fun readToken(clinicId: String?): String? {
+        if (clinicId == null) return runCatching { secrets.get(TOKEN) }.getOrNull()
+        vault.get(ref(clinicId))?.let { return it }
+        val legacy = runCatching { secrets.get(TOKEN) }.getOrNull() ?: return null
+        runCatching { vault.put(ref(clinicId), legacy); secrets.put(TOKEN, null) }
+        return legacy
+    }
+
     override val settings: Flow<AiSettings> = dataStore.data.map { p ->
         AiSettings(
             enabled = p[ENABLED] == true,
             baseUrl = p[URL].orEmpty(),
             model = p[MODEL].orEmpty(),
             fallbackModels = p[FALLBACKS].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() },
-            hasToken = runCatching { secrets.get(TOKEN) != null }.getOrDefault(false),
+            hasToken = runCatching { readToken(p[CLINIC]) != null }.getOrDefault(false),
         )
     }
 
     override suspend fun current(): AiSettings = settings.first()
-    override fun token(): String? = runCatching { secrets.get(TOKEN) }.getOrNull()
+    override suspend fun token(): String? = readToken(dataStore.data.first()[CLINIC])
+
+    /** Masked token for the settings screen; the full value is never shown again after saving. */
+    suspend fun maskedToken(): String = com.medinest.professional.core.security.Credentials.mask(token())
 
     suspend fun save(enabled: Boolean, baseUrl: String, model: String, fallbacks: List<String>, newToken: String?) {
-        sessions.require(Permission.CONFIGURE_AI)
         val url = baseUrl.trim().trimEnd('/')
         if (url.isNotEmpty() && !Regex("^https://[^\\s/]+(/[^\\s]*)?$").matches(url)) throw ValidationException("baseUrl", "Use an https:// address")
         if (enabled && url.isEmpty()) throw ValidationException("baseUrl", "Enter the proxy address to enable AI")
-        newToken?.trim()?.takeIf { it.isNotEmpty() }?.let { secrets.put(TOKEN, it) }
+        val s = sessions.require(Permission.CONFIGURE_AI)
+        dataStore.edit { it[CLINIC] = s.clinicId }
+        newToken?.trim()?.takeIf { it.isNotEmpty() }?.let { vault.put(ref(s.clinicId), it); secrets.put(TOKEN, null) }
         if (enabled && token() == null) throw ValidationException("token", "Enter the proxy access token")
         dataStore.edit {
             it[ENABLED] = enabled
@@ -92,8 +109,9 @@ class AiSettingsRepository @Inject constructor(
     }
 
     suspend fun clearToken() {
-        sessions.require(Permission.CONFIGURE_AI)
+        val s = sessions.require(Permission.CONFIGURE_AI)
         secrets.put(TOKEN, null)
+        vault.delete(ref(s.clinicId))
         dataStore.edit { it[ENABLED] = false }
     }
 
@@ -102,6 +120,7 @@ class AiSettingsRepository @Inject constructor(
         val URL = stringPreferencesKey("ai_base_url")
         val MODEL = stringPreferencesKey("ai_model")
         val FALLBACKS = stringPreferencesKey("ai_fallbacks")
+        val CLINIC = stringPreferencesKey("ai_clinic_id")
         const val TOKEN = "ai_proxy_token"
     }
 }

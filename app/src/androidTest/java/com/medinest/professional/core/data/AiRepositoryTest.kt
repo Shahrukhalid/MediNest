@@ -89,7 +89,7 @@ class AiRepositoryTest {
         val source = object : AiSettingsSource {
             override val settings = this@AiRepositoryTest.settings
             override suspend fun current() = this@AiRepositoryTest.settings.value
-            override fun token() = "client-token"
+            override suspend fun token() = "client-token"
         }
         ai = AiRepository(db.aiDao(), db.patientDao(), db.clinicalDao(), db.medicationDao(), db.analyticsDao(), db.documentDao(), db.staffDao(), ped, transport, source, sessions, audit, tx, clock)
         doctor = auth.completeInitialSetup(Clinic("", "Clinic", null, null, null, null, "UTC", null), NewStaff("Dr Owner", "own", "pass1234", StaffRole.DOCTOR, true))
@@ -118,6 +118,20 @@ class AiRepositoryTest {
         assertEquals(listOf(AiRole.USER, AiRole.ASSISTANT), msgs.map { it.role })
         assertEquals(100, msgs.last().usage!!.promptTokens)
         assertTrue(msgs.last().sources.any { it.kind == "Allergy" })
+    }
+
+    @Test fun consentIsScopedToTheProvider() = runTest {
+        sessions.start(doctor)
+        // A consent recorded for some other provider must not authorize sending to the clinic gateway.
+        db.aiDao().insertConsent(com.medinest.professional.core.database.entity.ConsentRecordEntity(
+            java.util.UUID.randomUUID().toString(), patientId, "AI_SHARING", true, null, System.currentTimeMillis(), doctor.staffId, "openrouter"))
+        val conv = ai.startConversation(patientId, "x")
+        fails<AiError.ConsentRequired> { ai.send(conv, "Summarize", setOf(ContextCategory.ALLERGIES)).toList() }
+        // Records made before provider choice existed (no scope) still cover the clinic gateway they were given for.
+        db.aiDao().insertConsent(com.medinest.professional.core.database.entity.ConsentRecordEntity(
+            java.util.UUID.randomUUID().toString(), patientId, "AI_SHARING", true, null, System.currentTimeMillis() + 1, doctor.staffId, null))
+        assertTrue(ai.send(conv, "Summarize", setOf(ContextCategory.ALLERGIES)).toList().last() is AiEvent.Done)
+        assertTrue(ai.recipientDescription().contains("proxy.example"))
     }
 
     @Test fun fallsBackWhenModelUnavailableAndRespectsDisable() = runTest {

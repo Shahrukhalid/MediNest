@@ -13,6 +13,13 @@ interface AuditLogDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entry: AuditLogEntity)
 
+    @Query("SELECT hash FROM audit_logs WHERE hash IS NOT NULL ORDER BY rowid DESC LIMIT 1")
+    suspend fun lastHash(): String?
+
+    /** Chained entries in insertion order, for integrity verification. */
+    @Query("SELECT * FROM audit_logs WHERE hash IS NOT NULL ORDER BY rowid LIMIT :limit OFFSET :offset")
+    suspend fun chained(limit: Int, offset: Int): List<AuditLogEntity>
+
     @Query("SELECT COUNT(*) FROM audit_logs")
     fun observeCount(): Flow<Int>
 

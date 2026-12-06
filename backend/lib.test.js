@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { list, filterModels, buildUpstream, createRateLimiter, authorized } = require('./lib');
+const { list, filterModels, buildUpstream, createRateLimiter, authorized, parseClients, createDailyQuota, auditLine } = require('./lib');
 
 test('list parses env values', () => {
   assert.deepStrictEqual(list(' a, b,,a '), ['a', 'b']);
@@ -42,8 +42,30 @@ test('rate limiter blocks then resets', () => {
 });
 
 test('authorized requires a configured bearer token', () => {
-  assert.strictEqual(authorized('Bearer abc', ['abc', 'def']), 'abc');
+  assert.strictEqual(authorized('Bearer abc', ['abc', 'def']).token, 'abc');
   assert.strictEqual(authorized('Bearer nope', ['abc']), null);
   assert.strictEqual(authorized(undefined, ['abc']), null);
   assert.strictEqual(authorized('Bearer abc', []), null);
+});
+
+test('clients are named and short tokens are ignored', () => {
+  const c = parseClients('reception-tab:0123456789abcdef0123, 0123456789abcdefXYZ0, bad:short');
+  assert.deepStrictEqual(c.map((x) => x.name), ['reception-tab', 'client2']);
+  assert.strictEqual(authorized('Bearer 0123456789abcdef0123', c).name, 'reception-tab');
+  assert.strictEqual(authorized('Bearer short', c), null);
+});
+
+test('daily quota resets each UTC day', () => {
+  let t = Date.parse('2026-01-01T10:00:00Z');
+  const take = createDailyQuota({ limit: 2, now: () => t });
+  assert.ok(take('a').ok); assert.ok(take('a').ok); assert.strictEqual(take('a').ok, false);
+  assert.ok(take('b').ok);
+  t = Date.parse('2026-01-02T00:00:01Z');
+  assert.ok(take('a').ok);
+  assert.ok(createDailyQuota({ limit: 0 })('x').ok);
+});
+
+test('audit lines carry metadata only', () => {
+  const line = JSON.parse(auditLine({ time: 0, client: 'tab1', method: 'POST', path: '/v1/chat', status: 200, model: 'm' }));
+  assert.deepStrictEqual(Object.keys(line).sort(), ['client', 'method', 'model', 'path', 'status', 'time']);
 });

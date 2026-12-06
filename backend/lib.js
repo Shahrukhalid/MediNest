@@ -76,17 +76,51 @@ function createRateLimiter({ limit = 30, windowMs = 60000, now = () => Date.now(
   };
 }
 
-/** Constant-time-ish bearer token check against the configured client tokens. */
-function authorized(header, tokens) {
-  if (!header || !header.startsWith('Bearer ') || tokens.length === 0) return null;
-  const given = header.slice(7);
-  const crypto = require('crypto');
-  for (const t of tokens) {
-    const a = Buffer.from(given);
-    const b = Buffer.from(t);
-    if (a.length === b.length && crypto.timingSafeEqual(a, b)) return t;
-  }
-  return null;
+/**
+ * Parses CLIENT_TOKENS. Each entry is `name:token` (one per device or staff member) so usage and audit lines can be
+ * attributed. A bare `token` (old format) gets the name `client<n>`. Names never include the token itself.
+ */
+function parseClients(value) {
+  return list(value).map((entry, i) => {
+    const k = entry.indexOf(':');
+    const name = k > 0 ? entry.slice(0, k).trim() : `client${i + 1}`;
+    const token = k > 0 ? entry.slice(k + 1).trim() : entry;
+    return { name: name.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 40), token };
+  }).filter((c) => c.token.length >= 16);
 }
 
-module.exports = { list, isFree, filterModels, buildUpstream, createRateLimiter, authorized };
+/** Constant-time comparison against every configured client; returns the client or null. */
+function authorized(header, clients) {
+  if (!header || !header.startsWith('Bearer ') || clients.length === 0) return null;
+  const given = Buffer.from(header.slice(7));
+  const crypto = require('crypto');
+  let found = null;
+  for (const c of clients) {
+    const t = typeof c === 'string' ? { name: 'client', token: c } : c;
+    const b = Buffer.from(t.token);
+    if (given.length === b.length && crypto.timingSafeEqual(given, b)) found = t;
+  }
+  return found;
+}
+
+/** Per-client daily request cap (UTC day). 0 means unlimited. */
+function createDailyQuota({ limit = 0, now = () => Date.now() } = {}) {
+  const used = new Map();
+  return function take(name) {
+    if (!limit) return { ok: true };
+    const day = new Date(now()).toISOString().slice(0, 10);
+    const key = `${day}|${name}`;
+    const n = (used.get(key) || 0) + 1;
+    if (n > limit) return { ok: false };
+    used.set(key, n);
+    for (const k of used.keys()) if (!k.startsWith(day)) used.delete(k);
+    return { ok: true, remaining: limit - n };
+  };
+}
+
+/** One JSON audit line with metadata only: never message content, never tokens. */
+function auditLine({ time, client, method, path, status, model }) {
+  return JSON.stringify({ time: new Date(time).toISOString(), client, method, path, status, model: model || null });
+}
+
+module.exports = { list, isFree, filterModels, buildUpstream, createRateLimiter, authorized, parseClients, createDailyQuota, auditLine };

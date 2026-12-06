@@ -206,10 +206,23 @@ class BackupRepository(
                     if (stored.sha256 != sha) throw BackupCorruptedException("document $id does not match its record")
                     db.execSQL("UPDATE medical_documents SET storage_path = ? WHERE id = ?", arrayOf(stored.path, id))
                 }
-                db.execSQL(
-                    "INSERT INTO audit_logs (id, actor_staff_id, `action`, entity_type, entity_id, occurred_at_epoch_ms, device_id) VALUES (?, ?, 'BACKUP_RESTORED', 'clinic', NULL, ?, NULL)",
-                    arrayOf(UUID.randomUUID().toString(), actor, clock.millis()),
-                )
+                val auditId = UUID.randomUUID().toString()
+                val at = clock.millis()
+                val chained = db.query("PRAGMA table_info(audit_logs)").use { c -> buildList { while (c.moveToNext()) add(c.getString(1)) } }.contains("hash")
+                if (chained) {
+                    val prev = db.query("SELECT hash FROM audit_logs WHERE hash IS NOT NULL ORDER BY rowid DESC LIMIT 1").use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                        ?: com.medinest.professional.core.database.entity.AuditChain.GENESIS
+                    val hash = com.medinest.professional.core.database.entity.AuditChain.hash(prev, auditId, actor, "BACKUP_RESTORED", "clinic", null, at)
+                    db.execSQL(
+                        "INSERT INTO audit_logs (id, actor_staff_id, `action`, entity_type, entity_id, occurred_at_epoch_ms, device_id, prev_hash, hash) VALUES (?, ?, 'BACKUP_RESTORED', 'clinic', NULL, ?, NULL, ?, ?)",
+                        arrayOf(auditId, actor, at, prev, hash),
+                    )
+                } else {
+                    db.execSQL(
+                        "INSERT INTO audit_logs (id, actor_staff_id, `action`, entity_type, entity_id, occurred_at_epoch_ms, device_id) VALUES (?, ?, 'BACKUP_RESTORED', 'clinic', NULL, ?, NULL)",
+                        arrayOf(auditId, actor, at),
+                    )
+                }
             }
 
             // 3. Encrypt the restored database with this device's key, then swap it in.

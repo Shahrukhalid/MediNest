@@ -121,6 +121,12 @@ fun AuditLogScreen(vm: AuditLogViewModel = hiltViewModel()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.sm)) {
         Text(stringResource(R.string.audit_title), style = MediNestTheme.clinicalType.pageTitle)
         Text(stringResource(R.string.audit_explain), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        val integrity by vm.integrity.collectAsStateWithLifecycle()
+        MediNestButton(stringResource(R.string.audit_verify), vm::verify, kind = ButtonKind.Secondary)
+        integrity?.let { i ->
+            if (i.ok) StatusChip(stringResource(R.string.audit_integrity_ok, i.checked), ClinicalStatus.Healthy)
+            else ErrorState(stringResource(R.string.audit_integrity_broken, i.brokenAt?.let { DATE_TIME.format(it) } ?: "—"))
+        }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(selected == null, { vm.select(null) }, { Text(stringResource(R.string.all)) })
             actions.forEach { a -> FilterChip(selected == a, { vm.select(a) }, { Text(a.lowercase().replace('_', ' ')) }) }
