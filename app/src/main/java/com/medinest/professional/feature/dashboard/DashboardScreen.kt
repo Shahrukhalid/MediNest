@@ -46,11 +46,18 @@ data class DashboardActions(
 @Composable
 fun DashboardScreen(actions: DashboardActions, viewModel: DashboardViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    DashboardContent(state, actions)
+    val monthly by viewModel.monthlyRegistrations.collectAsStateWithLifecycle()
+    val recent by viewModel.recentPatients.collectAsStateWithLifecycle()
+    DashboardContent(state, actions, monthly, recent)
 }
 
 @Composable
-internal fun DashboardContent(state: DashboardUiState, actions: DashboardActions) {
+internal fun DashboardContent(
+    state: DashboardUiState,
+    actions: DashboardActions,
+    monthly: List<com.medinest.professional.core.model.CountBucket> = emptyList(),
+    recent: List<com.medinest.professional.core.model.PatientSummary> = emptyList(),
+) {
     val s = MediNestTheme.spacing
     val c = MediNestTheme.colors
     Column(
@@ -92,14 +99,12 @@ internal fun DashboardContent(state: DashboardUiState, actions: DashboardActions
             QuickAction(stringResource(R.string.nav_calendar), Icons.Filled.DateRange, c.iconChipOrange, actions.openCalendar, Modifier.weight(1f))
         }
 
-        val monthly by viewModel.monthlyRegistrations.collectAsStateWithLifecycle()
         if (monthly.any { it.count > 0 }) {
             SectionHeading(stringResource(R.string.dash_monthly_registrations))
             com.medinest.professional.core.designsystem.component.NeuCard(Modifier.fillMaxWidth()) {
                 com.medinest.professional.core.designsystem.component.BarChart(monthly, java.time.format.DateTimeFormatter.ofPattern("MMM"), unitLabel = stringResource(R.string.patients_unit))
             }
         }
-        val recent by viewModel.recentPatients.collectAsStateWithLifecycle()
         if (recent.isNotEmpty()) {
             SectionHeading(stringResource(R.string.dash_recent_patients))
             recent.forEach { r ->
