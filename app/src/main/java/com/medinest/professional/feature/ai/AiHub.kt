@@ -77,7 +77,7 @@ class AiHubViewModel @Inject constructor(private val repo: ByokRepository, sessi
 
 /** AI settings home: active provider, every provider's status, offline AI status, usage, privacy and admin policy. */
 @Composable
-fun AiHubScreen(openProvider: (String) -> Unit, vm: AiHubViewModel = hiltViewModel()) {
+fun AiHubScreen(openProvider: (String) -> Unit, openOffline: () -> Unit = {}, vm: AiHubViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val allowed by vm.allowed.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.refresh() }
@@ -122,14 +122,14 @@ fun AiHubScreen(openProvider: (String) -> Unit, vm: AiHubViewModel = hiltViewMod
                 }
             }
 
-            // Offline AI is planned (AI Hub Phase G–H). Shown honestly as not available rather than as a fake option.
-            NeuCard(Modifier.fillMaxWidth()) {
+            // Offline AI: model installation is available; on-device inference arrives with the LiteRT-LM runtime step.
+            NeuCard(Modifier.fillMaxWidth(), onClick = openOffline) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.ai_offline_title), style = MediNestTheme.typography.titleSmall)
                         Text(stringResource(R.string.ai_offline_body), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
                     }
-                    StatusChip(stringResource(R.string.ai_status_not_available), ClinicalStatus.Info)
+                    StatusChip(stringResource(R.string.ai_offline_manage), ClinicalStatus.Info)
                 }
             }
 
