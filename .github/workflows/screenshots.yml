@@ -2,6 +2,8 @@ name: App screenshots (preview)
 on:
   push:
     branches: [preview-screenshots]
+permissions:
+  contents: write
 jobs:
   screenshots:
     runs-on: ubuntu-latest
@@ -34,3 +36,13 @@ jobs:
           name: screens
           path: screens/
           retention-days: 3
+      - name: Publish screenshots to the preview-screens branch
+        if: always()
+        run: |
+          git config user.name "Shahrukhalid"
+          git config user.email "Shahrukhalid@users.noreply.github.com"
+          git checkout --orphan preview-screens
+          git rm -rq --cached .
+          git add screens/*.png
+          git commit -qm "App preview screenshots"
+          git push -f origin preview-screens
