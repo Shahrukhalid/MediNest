@@ -8,3 +8,7 @@
 
 # SQLCipher uses JNI callbacks into these classes.
 -keep class net.zetetic.database.** { *; }
+
+# LiteRT-LM: classes are reached from native code (JNI callbacks).
+-keep class com.google.ai.edge.litertlm.** { *; }
+-dontwarn com.google.ai.edge.litertlm.**

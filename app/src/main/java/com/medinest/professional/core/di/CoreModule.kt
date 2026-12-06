@@ -120,6 +120,13 @@ object CoreModule {
     fun provideCustomEndpoint(impl: com.medinest.professional.core.ai.CustomEndpointProvider): com.medinest.professional.core.ai.AiProvider = impl
 
     @Provides
+    @dagger.multibindings.IntoSet
+    fun provideOnDevice(impl: com.medinest.professional.core.ai.offline.OnDeviceProvider): com.medinest.professional.core.ai.AiProvider = impl
+
+    @Provides
+    fun provideLlmRuntime(impl: com.medinest.professional.core.ai.offline.LiteRtLmRuntime): com.medinest.professional.core.ai.offline.LlmRuntime = impl
+
+    @Provides
     fun provideOpenRouterSettings(impl: com.medinest.professional.core.ai.DataStoreOpenRouterSettings): com.medinest.professional.core.ai.OpenRouterSettingsSource = impl
 
     @Provides

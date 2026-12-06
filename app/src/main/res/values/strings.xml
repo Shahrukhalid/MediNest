@@ -693,7 +693,7 @@
     <string name="ai_status_off_admin">Off by admin</string>
     <string name="ai_status_not_available">Not available yet</string>
     <string name="ai_offline_title">Offline medical AI</string>
-    <string name="ai_offline_body">Install MedGemma on this phone from a link or a file. Runs without internet once the on-device runtime is added.</string>
+    <string name="ai_offline_body">Install MedGemma on this phone from a link or a file, then use it without internet. Nothing leaves the phone.</string>
     <string name="ai_usage_title">Your usage (last 30 days)</string>
     <string name="ai_usage_none">No AI answers in the last 30 days.</string>
     <string name="ai_usage_row">%1$d answers · %2$d tokens</string>
@@ -721,7 +721,6 @@
     <string name="offline_benchmark_note">This is a hardware check only. Real speed must be measured on this phone once the runtime is added.</string>
     <string name="offline_installed">Model installed and verified</string>
     <string name="offline_installed_line">%1$s · from %2$s · %3$s</string>
-    <string name="offline_runtime_pending">On-device answers will be enabled in the next step (LiteRT-LM runtime).</string>
     <string name="offline_remove">Remove model</string>
     <string name="offline_downloading">Downloading %1$s of %2$s</string>
     <string name="offline_resume_note">Runs in the background and resumes automatically after interruptions.</string>
@@ -739,4 +738,10 @@
     <string name="offline_import_hint">Enter the file\'s SHA-256 above first; the import is refused if it does not match.</string>
     <string name="channel_model_download">Offline model download</string>
     <string name="model_download_title">Downloading offline medical AI model</string>
+    <string name="offline_use">Use the offline model for my AI answers</string>
+    <string name="offline_in_use">In use for your AI answers</string>
+    <string name="offline_test">Test speed on this phone</string>
+    <string name="offline_testing">Testing… (the first load can take a minute)</string>
+    <string name="offline_bench_line">First text after %1$s s · about %2$s characters per second</string>
+    <string name="offline_not_validated">Answers are drafts for a clinician to check. The offline model has not been clinically validated in MediNest.</string>
 </resources>

@@ -212,7 +212,9 @@ fun MediNestAppShell(session: Session) {
                 composable(AI_SETTINGS_ROUTE) { com.medinest.professional.feature.ai.AiHubScreen(openProvider = { id -> nav.navigate("ai-provider/$id") }, openOffline = { nav.navigate("ai-offline") }) }
                 composable("ai-offline") { com.medinest.professional.feature.ai.OfflineModelScreen() }
                 composable("ai-provider/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
-                    if (e.arguments?.getString("id") == com.medinest.professional.core.model.AiProviders.CLINIC_GATEWAY) AiSettingsScreen()
+                    val pid = e.arguments?.getString("id")
+                    if (pid == com.medinest.professional.core.model.AiProviders.CLINIC_GATEWAY) AiSettingsScreen()
+                    else if (pid == com.medinest.professional.core.model.AiProviders.ON_DEVICE) com.medinest.professional.feature.ai.OfflineModelScreen()
                     else com.medinest.professional.feature.ai.ByokProviderScreen()
                 }
                 composable(BACKUP_ROUTE) { com.medinest.professional.feature.security.BackupScreen() }
