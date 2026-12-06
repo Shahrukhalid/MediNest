@@ -133,4 +133,16 @@ The model is **not bundled** in the APK. MedGemma 2 E4B is about 4.7 GB, larger 
 4. **Integrity:** every file must match a SHA-256 checksum before it is installed: the one the admin enters, or Hugging Face's published checksum (`X-Linked-Etag`). Files that cannot be verified, or do not match, are refused and deleted.
 5. **Storage:** files go in `noBackupFilesDir/models` (private, not backed up), with a manifest recording size, SHA-256, source host and install time. The admin can cancel, remove or replace the model.
 
-**Next:** the LiteRT-LM runtime that loads the installed `.litertlm` file and answers on the device, plus a lighter fallback model for 8 GB phones. The runtime will only be called "working" after real-device testing.
+## On-device answers (Phase G, Mode A, second part)
+- Provider `on_device` ("On this phone (MedGemma)"). `sendsDataOffDevice = false`. It appears in the AI hub list and opens the Offline medical AI page.
+- **Runtime:** LiteRT-LM Android (`com.google.ai.edge.litertlm:litertlm-android`, pinned in the version catalog).
+  - The engine loads the verified `.litertlm` file, trying the GPU first and then the CPU. It keeps a kernel cache in `cacheDir/litertlm`. Loading is done once and kept while the app runs; removing the model unloads it.
+  - Each request creates a new conversation: system turns become the system instruction, earlier turns the history, and the last user turn the prompt. Sampling is low temperature (0.3, top-k 40, top-p 0.95). Output is streamed and cancelling the request cancels generation.
+- **Refusals:** no model installed (Not configured), unsupported phone (Disabled), phone too hot (busy, try later). It never switches provider silently.
+- **Speed test:** "Test speed on this phone" runs a fixed non-patient prompt and shows the time to first text (including the first load) and characters per second. These are measurements on that phone, not claims.
+- **Limits:**
+  - Not clinically validated.
+  - No image input yet.
+  - The context window of the converted model limits how much patient history fits.
+  - Behaviour on 8 GB phones must be checked on real devices; a lighter fallback model is still planned.
+  - Pinned to LiteRT-LM 0.10.2, which needs Kotlin 2.3 (toolchain upgrade, PR #23). Releases from 0.11 onward ship Java 25 bytecode, which needs AGP 9; moving to them is a later toolchain step. A model file produced for a newer runtime may not load on 0.10.2. In that case the app shows "Model … is not available" and nothing is sent anywhere.

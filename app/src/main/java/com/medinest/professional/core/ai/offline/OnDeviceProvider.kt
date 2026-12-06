@@ -1,0 +1,141 @@
+package com.medinest.professional.core.ai.offline
+
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.SamplerConfig
+import com.medinest.professional.core.ai.AiModelInfo
+import com.medinest.professional.core.ai.AiProvider
+import com.medinest.professional.core.ai.AiRequest
+import com.medinest.professional.core.ai.CredentialCheck
+import com.medinest.professional.core.ai.ModelCapabilities
+import com.medinest.professional.core.ai.ProviderStatus
+import com.medinest.professional.core.model.AiError
+import com.medinest.professional.core.model.AiEvent
+import com.medinest.professional.core.model.AiProviders
+import com.medinest.professional.core.model.AiRole
+import com.medinest.professional.core.model.ChatTurn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** A loaded on-device language model. Abstracted so the provider can be tested without native code. */
+interface LlmRuntime {
+    /** Loads [model] if it is not already loaded. Returns the backend that worked ("GPU" or "CPU"). */
+    suspend fun load(model: File, cacheDir: File): String
+    /** Streams text pieces for the last user turn, with earlier turns as history. [maxTokens] is advisory (not supported by every runtime version). */
+    fun generate(system: String?, history: List<ChatTurn>, prompt: String, maxTokens: Int?): Flow<String>
+    fun loadedPath(): String?
+    fun unload()
+}
+
+/** LiteRT-LM engine. Tries the GPU first and falls back to the CPU; one engine stays loaded until removed. */
+@Singleton
+class LiteRtLmRuntime @Inject constructor() : LlmRuntime {
+    private val lock = Mutex()
+    @Volatile private var engine: Engine? = null
+    @Volatile private var path: String? = null
+    @Volatile private var backend: String = "CPU"
+
+    override suspend fun load(model: File, cacheDir: File): String = lock.withLock {
+        if (engine != null && path == model.path) return backend
+        unloadLocked()
+        withContext(Dispatchers.IO) {
+            var last: Throwable? = null
+            for ((name, b) in listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())) {
+                val e = Engine(EngineConfig(modelPath = model.path, backend = b, cacheDir = cacheDir.path))
+                try {
+                    e.initialize(); engine = e; path = model.path; backend = name
+                    return@withContext name
+                } catch (t: Throwable) { last = t }
+            }
+            throw AiError.ModelUnavailable("${OfflineModelSpec.NAME} (${last?.javaClass?.simpleName ?: "load failed"})")
+        }
+    }
+
+    override fun generate(system: String?, history: List<ChatTurn>, prompt: String, maxTokens: Int?): Flow<String> = flow {
+        val e = engine ?: throw AiError.ModelUnavailable(OfflineModelSpec.NAME)
+        val config = ConversationConfig(
+            systemInstruction = system?.let { Contents.of(it) },
+            initialMessages = history.map { if (it.role == AiRole.ASSISTANT) Message.model(it.content) else Message.user(it.content) },
+            samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.3),
+        )
+        val conversation = e.createConversation(config)
+        try {
+            conversation.sendMessageAsync(prompt).collect { emit(it.toString()) }
+        } finally {
+            runCatching { if (conversation.isAlive) conversation.cancelProcess() }
+            runCatching { conversation.close() }
+        }
+    }.flowOn(Dispatchers.Default)
+
+    override fun loadedPath(): String? = path
+
+    override fun unload() { synchronized(this) { unloadLocked() } }
+
+    private fun unloadLocked() {
+        runCatching { engine?.close() }
+        engine = null; path = null
+    }
+}
+
+/**
+ * Mode A: MedGemma running on this phone. Nothing leaves the device. Available only after an administrator installed
+ * and verified the model (Phase G part 1) on a supported phone.
+ */
+@Singleton
+class OnDeviceProvider @Inject constructor(
+    private val models: ModelRepository,
+    private val runtime: LlmRuntime,
+) : AiProvider {
+    override val id = AiProviders.ON_DEVICE
+    override val displayName = "On this phone (MedGemma)"
+    override val sendsDataOffDevice = false
+
+    override suspend fun status(): ProviderStatus {
+        val installed = models.store.installed()
+        val device = models.device()
+        return when {
+            device.tier == DeviceTier.UNSUPPORTED -> ProviderStatus(configured = installed != null, enabled = false, detail = "This phone cannot run the offline model")
+            installed == null -> ProviderStatus(configured = false, enabled = true, detail = "Model not installed")
+            else -> ProviderStatus(configured = true, enabled = true, detail = if (device.tier == DeviceTier.MINIMUM) "Installed · may be slow on this phone" else "Installed · runs offline")
+        }
+    }
+
+    override suspend fun validateCredentials() = CredentialCheck(models.store.installed() != null, "No key needed; runs on this phone")
+
+    override suspend fun models(): List<AiModelInfo> = listOf(
+        AiModelInfo(OfflineModelSpec.ID, OfflineModelSpec.NAME, id, free = true,
+            ModelCapabilities(images = false, audio = false, tools = false, structuredOutput = false, streaming = true)),
+    )
+
+    override suspend fun modelChain(): List<String> = listOf(OfflineModelSpec.ID)
+
+    override suspend fun recipientDescription(): String = "No one: processed only on this phone"
+
+    override fun stream(request: AiRequest): Flow<AiEvent> = flow {
+        val installed = models.store.installed() ?: throw AiError.NotConfigured()
+        val device = models.device()
+        if (device.tier == DeviceTier.UNSUPPORTED) throw AiError.Disabled()
+        if (device.tooHot) throw AiError.RateLimited(null)
+        runtime.load(models.store.modelFile, models.cacheDir())
+        val system = request.messages.filter { it.role == AiRole.SYSTEM }.joinToString("\n\n") { it.content }.ifBlank { null }
+        val chat = request.messages.filter { it.role != AiRole.SYSTEM }
+        val last = chat.lastOrNull { it.role == AiRole.USER } ?: throw AiError.ModelUnavailable(installed.id)
+        val history = chat.subList(0, chat.lastIndexOf(last))
+        runtime.generate(system, history, last.content, request.maxTokens).collect { piece ->
+            if (piece.isNotEmpty()) emit(AiEvent.Delta(piece))
+        }
+        emit(AiEvent.Done(installed.id, null))
+    }
+}

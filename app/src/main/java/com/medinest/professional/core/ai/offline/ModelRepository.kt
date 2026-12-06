@@ -59,8 +59,12 @@ class ModelRepository @Inject constructor(
     private val sessions: SessionManager,
     private val audit: AuditLogger,
     private val clock: Clock,
+    private val runtime: LlmRuntime,
 ) {
     val store = ModelStore(context.noBackupFilesDir)
+
+    /** Writable cache for the runtime's compiled kernels; speeds up the second load. */
+    fun cacheDir(): java.io.File = java.io.File(context.cacheDir, "litertlm").apply { mkdirs() }
 
     fun device(): DeviceCapabilities = DeviceCapabilities.read(context)
 
@@ -107,6 +111,7 @@ class ModelRepository @Inject constructor(
     suspend fun remove() {
         val s = sessions.require(Permission.CONFIGURE_AI)
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        runtime.unload()
         withContext(Dispatchers.IO) { store.remove() }
         vault.delete(tokenRef(s.clinicId))
         audit.log(s.staffId, "OFFLINE_MODEL_REMOVED", "device", null)
