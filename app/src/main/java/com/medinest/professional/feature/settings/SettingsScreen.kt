@@ -1,5 +1,9 @@
 package com.medinest.professional.feature.settings
 
+import com.medinest.professional.feature.security.findFragmentActivity
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,9 +44,17 @@ fun SettingsScreen(
     openCatalog: () -> Unit,
     openAiSettings: () -> Unit,
     openReference: () -> Unit,
+    openBackup: () -> Unit,
+    openAudit: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val mode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val bio by viewModel.biometricUnlock.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bioAvailable = remember { com.medinest.professional.feature.security.Biometrics.available(context) }
+    var bioError by remember { mutableStateOf<String?>(null) }
+    val bioTitle = stringResource(R.string.biometric_enable_title)
+    val cancelText = stringResource(R.string.cancel)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MediNestTheme.spacing.screenPadding),
         verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.md),
@@ -84,6 +96,34 @@ fun SettingsScreen(
         if (session.has(Permission.MANAGE_STAFF)) {
             NeuCard(Modifier.fillMaxWidth(), onClick = openStaff) {
                 Text(stringResource(R.string.staff_title), style = MediNestTheme.typography.titleMedium)
+            }
+        }
+        SectionHeading(stringResource(R.string.security_section))
+        NeuCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.biometric_unlock), style = MediNestTheme.typography.titleMedium)
+                    Text(stringResource(if (bioAvailable) R.string.biometric_hint else R.string.biometric_unavailable), style = MediNestTheme.typography.bodySmall)
+                }
+                androidx.compose.material3.Switch(bio, { on ->
+                    bioError = null
+                    if (!on) viewModel.setBiometric(false)
+                    else context.findFragmentActivity()?.let { a ->
+                        com.medinest.professional.feature.security.Biometrics.prompt(a, bioTitle, cancelText, { viewModel.setBiometric(true) }, { bioError = it })
+                    }
+                }, enabled = bioAvailable || bio)
+            }
+            bioError?.let { Text(it, color = MediNestTheme.scheme.error, style = MediNestTheme.typography.bodySmall) }
+        }
+        if (session.has(Permission.MANAGE_BACKUP)) {
+            NeuCard(Modifier.fillMaxWidth(), onClick = openBackup) {
+                Text(stringResource(R.string.backup_title), style = MediNestTheme.typography.titleMedium)
+                Text(stringResource(R.string.backup_settings_hint), style = MediNestTheme.typography.bodySmall)
+            }
+        }
+        if (session.has(Permission.VIEW_AUDIT_LOG)) {
+            NeuCard(Modifier.fillMaxWidth(), onClick = openAudit) {
+                Text(stringResource(R.string.audit_title), style = MediNestTheme.typography.titleMedium)
             }
         }
         SectionHeading(stringResource(R.string.settings_theme))

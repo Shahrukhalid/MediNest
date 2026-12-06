@@ -74,6 +74,21 @@ class SessionManagerTest {
         assertEquals("nora", sessions.lastUsername)
     }
 
+    @Test fun lockedSessionCanBeResumedUntilSignOutOrExpiry() {
+        sessions.start(nurse)
+        sessions.lock()
+        assertEquals(nurse, sessions.resumable())
+        sessions.resume(nurse)
+        assertEquals(nurse, sessions.current())
+        assertNull(sessions.resumable())
+        sessions.lock()
+        sessions.signOut()
+        assertNull(sessions.resumable())
+        sessions.start(nurse); sessions.lock()
+        clock.now += SessionManager.MAX_RESUME_MS + 1
+        assertNull(sessions.resumable())
+    }
+
     @Test(expected = AccessDeniedException::class)
     fun requireRejectsMissingPermission() {
         sessions.start(nurse)

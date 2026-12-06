@@ -58,6 +58,10 @@ class DocumentStore @Inject constructor(
 
     fun rawFile(path: String) = File(dir, path)
 
+    /** After a restore: removes stored files that the restored database no longer references. */
+    fun deleteAllExcept(keep: Set<String>): Int =
+        dir.listFiles()?.filter { it.isFile && it.name !in keep }?.count { it.delete() } ?: 0
+
     /** Writes plaintext to a private cache file for [PdfPages]; the caller must close the PdfPages to delete it. */
     fun openPdfPages(bytes: ByteArray): PdfPages {
         val f = File(renderDir, UUID.randomUUID().toString())

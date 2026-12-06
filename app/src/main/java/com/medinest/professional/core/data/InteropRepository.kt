@@ -34,17 +34,60 @@ class InteropRepository @Inject constructor(
     private val clinical: ClinicalDao,
     private val meds: MedicationDao,
     private val documents: DocumentDao,
+    private val ai: com.medinest.professional.core.database.dao.AiDao,
+    private val clinics: com.medinest.professional.core.database.dao.ClinicDao,
     private val sessions: SessionManager,
     private val audit: AuditLogger,
     private val clock: Clock,
 ) {
-    suspend fun exportFhirBundle(patientId: String): String {
+    private suspend fun authorized(patientId: String): Pair<com.medinest.professional.core.model.Session, com.medinest.professional.core.database.entity.PatientEntity> {
         val s = sessions.require(Permission.VIEW_CLINICAL_NOTES)
         if (!s.has(Permission.VIEW_PATIENT_DEMOGRAPHICS)) throw AccessDeniedException(Permission.VIEW_PATIENT_DEMOGRAPHICS)
         val p = patients.getById(patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.VIEW_CLINICAL_NOTES)
+        return s to p
+    }
 
-        val input = FhirExportInput(
+    suspend fun exportFhirBundle(patientId: String): String {
+        val (s, p) = authorized(patientId)
+        val json = FhirR4.bundle(collect(p), Instant.now(clock)).toString(2)
+        audit.log(s.staffId, "FHIR_EXPORTED", "patient", p.id)
+        return json
+    }
+
+    /** Lines for the patient history PDF (Part 23); printed through the system dialog, so nothing is written by the app. */
+    suspend fun patientHistoryLines(patientId: String): List<Pair<String, Int>> {
+        val (s, p) = authorized(patientId)
+        val consultations = clinical.observeEncountersForPatient(p.id).first()
+            .filter { it.e.status == com.medinest.professional.core.model.EncounterStatus.FINALIZED.name }
+            .map { row ->
+                val e = row.e
+                val dx = clinical.observeDiagnoses(e.id).first().filterNot { it.enteredInError }.map { "${it.description} (${it.certainty.lowercase()})" }
+                com.medinest.professional.core.model.HistoryConsultation(Instant.ofEpochMilli(e.encounterAt), row.doctorName, e.chiefComplaint, e.assessment, e.treatmentPlan, dx)
+            }
+        val approved = ai.observeAnalyses(p.id).first().filter { it.a.status == com.medinest.professional.core.model.AnalysisStatus.APPROVED.name }
+            .map { com.medinest.professional.core.model.HistorySummary(Instant.ofEpochMilli(it.a.createdAt), it.byName, it.a.content) }
+        val lines = com.medinest.professional.core.model.PatientHistoryDocument.lines(collect(p), consultations, approved, Instant.now(clock), clinics.getById(p.clinicId)?.name)
+        audit.log(s.staffId, "HISTORY_PRINTED", "patient", p.id)
+        return lines
+    }
+
+    /** Clinic-wide patient list as CSV, for administrators with backup/export rights. */
+    suspend fun patientsCsv(): String {
+        val s = sessions.require(Permission.MANAGE_BACKUP)
+        val sb = StringBuilder(com.medinest.professional.core.model.Csv.row(listOf("patient_id", "full_name", "date_of_birth", "sex", "phone", "email", "address", "blood_group", "registered_at", "archived")))
+        patients.allForClinic(s.clinicId).forEach { p ->
+            sb.append(com.medinest.professional.core.model.Csv.row(listOf(
+                formatPatientNumber(p.patientNumber), p.fullName, LocalDate.ofEpochDay(p.dateOfBirthEpochDay).toString(), p.sex, p.phone, p.email, p.address,
+                p.bloodGroup, Instant.ofEpochMilli(p.registeredAt).toString(), if (p.isArchived) "yes" else "no",
+            )))
+        }
+        audit.log(s.staffId, "PATIENTS_CSV_EXPORTED", "clinic", s.clinicId)
+        return sb.toString()
+    }
+
+    private suspend fun collect(p: com.medinest.professional.core.database.entity.PatientEntity): FhirExportInput {
+        return FhirExportInput(
             patientId = p.id,
             patientNumber = formatPatientNumber(p.patientNumber),
             fullName = p.fullName,
@@ -67,8 +110,5 @@ class InteropRepository @Inject constructor(
                 )
             },
         )
-        val json = FhirR4.bundle(input, Instant.now(clock)).toString(2)
-        audit.log(s.staffId, "FHIR_EXPORTED", "patient", p.id)
-        return json
     }
 }

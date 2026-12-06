@@ -116,3 +116,9 @@ data class LabReportRow(@Embedded val r: LabReportEntity, @ColumnInfo(name = "by
 
 /** A verified result from an earlier report, for comparisons. */
 data class PreviousResultRow(@Embedded val res: LabResultEntity, @ColumnInfo(name = "report_date_prev") val reportDate: Long)
+
+data class DocumentRef(
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "storage_path") val storagePath: String,
+    @ColumnInfo(name = "sha256") val sha256: String,
+)
