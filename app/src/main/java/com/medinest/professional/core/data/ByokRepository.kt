@@ -4,7 +4,8 @@ import com.medinest.professional.core.ai.AiModelInfo
 import com.medinest.professional.core.ai.AiOrchestrator
 import com.medinest.professional.core.ai.AiRequest
 import com.medinest.professional.core.ai.CredentialCheck
-import com.medinest.professional.core.ai.OpenRouterProvider
+import com.medinest.professional.core.ai.ByokProvider
+import com.medinest.professional.core.network.EndpointGuard
 import com.medinest.professional.core.ai.OpenRouterSettingsSource
 import com.medinest.professional.core.model.AiEvent
 import com.medinest.professional.core.model.AiProviders
@@ -24,59 +25,73 @@ import javax.inject.Singleton
 
 data class ModelTestResult(val reply: String, val model: String, val usage: Usage?)
 
-/** Bring-your-own-key management for OpenRouter. Every key change is audited (never the key itself). */
+/** Bring-your-own-key management for every BYOK provider. Every key change is audited (never the key itself). */
 @Singleton
 class ByokRepository @Inject constructor(
-    private val openRouter: OpenRouterProvider,
+    private val hub: AiOrchestrator,
     private val settings: OpenRouterSettingsSource,
     private val vault: CredentialStore,
-    private val hub: AiOrchestrator,
     private val sessions: SessionManager,
     private val audit: AuditLogger,
 ) {
     val byokAllowed: Flow<Boolean> get() = settings.byokAllowed
 
-    private fun ref() = sessions.require(Permission.USE_AI).let { CredentialRef(it.clinicId, it.staffId, AiProviders.OPENROUTER) }
+    private fun byok(provider: String): ByokProvider =
+        hub.provider(provider) as? ByokProvider ?: throw ValidationException("provider", "This provider does not use a personal key")
 
-    fun maskedKey(): String = Credentials.mask(vault.get(ref()))
+    private fun ref(provider: String) = sessions.require(Permission.USE_AI).let { CredentialRef(it.clinicId, it.staffId, provider) }
 
-    /** Checks the key with OpenRouter first and stores it only if accepted. */
-    suspend fun saveKey(key: String): CredentialCheck {
+    fun maskedKey(provider: String = AiProviders.OPENROUTER): String = Credentials.mask(vault.get(ref(provider)))
+
+    suspend fun endpoint(): String? = settings.endpoint(sessions.require(Permission.USE_AI).staffId)
+
+    /** Custom endpoints must be public HTTPS addresses; see EndpointGuard. */
+    suspend fun saveEndpoint(url: String) {
+        val s = sessions.require(Permission.USE_AI)
+        val ok = try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EndpointGuard.validate(url) }
+        } catch (e: IllegalArgumentException) { throw ValidationException("endpoint", e.message ?: "Invalid address") }
+        settings.setEndpoint(s.staffId, ok.toString())
+        audit.log(s.staffId, "BYOK_ENDPOINT_SAVED", "staff", s.staffId)
+    }
+
+    /** Checks the key with the provider first and stores it only if accepted. */
+    suspend fun saveKey(key: String, provider: String = AiProviders.OPENROUTER): CredentialCheck {
         val s = sessions.require(Permission.USE_AI)
         if (!settings.byokAllowed.first()) throw ValidationException("key", "Your clinic administrator has turned off personal AI keys")
         val k = key.trim()
-        if (k.length < 20 || k.any { it.isWhitespace() }) throw ValidationException("key", "This does not look like an OpenRouter API key")
-        val check = openRouter.check(k)
+        if (k.length < 16 || k.any { it.isWhitespace() }) throw ValidationException("key", "This does not look like an API key")
+        val check = byok(provider).check(k)
         if (check.ok) {
-            vault.put(ref(), k)
-            audit.log(s.staffId, "BYOK_KEY_SAVED", "staff", s.staffId)
+            vault.put(ref(provider), k)
+            audit.log(s.staffId, "BYOK_KEY_SAVED_${provider.uppercase()}", "staff", s.staffId)
         }
         return check
     }
 
-    suspend fun validate(): CredentialCheck = openRouter.validateCredentials()
+    suspend fun validate(provider: String = AiProviders.OPENROUTER): CredentialCheck = byok(provider).validateCredentials()
 
-    suspend fun deleteKey() {
+    suspend fun deleteKey(provider: String = AiProviders.OPENROUTER) {
         val s = sessions.require(Permission.USE_AI)
-        vault.delete(ref())
-        if (hub.activeProvider().id == AiProviders.OPENROUTER) hub.select(AiProviders.CLINIC_GATEWAY)
-        audit.log(s.staffId, "BYOK_KEY_DELETED", "staff", s.staffId)
+        vault.delete(ref(provider))
+        if (hub.activeProvider().id == provider && hub.provider(AiProviders.CLINIC_GATEWAY) != null) hub.select(AiProviders.CLINIC_GATEWAY)
+        audit.log(s.staffId, "BYOK_KEY_DELETED_${provider.uppercase()}", "staff", s.staffId)
     }
 
-    suspend fun models(refresh: Boolean): List<AiModelInfo> {
+    suspend fun models(refresh: Boolean, provider: String = AiProviders.OPENROUTER): List<AiModelInfo> {
         sessions.require(Permission.USE_AI)
-        return openRouter.load(refresh)
+        return byok(provider).load(refresh)
     }
 
-    suspend fun selectedModels(): List<String> = settings.models(sessions.require(Permission.USE_AI).staffId)
+    suspend fun selectedModels(provider: String = AiProviders.OPENROUTER): List<String> = settings.models(sessions.require(Permission.USE_AI).staffId, provider)
 
-    /** First model is used; the rest are fallbacks within OpenRouter only. */
-    suspend fun selectModels(models: List<String>) {
+    /** First model is used; the rest are fallbacks within the same provider only. */
+    suspend fun selectModels(models: List<String>, provider: String = AiProviders.OPENROUTER) {
         val s = sessions.require(Permission.USE_AI)
-        val known = openRouter.load(false).map { it.id }.toSet()
+        val known = byok(provider).load(false).map { it.id }.toSet()
         val clean = models.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        if (clean.any { it !in known }) throw ValidationException("model", "Choose models from the current OpenRouter list")
-        settings.setModels(s.staffId, clean.take(4))
+        if (clean.any { it !in known }) throw ValidationException("model", "Choose models from the provider's current list")
+        settings.setModels(s.staffId, clean.take(4), provider)
     }
 
     suspend fun activeProviderId(): String = hub.activeProvider().id
@@ -95,11 +110,11 @@ class ByokRepository @Inject constructor(
     }
 
     /** Sends a fixed test prompt with no patient data to the chosen model. */
-    suspend fun testModel(model: String): ModelTestResult {
+    suspend fun testModel(model: String, provider: String = AiProviders.OPENROUTER): ModelTestResult {
         sessions.require(Permission.USE_AI)
         val text = StringBuilder()
         var done: AiEvent.Done? = null
-        openRouter.stream(AiRequest(model, listOf(ChatTurn(AiRole.USER, "Reply with exactly one word: OK")), maxTokens = 10)).collect { ev ->
+        byok(provider).stream(AiRequest(model, listOf(ChatTurn(AiRole.USER, "Reply with exactly one word: OK")), maxTokens = 16)).collect { ev ->
             when (ev) { is AiEvent.Delta -> text.append(ev.text); is AiEvent.Done -> done = ev }
         }
         return ModelTestResult(text.toString().trim(), done?.model ?: model, done?.usage)

@@ -104,6 +104,22 @@ object CoreModule {
     fun provideOpenRouter(impl: com.medinest.professional.core.ai.OpenRouterProvider): com.medinest.professional.core.ai.AiProvider = impl
 
     @Provides
+    @dagger.multibindings.IntoSet
+    fun provideGemini(impl: com.medinest.professional.core.ai.GeminiProvider): com.medinest.professional.core.ai.AiProvider = impl
+
+    @Provides
+    @dagger.multibindings.IntoSet
+    fun provideOpenAi(impl: com.medinest.professional.core.ai.OpenAiProvider): com.medinest.professional.core.ai.AiProvider = impl
+
+    @Provides
+    @dagger.multibindings.IntoSet
+    fun provideAnthropic(impl: com.medinest.professional.core.ai.AnthropicProvider): com.medinest.professional.core.ai.AiProvider = impl
+
+    @Provides
+    @dagger.multibindings.IntoSet
+    fun provideCustomEndpoint(impl: com.medinest.professional.core.ai.CustomEndpointProvider): com.medinest.professional.core.ai.AiProvider = impl
+
+    @Provides
     fun provideOpenRouterSettings(impl: com.medinest.professional.core.ai.DataStoreOpenRouterSettings): com.medinest.professional.core.ai.OpenRouterSettingsSource = impl
 
     @Provides
