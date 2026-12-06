@@ -70,6 +70,18 @@ object CoreModule {
     fun provideAiSettingsSource(impl: com.medinest.professional.core.data.AiSettingsRepository): com.medinest.professional.core.data.AiSettingsSource = impl
 
     @Provides
+    fun provideReferenceCacheDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.ReferenceCacheDao = db.referenceCacheDao()
+
+    @Provides
+    fun provideTerminology(impl: com.medinest.professional.core.network.RxNormClient): com.medinest.professional.core.network.DrugTerminologyService = impl
+
+    @Provides
+    fun provideLabels(impl: com.medinest.professional.core.network.OpenFdaLabelClient): com.medinest.professional.core.network.DrugLabelService = impl
+
+    @Provides
+    fun provideRegionSettings(impl: com.medinest.professional.core.data.DataStoreRegionSettings): com.medinest.professional.core.data.RegionSettingsSource = impl
+
+    @Provides
     fun provideAnalyticsDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.AnalyticsDao = db.analyticsDao()
 
     @Provides

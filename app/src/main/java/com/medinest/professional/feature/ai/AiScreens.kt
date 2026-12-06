@@ -48,7 +48,6 @@ import com.medinest.professional.core.designsystem.component.SectionHeading
 import com.medinest.professional.core.designsystem.component.StatusChip
 import com.medinest.professional.core.designsystem.theme.MediNestTheme
 import com.medinest.professional.core.model.AiRole
-import com.medinest.professional.core.model.AnalysisStatus
 import com.medinest.professional.core.model.ContextCategory
 import com.medinest.professional.core.model.QuickAction
 import com.medinest.professional.feature.consultation.DATE_TIME
@@ -143,6 +142,12 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     ContextCategory.entries.forEach { c -> FilterChip(c in st.categories, { vm.toggle(c) }, { Text(c.label) }) }
                 }
+                Text(stringResource(R.string.ai_period), style = MediNestTheme.clinicalType.fieldLabel)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(null to R.string.ai_period_all, 30 to R.string.ai_period_30, 90 to R.string.ai_period_90, 365 to R.string.ai_period_365).forEach { (d, label) ->
+                        FilterChip(st.rangeDays == d, { vm.setRange(d) }, { Text(stringResource(label)) })
+                    }
+                }
                 TextButton(onClick = vm::preview) { Text(stringResource(R.string.ai_preview)) }
             }
         }
@@ -186,20 +191,7 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
 
         if (vm.patientId != null && drafts.isNotEmpty()) {
             SectionHeading(stringResource(R.string.ai_drafts))
-            drafts.forEach { d ->
-                NeuCard(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AiGeneratedBadge()
-                        Text("", Modifier.weight(1f))
-                        StatusChip(d.status.name.lowercase() + (d.reviewedByName?.let { " · $it" } ?: ""), when (d.status) { AnalysisStatus.APPROVED -> ClinicalStatus.Healthy; AnalysisStatus.REJECTED -> ClinicalStatus.Critical; else -> ClinicalStatus.FollowUp })
-                    }
-                    Text(d.content.take(600) + if (d.content.length > 600) "…" else "", style = MediNestTheme.typography.bodySmall)
-                    if (vm.canReview && d.status == AnalysisStatus.DRAFT) Row {
-                        TextButton(onClick = { vm.review(d.id, true) }) { Text(stringResource(R.string.ai_approve)) }
-                        TextButton(onClick = { vm.review(d.id, false) }) { Text(stringResource(R.string.ai_reject)) }
-                    }
-                }
-            }
+            drafts.forEach { d -> AiAnalysisCard(d, vm.canReview, { vm.review(d.id, it) }) }
         }
         }
     }

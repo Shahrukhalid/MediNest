@@ -71,6 +71,7 @@ private const val PATIENT_NEW = "patients/new"
 private const val STAFF_ROUTE = "staff"
 
 private const val AI_SETTINGS_ROUTE = "ai-settings"
+private const val REFERENCE_ROUTE = "reference"
 
 @Composable
 fun MediNestAppShell(session: Session) {
@@ -127,6 +128,7 @@ fun MediNestAppShell(session: Session) {
                         openStaff = { nav.navigate(STAFF_ROUTE) },
                         openCatalog = { nav.navigate(CATALOG_ROUTE) },
                         openAiSettings = { nav.navigate(AI_SETTINGS_ROUTE) },
+                        openReference = { nav.navigate(REFERENCE_ROUTE) },
                     )
                 }
                 composable(TopLevelDestination.PATIENTS.route) {
@@ -198,6 +200,7 @@ fun MediNestAppShell(session: Session) {
                     arguments = listOf(navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null }),
                 ) { AssistantScreen() }
                 composable(AI_SETTINGS_ROUTE) { AiSettingsScreen() }
+                composable(REFERENCE_ROUTE) { com.medinest.professional.feature.reference.ReferenceScreen() }
                 TopLevelDestination.entries.filter { it.plannedPhase != null }.forEach { dest ->
                     composable(dest.route) {
                         PendingFeatureScreen(title = stringResource(dest.label), phase = dest.plannedPhase!!)

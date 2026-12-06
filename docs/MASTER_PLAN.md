@@ -18,12 +18,12 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | 7 | Pediatric care and growth analytics (WHO) | ✅ | #7 |
 | 8 | Calendar and appointments | ✅ | #8 |
 | 9 | Clinical analytics and graphical reports | ✅ | #9 |
-| 10 | OpenRouter AI assistant (+ backend proxy) | ✅ checks pass, awaiting merge | #10 |
-| 11 | AI report analysis + medical reference APIs | ⏳ | — |
+| 10 | OpenRouter AI assistant (+ backend proxy) | ✅ | #10 |
+| 11 | AI report analysis + medical reference APIs | ✅ awaiting merge | #11 |
 | 12 | Encryption, audit logs, backup and restore | ⏳ (document encryption already done in Phase 6) | — |
 | 13 | Motion graphics, UI polish, testing, release preparation | ⏳ | — |
 
-**Progress: 10 of 13 phases (≈ 77%).** The remaining three include the heaviest security work (database encryption, backup and restore).
+**Progress: 11 of 13 phases (≈ 85%).** The remaining three include the heaviest security work (database encryption, backup and restore).
 
 ## 2. Requirement-by-requirement status
 
@@ -111,9 +111,9 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Consent, minimum-necessary, no identifiers, sources shown, no patient mixing | ✅ | Tested |
 | AI drafts require clinician approval | ✅ | |
 | Quick actions: summary, labs, vitals, meds, visit summary, patient-friendly, questions, terms | ✅ | |
-| Summarize a chosen date range | ⏳ | Phase 11 |
+| Summarize a chosen date range | ✅ | 30 days, 90 days, 12 months or all records |
 | Report pipeline steps 1–12 (upload → extract → verify → compare) | ✅ | Phase 6 |
-| Steps 13–16: AI explains verified report, summary, approval, attached to timeline | ⏳ | Phase 11 |
+| Steps 13–16: AI explains verified report, summary, approval, attached to timeline | ✅ | Approved summaries appear in the patient history |
 
 ### Part 15 — Analytics
 | Requirement | Status | Notes |
@@ -126,8 +126,8 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 ### Part 16 — Medical reference APIs
 | Requirement | Status |
 |---|---|
-| RxNorm, openFDA, HL7 FHIR R4 interfaces | ⏳ Phase 11 |
-| Regional catalogs, country/regional settings layer | ⏳ Phase 11 |
+| RxNorm and openFDA lookups, HL7 FHIR R4 export | ✅ (FHIR import not included) |
+| Country/region settings, pluggable regional catalogs | ✅ (interface only; no regional catalog connected yet) |
 
 ### Part 17 — Calendar
 | Requirement | Status | Notes |
@@ -201,7 +201,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 
 ## 3. Remaining work
 
-### Phase 11 — AI report analysis and medical references
+### Phase 11 — AI report analysis and medical references ✅ (PR #11)
 1. "Explain with AI" on a verified lab report: sends verified values, units, lab ranges and app-calculated changes; the answer is saved as a draft.
 2. Clinician approval attaches the summary to the patient timeline, with origin labels: OCR, verified, calculated, AI, confirmed.
 3. AI summary over a chosen date range.
