@@ -93,7 +93,7 @@ fun SettingsScreen(
                 Text(stringResource(R.string.reference_settings_hint), style = MediNestTheme.typography.bodySmall)
             }
         }
-        if (session.has(Permission.CONFIGURE_AI)) {
+        if (session.has(Permission.CONFIGURE_AI) || session.has(Permission.USE_AI)) {
             NeuCard(Modifier.fillMaxWidth(), onClick = openAiSettings) {
                 Text(stringResource(R.string.ai_settings), style = MediNestTheme.typography.titleMedium)
             }

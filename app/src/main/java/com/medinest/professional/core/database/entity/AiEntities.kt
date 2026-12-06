@@ -41,6 +41,8 @@ data class AiMessageEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     /** Which AI provider handled this turn (Phase C), so switching provider never mixes up a conversation's history. */
     @ColumnInfo(name = "provider") val provider: String? = null,
+    /** Cost reported by the provider for this answer (OpenRouter usage accounting); null when not reported. */
+    @ColumnInfo(name = "cost") val cost: Double? = null,
 )
 
 @Entity(
