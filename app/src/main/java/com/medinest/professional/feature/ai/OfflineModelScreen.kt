@@ -42,6 +42,7 @@ import com.medinest.professional.core.model.AiProviders
 import com.medinest.professional.core.ai.offline.ModelState
 import com.medinest.professional.core.ai.offline.OfflineModel
 import com.medinest.professional.core.ai.offline.OfflineModels
+import com.medinest.professional.core.ai.offline.ModelStore
 import com.medinest.professional.core.designsystem.component.ButtonKind
 import com.medinest.professional.core.designsystem.component.ClinicalStatus
 import com.medinest.professional.core.designsystem.component.ErrorState
@@ -87,6 +88,10 @@ class OfflineModelViewModel @Inject constructor(
     fun download(model: OfflineModel, url: String, sha: String, token: String, wifiOnly: Boolean) = act { repo.startDownload(url, sha, token, wifiOnly, model.id) }
     fun cancel() = act { repo.cancel() }
     fun remove() = act { repo.remove() }
+    val searchState: StateFlow<ModelState> = repo.state(ModelStore.SEARCH).stateIn(viewModelScope, SharingStarted.Eagerly, ModelState.NotInstalled)
+    fun downloadSearch(token: String, wifiOnly: Boolean) = act { repo.startDownload(OfflineModels.EMBEDDER.presetUrl!!, "", token, wifiOnly, OfflineModels.EMBEDDER.id) }
+    fun cancelSearch() = act { repo.cancel(ModelStore.SEARCH) }
+    fun removeSearch() = act { repo.remove(ModelStore.SEARCH) }
     fun import(model: OfflineModel, uri: Uri, sha: String) = act { repo.importFile(uri, sha, model.id) }
 
     private val _active = MutableStateFlow(false)
@@ -117,6 +122,7 @@ fun OfflineModelScreen(vm: OfflineModelViewModel = hiltViewModel()) {
     val active by vm.active.collectAsStateWithLifecycle()
     val bench by vm.bench.collectAsStateWithLifecycle()
     val testing by vm.testing.collectAsStateWithLifecycle()
+    val search by vm.searchState.collectAsStateWithLifecycle()
     var url by remember { mutableStateOf("") }
     var sha by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
@@ -202,6 +208,30 @@ fun OfflineModelScreen(vm: OfflineModelViewModel = hiltViewModel()) {
                         MediNestButton(stringResource(R.string.offline_download), { vm.download(choice, url, sha, token, wifiOnly); token = "" }, enabled = url.startsWith("https://"))
                         MediNestButton(stringResource(R.string.offline_import), { picker.launch(arrayOf("*/*")) }, kind = ButtonKind.Secondary, enabled = sha.length == 64)
                         Text(stringResource(R.string.offline_import_hint), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        GlassPanel(Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(sp.xs)) {
+                SectionHeading(stringResource(R.string.search_model_title))
+                Text(stringResource(R.string.search_model_explain), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                when (val q = search) {
+                    is ModelState.Installed -> {
+                        StatusChip(stringResource(R.string.search_model_on), ClinicalStatus.Healthy)
+                        if (vm.canManage) TextButton(onClick = vm::removeSearch) { Text(stringResource(R.string.offline_remove)) }
+                    }
+                    is ModelState.Downloading -> {
+                        Text(stringResource(R.string.offline_downloading, gb(q.done), q.total?.let { gb(it) } ?: "?"), style = MediNestTheme.typography.bodySmall)
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (vm.canManage) TextButton(onClick = vm::cancelSearch) { Text(stringResource(R.string.cancel)) }
+                    }
+                    ModelState.Verifying -> { Text(stringResource(R.string.offline_verifying)); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                    is ModelState.Failed, ModelState.NotInstalled -> {
+                        if (q is ModelState.Failed) ErrorState(q.message)
+                        StatusChip(stringResource(R.string.search_model_off), ClinicalStatus.Info)
+                        if (vm.canManage && d.tierFor(OfflineModels.EMBEDDER) != DeviceTier.UNSUPPORTED)
+                            MediNestButton(stringResource(R.string.search_model_download), { vm.downloadSearch(token, wifiOnly); token = "" }, kind = ButtonKind.Secondary)
                     }
                 }
             }

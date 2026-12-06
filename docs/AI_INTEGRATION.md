@@ -145,7 +145,7 @@ The model is **not bundled** in the APK. MedGemma 2 E4B is about 4.7 GB, larger 
   - No image input yet.
   - The context window of the converted model limits how much patient history fits.
   - Behaviour on 8 GB phones must be checked on real devices; a lighter fallback model is still planned.
-  - Pinned to LiteRT-LM 0.10.2, which needs Kotlin 2.3 (toolchain upgrade, PR #23). Releases from 0.11 onward ship Java 25 bytecode, which needs AGP 9; moving to them is a later toolchain step. A model file produced for a newer runtime may not load on 0.10.2. In that case the app shows "Model … is not available" and nothing is sent anywhere.
+  - LiteRT-LM 0.20.1 (December 2026), on AGP 9.5, Gradle 9.6 and Kotlin 2.4 (PR #25). Earlier phases used 0.10.2 because the old toolchain could not compile or dex newer releases.
 
 ## Lighter offline model (Phase G, part 3)
 - **Model catalogue** (`OfflineModels`), with one model installed at a time:
@@ -156,4 +156,15 @@ The model is **not bundled** in the APK. MedGemma 2 E4B is about 4.7 GB, larger 
 - **Warning for the general model:** when it is installed, the app says it is not trained for medicine and is for drafting and summaries only, with every clinical statement to be checked.
 - **Still to do on real phones:**
   - Run "Test speed on this phone" on an 8 GB and a 12 GB device for each model and record the results here.
-  - Confirm that both `.litertlm` files load on LiteRT-LM 0.10.2.
+  - Confirm that both `.litertlm` files load on the pinned LiteRT-LM version.
+
+## Search in patient records (Phase H)
+- **Purpose:** before the on-device model answers in a patient conversation, MediNest searches that patient's own records on the phone and adds the most relevant passages, labelled `[P1]`, `[P2]`… so the answer can cite them.
+- **What is searched:** finalized consultations (all note fields) and the text of non-archived documents (OCR pages and notes).
+- **Passages:** records are split into passages of about 700 characters with a small overlap. They are stored in the encrypted database (`record_chunks`, DB v16, migration 15→16) and refreshed per patient on each question. Only new or changed passages are embedded again.
+- **Ranking:**
+  - **Meaning-based:** EmbeddingGemma 2 through LiteRT-LM `EmbeddingEngine`, ranked by cosine similarity. Google's task prefixes are used: `task: search result | text:` for passages and `task: search query | text:` for questions.
+  - **Keyword:** BM25 when the embedding model is not installed.
+- **Installing the embedding model:** it has its own storage slot next to the chat model, from the public `litert-community/embeddinggemma-2-740m-litert-lm` link. The checksum comes from Hugging Face and the download is resumable, as for the chat model. Size is about 1 GB, an estimate not yet confirmed.
+- **Privacy rule:** passages contain raw record text, which may include names or other identifiers. They are therefore only added when the active provider keeps data on the phone (`sendsDataOffDevice = false`). They are never sent to online providers, which still receive only the pseudonymized, clinician-selected context.
+- **Not yet measured:** retrieval quality on real clinical records, and how long embedding takes on phones.
