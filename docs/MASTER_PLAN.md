@@ -31,7 +31,8 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | G (part 1) | Offline model manager: device check (memory, storage, ABI, thermal), install from direct link or Hugging Face with resumable background download, or from a file; SHA-256 verification required | ✅ | #21 |
 | G (part 2) | LiteRT-LM runtime: on-device MedGemma provider (GPU→CPU), select as active provider, on-phone speed test | ✅ | #22 |
 | Toolchain | Kotlin 2.3, KSP 2.3, Hilt 2.58, Room 2.7 (needed for on-device AI) | ✅ | #23 |
-| G (part 3) | Lighter offline model (Gemma 4 E2B) for 6–8 GB phones; per-model device check and recommendation | ✅ awaiting merge | #24 |
+| G (part 3) | Lighter offline model (Gemma 4 E2B) for 6–8 GB phones; per-model device check and recommendation | ✅ | #24 |
+| Toolchain 2 | AGP 9.5 (built-in Kotlin), Gradle 9.6, Kotlin 2.4, Hilt 2.60.1, LiteRT-LM 0.20.1 | ✅ awaiting merge | #25 |
 | G (part 4) | Speed and load checks on real phones (needs devices) | ⏳ | — |
 
 **Progress: 13 of 13 phases.** The remaining items are listed under "Known gaps". The remaining three include the heaviest security work (database encryption, backup and restore).
