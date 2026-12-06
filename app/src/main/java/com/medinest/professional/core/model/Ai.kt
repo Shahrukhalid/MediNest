@@ -218,4 +218,9 @@ object LabExplainPrompt {
 object AiProviders {
     const val CLINIC_GATEWAY = "clinic_gateway"
     const val OPENROUTER = "openrouter"
+    const val GEMINI = "gemini"
+    const val OPENAI = "openai"
+    const val ANTHROPIC = "anthropic"
+    const val CUSTOM = "custom"
+    val BYOK = listOf(OPENROUTER, GEMINI, OPENAI, ANTHROPIC, CUSTOM)
 }

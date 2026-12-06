@@ -53,13 +53,13 @@ class OpenRouterByokTest {
         override val byokAllowed = MutableStateFlow(true)
         val models = mutableMapOf<String, List<String>>()
         override suspend fun setByokAllowed(allowed: Boolean) { byokAllowed.value = allowed }
-        override suspend fun models(staffId: String) = models[staffId].orEmpty()
-        override suspend fun setModels(staffId: String, models: List<String>) { this.models[staffId] = models }
+        override suspend fun models(staffId: String, provider: String) = models["$provider|$staffId"].orEmpty()
+        override suspend fun setModels(staffId: String, models: List<String>, provider: String) { this.models["$provider|$staffId"] = models }
     }
     private class MemCache : ModelCatalogCache {
         var raw: String? = null
-        override fun read(maxAgeMs: Long) = raw
-        override fun write(raw: String) { this.raw = raw }
+        override fun read(maxAgeMs: Long, provider: String) = raw
+        override fun write(raw: String, provider: String) { this.raw = raw }
     }
     private class Active : ActiveProviderSource {
         override val activeId = MutableStateFlow(AiProviders.CLINIC_GATEWAY)
@@ -123,7 +123,7 @@ class OpenRouterByokTest {
         val provider = OpenRouterProvider(client, vault, sessions, settings, cache)
         val hub = AiOrchestrator(setOf(provider, Gateway()), active)
         val auditDao = FakeAuditLogDao()
-        val repo = ByokRepository(provider, settings, vault, hub, sessions, AuditLogger(auditDao, MutableClock()))
+        val repo = ByokRepository(hub, settings, vault, sessions, AuditLogger(auditDao, MutableClock()))
         sessions.start(doctor)
 
         server.enqueue(MockResponse().setResponseCode(401))
@@ -156,6 +156,6 @@ class OpenRouterByokTest {
         assertTrue(vault.map.isEmpty())
         assertEquals("deleting the key returns to the clinic gateway", AiProviders.CLINIC_GATEWAY, active.activeId.value)
         assertTrue(auditDao.entries.value.none { e -> listOf(e.action, e.entityId.orEmpty()).any { it.contains("sk-or") } })
-        assertTrue(auditDao.entries.value.any { it.action == "BYOK_KEY_SAVED" })
+        assertTrue(auditDao.entries.value.any { it.action == "BYOK_KEY_SAVED_OPENROUTER" })
     }
 }
