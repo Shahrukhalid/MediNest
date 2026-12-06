@@ -76,10 +76,12 @@ class TextExtractionWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val processor: DocumentProcessor,
+    private val copilot: CopilotScheduler,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val id = inputData.getString("documentId") ?: return Result.failure()
         processor.extractText(id)
+        copilot.kick() // the copilot checks its own settings; this only asks it to look for new reports
         return Result.success()
     }
 }

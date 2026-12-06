@@ -25,6 +25,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.medinest.professional.core.designsystem.theme.MediNestTheme
 
@@ -54,5 +59,52 @@ fun SavedConfirmation(visible: Boolean, text: String, modifier: Modifier = Modif
             }
             Text(text, Modifier.padding(start = 8.dp), color = color, style = MediNestTheme.typography.labelLarge)
         }
+    }
+}
+
+/** Spring "press" feedback for tappable surfaces; no movement when reduced motion is on. */
+@Composable
+fun Modifier.pressScale(interaction: androidx.compose.foundation.interaction.MutableInteractionSource): Modifier {
+    val reduced = MediNestTheme.reducedMotion
+    val pressed by interaction.collectIsPressedAsState()
+    val s by androidx.compose.animation.core.animateFloatAsState(if (pressed && !reduced) 0.96f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "press")
+    return this.graphicsLayer { scaleX = s; scaleY = s }
+}
+
+/** Counts up to a number that came from the database (never animates past it). Plain text for non-numbers. */
+@Composable
+fun AnimatedCount(value: String?, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified) {
+    val target = value?.toIntOrNull()
+    val animate = target != null && !MediNestTheme.reducedMotion
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(target, animate) { if (target != null) { if (animate) anim.animateTo(target.toFloat(), tween(700)) else anim.snapTo(target.toFloat()) } }
+    if (target == null) Text(value ?: "—", modifier, style = style, color = color)
+    else Text(anim.value.toInt().toString(), modifier.semantics { contentDescription = target.toString() }, style = style, color = color)
+}
+
+enum class OrbState { Off, Idle, Working }
+
+/**
+ * The AI assistant's presence: a soft orb that breathes when ready and swirls while it is working.
+ * Purely decorative (no data); static when reduced motion is on.
+ */
+@Composable
+fun AiOrb(state: OrbState, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 56.dp) {
+    val reduced = MediNestTheme.reducedMotion
+    val c = MediNestTheme.colors
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "orb")
+    val speed = if (state == OrbState.Working) 1400 else 4200
+    val angle by t.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween(speed, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
+    val breath by t.animateFloat(0.92f, 1.04f, androidx.compose.animation.core.infiniteRepeatable(tween(1800), androidx.compose.animation.core.RepeatMode.Reverse), label = "breath")
+    val a = if (reduced || state == OrbState.Off) 0f else angle
+    val b = if (reduced || state == OrbState.Off) 1f else breath
+    val colors = if (state == OrbState.Off) listOf(c.neuShadowDark, c.neuShadowDark.copy(alpha = 0.4f))
+        else listOf(c.heroStart, c.iconChipPurple, c.heroEnd, c.heroStart)
+    Canvas(modifier.size(size).semantics { contentDescription = "AI ${state.name.lowercase()}" }) {
+        val r = this.size.minDimension / 2 * b
+        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(colors[1].copy(alpha = 0.35f), androidx.compose.ui.graphics.Color.Transparent)), r * 1.25f)
+        rotate(a) { drawCircle(androidx.compose.ui.graphics.Brush.sweepGradient(colors), r) }
+        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f), androidx.compose.ui.graphics.Color.Transparent),
+            center = androidx.compose.ui.geometry.Offset(center.x - r * 0.35f, center.y - r * 0.35f), radius = r * 0.7f), r)
     }
 }

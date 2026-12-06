@@ -202,6 +202,7 @@ data class LabEditor(
 class LabReportViewModel @Inject constructor(
     private val repo: DocumentRepository,
     private val ai: com.medinest.professional.core.data.AiRepository,
+    private val copilot: com.medinest.professional.core.data.CopilotScheduler,
     sessions: SessionManager,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -239,6 +240,7 @@ class LabReportViewModel @Inject constructor(
             val e = attempt { repo.saveResults(reportId, _editor.value.rows, verify) }
             _editor.update { it.copy(saving = false, error = e, info = if (e == null) (if (verify) "Report verified" else "Draft saved") else null) }
             if (e == null) _editor.update { it.copy(rows = repo.observeResults(reportId).first()) }
+            if (e == null && verify) copilot.kick()
         }
     }
 

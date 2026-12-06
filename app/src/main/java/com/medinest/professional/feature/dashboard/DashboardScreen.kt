@@ -1,5 +1,8 @@
 package com.medinest.professional.feature.dashboard
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +44,8 @@ data class DashboardActions(
     val openConsultation: () -> Unit = {},
     val openAssistant: () -> Unit = {},
     val openPatient: (String) -> Unit = {},
+    val openAiSettings: () -> Unit = {},
+    val doctorName: String = "",
 )
 
 @Composable
@@ -64,15 +69,30 @@ internal fun DashboardContent(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(s.screenPadding),
         verticalArrangement = Arrangement.spacedBy(s.lg),
     ) {
-        Column {
-            Text(stringResource(greetingRes()), style = MediNestTheme.typography.titleMedium, color = MediNestTheme.scheme.onSurfaceVariant)
-            Text(stringResource(R.string.app_full_name), style = MediNestTheme.clinicalType.pageTitle)
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(greetingRes()) + ",", style = MediNestTheme.typography.titleMedium, color = MediNestTheme.scheme.onSurfaceVariant)
+                Text(actions.doctorName.ifBlank { stringResource(R.string.app_full_name) }, style = MediNestTheme.clinicalType.pageTitle)
+            }
+            com.medinest.professional.feature.patients.PatientAvatar(actions.doctorName.ifBlank { "M N" }, size = 52.dp)
         }
 
         HeroCard(Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.todays_appointments), style = MediNestTheme.typography.titleSmall, color = Color.White)
-            Text((state as? DashboardUiState.Ready)?.todaysAppointments?.toString() ?: "—", style = MediNestTheme.typography.displaySmall, color = Color.White)
-            Text(stringResource(R.string.appointments_pending_phase), style = MediNestTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.todays_appointments), style = MediNestTheme.typography.titleSmall, color = Color.White)
+                    com.medinest.professional.core.designsystem.component.AnimatedCount(
+                        (state as? DashboardUiState.Ready)?.todaysAppointments?.toString(), MediNestTheme.typography.displayMedium, color = Color.White,
+                    )
+                }
+                androidx.compose.foundation.layout.Box(
+                    Modifier.size(52.dp).background(Color.White.copy(alpha = 0.18f), MediNestTheme.shapes.medium),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) { androidx.compose.material3.Icon(Icons.Filled.DateRange, null, tint = Color.White) }
+            }
+            androidx.compose.material3.TextButton(onClick = actions.openCalendar, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                Text(stringResource(R.string.view_schedule), color = Color.White, style = MediNestTheme.typography.labelLarge)
+            }
         }
 
         when (state) {
@@ -80,16 +100,16 @@ internal fun DashboardContent(
             is DashboardUiState.Error -> ErrorState(state.message)
             is DashboardUiState.Ready -> {
                 // A count that cannot be computed shows "—", never a made-up number.
-                Row(horizontalArrangement = Arrangement.spacedBy(s.md)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                     StatCard(stringResource(R.string.stat_total_patients), state.totalPatients?.toString(), Icons.Filled.Person, c.iconChipBlue, Modifier.weight(1f))
-                    StatCard(stringResource(R.string.stat_new_patients_30d), state.newPatients30d?.toString(), Icons.Filled.Add, c.iconChipOrange, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(s.md)) {
-                    StatCard(stringResource(R.string.stat_follow_ups), state.pendingFollowUps?.toString(), Icons.Filled.Refresh, c.critical, Modifier.weight(1f))
+                    StatCard(stringResource(R.string.stat_follow_ups), state.pendingFollowUps?.toString(), Icons.Filled.Refresh, c.iconChipOrange, Modifier.weight(1f))
                     StatCard(stringResource(R.string.stat_ai_drafts), state.aiDraftsToReview?.toString(), Icons.Filled.List, c.iconChipPurple, Modifier.weight(1f))
                 }
+                Text(stringResource(R.string.stat_new_patients_line, state.newPatients30d?.toString() ?: "—"), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
             }
         }
+
+        CopilotCard(actions.openAssistant, actions.openAiSettings)
 
         SectionHeading(stringResource(R.string.quick_actions))
         Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {

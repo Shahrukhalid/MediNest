@@ -25,7 +25,14 @@ private val Brand = FontFamily(
 )
 private const val TABULAR = "tnum"
 
+/**
+ * Every Material slot is set so no text ever falls back to the system font: the whole app, charts and printed
+ * documents use Plus Jakarta Sans.
+ */
 internal val MediNestTypography = Typography(
+    displayLarge = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 52.sp, lineHeight = 58.sp, letterSpacing = (-1).sp, fontFeatureSettings = TABULAR),
+    displayMedium = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 42.sp, lineHeight = 48.sp, letterSpacing = (-0.8).sp, fontFeatureSettings = TABULAR),
+    headlineLarge = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.4).sp),
     displaySmall = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = (-0.5).sp),
     headlineMedium = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp),
     headlineSmall = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
@@ -54,8 +61,8 @@ data class MediNestClinicalTypography(
 )
 
 internal val ClinicalTypography = MediNestClinicalTypography(
-    pageTitle = MediNestTypography.headlineMedium,
-    sectionHeading = MediNestTypography.titleMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
+    pageTitle = MediNestTypography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
+    sectionHeading = MediNestTypography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = 0.sp),
     patientName = MediNestTypography.titleLarge,
     medicalValue = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp, textAlign = TextAlign.Start, fontFeatureSettings = TABULAR),
     medicalUnit = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp),
@@ -65,3 +72,13 @@ internal val ClinicalTypography = MediNestClinicalTypography(
 )
 
 val LocalClinicalTypography = staticCompositionLocalOf { ClinicalTypography }
+
+/** The brand font as Android typefaces, for Canvas text (charts) and printed PDFs. */
+object BrandTypeface {
+    @Volatile private var regular: android.graphics.Typeface? = null
+    @Volatile private var bold: android.graphics.Typeface? = null
+    fun regular(ctx: android.content.Context): android.graphics.Typeface =
+        regular ?: (runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.plus_jakarta_sans_regular) }.getOrNull() ?: android.graphics.Typeface.DEFAULT).also { regular = it }
+    fun bold(ctx: android.content.Context): android.graphics.Typeface =
+        bold ?: (runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.plus_jakarta_sans_bold) }.getOrNull() ?: android.graphics.Typeface.DEFAULT_BOLD).also { bold = it }
+}

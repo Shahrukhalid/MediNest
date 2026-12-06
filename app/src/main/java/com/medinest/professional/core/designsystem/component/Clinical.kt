@@ -107,12 +107,7 @@ fun IconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, siz
 fun StatCard(label: String, value: String?, icon: ImageVector, tint: Color, modifier: Modifier = Modifier) {
     NeuCard(modifier) {
         IconBadge(icon, tint)
-        Text(
-            value ?: "—",
-            style = MediNestTheme.clinicalType.medicalValue,
-            color = MediNestTheme.scheme.onSurface,
-            modifier = Modifier.padding(top = 10.dp),
-        )
+        AnimatedCount(value, MediNestTheme.clinicalType.medicalValue, Modifier.padding(top = 10.dp), MediNestTheme.scheme.onSurface)
         Text(label, style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
     }
 }
@@ -132,11 +127,13 @@ fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
 
 @Composable
 fun QuickAction(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier
+            .pressScale(interaction)
             .clip(MediNestTheme.shapes.medium)
             .background(MediNestTheme.scheme.surface)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),

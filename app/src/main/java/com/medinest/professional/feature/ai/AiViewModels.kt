@@ -97,6 +97,7 @@ class AssistantViewModel @Inject constructor(
     val patientId: String? = savedState.get<String>("patientId")?.takeIf { it.isNotBlank() }
     val canUse = sessions.current()?.has(Permission.USE_AI) == true
     val canReview = sessions.current()?.has(Permission.WRITE_CLINICAL_NOTES) == true
+    val doctorName: String? = sessions.current()?.displayName
 
     private val _state = MutableStateFlow(ChatState())
     val state: StateFlow<ChatState> = _state.asStateFlow()

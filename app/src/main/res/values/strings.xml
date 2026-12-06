@@ -617,4 +617,29 @@
     <string name="skip">Skip</string>
     <string name="next">Next</string>
     <string name="get_started">Get started</string>
+    <!-- Phase 14 -->
+    <string name="copilot_title">AI Copilot</string>
+    <string name="copilot_status_on">%1$d reports analyzed in the last 24 h · %2$d drafts to review</string>
+    <string name="copilot_status_off">Copilot is off. Turn it on to have every new report read and a daily patient report sent to you.</string>
+    <string name="copilot_daily_at">Daily report at %1$s</string>
+    <string name="copilot_open">Open assistant</string>
+    <string name="copilot_settings">Copilot settings</string>
+    <string name="copilot_explain">The copilot reads each new verified lab report and every scanned report, and each morning sends a summary notification with daily patient reports. Everything it writes is an AI draft that a clinician must approve.</string>
+    <string name="copilot_auto">Read every new report</string>
+    <string name="copilot_auto_hint">Explains verified lab results and summarizes scanned reports (radiology, ultrasound, letters) automatically.</string>
+    <string name="copilot_daily">Daily patient report</string>
+    <string name="copilot_daily_hint">Morning notification with today\'s appointments, analyzed reports and drafts to review, plus a draft report for each patient with new results or visits.</string>
+    <string name="copilot_privacy">Runs with the permissions of the administrator who turned it on, only for patients who consented to AI. Names, patient IDs, phone numbers and other known identifiers are removed before anything is sent. Notifications never show patient names.</string>
+    <string name="channel_daily_report">Daily report</string>
+    <string name="daily_report_title">MediNest daily report</string>
+    <string name="daily_report_public">MediNest daily report ready</string>
+    <string name="view_schedule">View schedule →</string>
+    <string name="stat_new_patients_line">%1$s new patients in the last 30 days</string>
+    <string name="ai_hello">Hello %1$s!</string>
+    <string name="ai_how_help">How can I help you today?</string>
+    <string name="accent_title">Color theme</string>
+    <string name="accent_emerald">Emerald</string>
+    <string name="accent_blue">Medical blue</string>
+    <string name="accent_purple">Royal purple</string>
+    <string name="accent_orange">Sunset orange</string>
 </resources>

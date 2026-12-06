@@ -14,4 +14,6 @@ import javax.inject.Inject
 class MainViewModel @Inject constructor(prefs: UserPreferencesRepository) : ViewModel() {
     val themeMode: StateFlow<ThemeMode> =
         prefs.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
+    val accent: StateFlow<com.medinest.professional.core.model.AccentTheme> =
+        prefs.accent.stateIn(viewModelScope, SharingStarted.Eagerly, com.medinest.professional.core.model.AccentTheme.EMERALD)
 }

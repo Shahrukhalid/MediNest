@@ -123,6 +123,8 @@ fun MediNestAppShell(session: Session) {
                             openConsultation = { nav.navigateTopLevel(TopLevelDestination.PATIENTS) },
                             openAssistant = { nav.navigate("assistant") },
                             openPatient = { id -> nav.navigate("patient/$id") },
+                            openAiSettings = { nav.navigate(AI_SETTINGS_ROUTE) },
+                            doctorName = session.displayName,
                         ),
                     )
                 }

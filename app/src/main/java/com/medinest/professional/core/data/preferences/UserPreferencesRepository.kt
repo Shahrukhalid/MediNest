@@ -41,12 +41,21 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { it[ONBOARDING_KEY] = true }
     }
 
+    val accent: Flow<com.medinest.professional.core.model.AccentTheme> = dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { p -> com.medinest.professional.core.model.AccentTheme.entries.firstOrNull { it.name == p[ACCENT_KEY] } ?: com.medinest.professional.core.model.AccentTheme.EMERALD }
+
+    suspend fun setAccent(a: com.medinest.professional.core.model.AccentTheme) {
+        dataStore.edit { it[ACCENT_KEY] = a.name }
+    }
+
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[THEME_KEY] = mode.name }
     }
 
     private companion object {
         val THEME_KEY = stringPreferencesKey("theme_mode")
+        val ACCENT_KEY = stringPreferencesKey("accent_theme")
         val ONBOARDING_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("onboarding_seen")
         val BIOMETRIC_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("biometric_unlock")
     }
