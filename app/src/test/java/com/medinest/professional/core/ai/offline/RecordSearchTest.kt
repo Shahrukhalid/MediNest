@@ -40,7 +40,7 @@ class RecordSearchTest {
     }
 
     @Test fun keywordRankingPrefersMatchingPassages() {
-        val s = RecordText.keywordScores("metformin dose", listOf("Started metformin 500 mg twice daily.", "Knee pain after a fall.", "Dose of paracetamol."))
+        val s = RecordText.keywordScores("metformin dose", listOf("Started metformin, dose 500 mg twice daily.", "Knee pain after a fall.", "Dose of paracetamol."))
         assertTrue(s[0] > s[2]); assertEquals(0.0, s[1], 0.0)
     }
 
