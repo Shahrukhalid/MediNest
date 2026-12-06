@@ -63,12 +63,14 @@ import com.medinest.professional.core.database.entity.StaffPatientAccessEntity
         VaccinationEntity::class, MilestoneEntity::class, AppointmentEntity::class,
         AiConversationEntity::class, AiMessageEntity::class, AiAnalysisEntity::class,
         com.medinest.professional.core.database.entity.ReferenceCacheEntity::class,
+        com.medinest.professional.core.database.entity.RecordChunkEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
 )
 abstract class MediNestDatabase : RoomDatabase() {
     abstract fun auditLogDao(): AuditLogDao
+    abstract fun recordChunkDao(): com.medinest.professional.core.database.dao.RecordChunkDao
     abstract fun clinicDao(): ClinicDao
     abstract fun staffDao(): StaffDao
     abstract fun patientDao(): PatientDao

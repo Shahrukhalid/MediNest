@@ -62,13 +62,17 @@ class ModelRepository @Inject constructor(
     private val runtime: LlmRuntime,
 ) {
     val store = ModelStore(context.noBackupFilesDir)
+    val searchStore = ModelStore(context.noBackupFilesDir, ModelStore.SEARCH)
+    fun storeFor(slot: String): ModelStore = if (slot == ModelStore.SEARCH) searchStore else store
+    private fun work(slot: String) = if (slot == ModelStore.SEARCH) WORK_SEARCH else WORK
 
     /** Writable cache for the runtime's compiled kernels; speeds up the second load. */
     fun cacheDir(): java.io.File = java.io.File(context.cacheDir, "litertlm").apply { mkdirs() }
 
     fun device(): DeviceCapabilities = DeviceCapabilities.read(context)
 
-    fun state(): Flow<ModelState> = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK).map { infos ->
+    fun state(slot: String = ModelStore.CHAT): Flow<ModelState> = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(work(slot)).map { infos ->
+        val store = storeFor(slot)
         val w = infos.lastOrNull()
         when {
             w != null && w.state == WorkInfo.State.RUNNING -> {
@@ -83,7 +87,7 @@ class ModelRepository @Inject constructor(
         }
     }
 
-    private fun tokenRef(clinicId: String) = CredentialRef(clinicId, null, "model_download", "token")
+    private fun tokenRef(clinicId: String, slot: String = ModelStore.CHAT) = CredentialRef(clinicId, null, "model_download", if (slot == ModelStore.CHAT) "token" else "token_$slot")
 
     /**
      * Starts or resumes the download. [sha256] may be blank only if the server publishes a checksum (Hugging Face does).
@@ -94,27 +98,28 @@ class ModelRepository @Inject constructor(
         val safe = try { withContext(Dispatchers.IO) { EndpointGuard.validate(url) } } catch (e: IllegalArgumentException) { throw ValidationException("url", e.message ?: "Invalid link") }
         val expected = if (sha256.isBlank()) null else Checksums.normalize(sha256) ?: throw ValidationException("sha256", "Enter the 64-character SHA-256 checksum")
         val model = OfflineModels.byId(modelId) ?: throw ValidationException("model", "Unknown model")
+        val store = storeFor(model.slot)
         val dev = device()
         if (dev.tierFor(model) == DeviceTier.UNSUPPORTED) throw ValidationException("device", "This phone cannot run ${model.name} (needs 64-bit ARM and enough memory)")
         if (!dev.hasRoomFor(model.approxBytes - store.partFile.length())) throw ValidationException("storage", "Not enough free storage for ${model.name}")
-        if (token.isNotBlank()) vault.put(tokenRef(s.clinicId), token.trim())
+        if (token.isNotBlank()) vault.put(tokenRef(s.clinicId, model.slot), token.trim())
         val req = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
-            .setInputData(workDataOf("url" to safe.toString(), "sha256" to expected, "clinicId" to s.clinicId, "modelId" to model.id))
+            .setInputData(workDataOf("url" to safe.toString(), "sha256" to expected, "clinicId" to s.clinicId, "modelId" to model.id, "slot" to model.slot))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).setRequiresStorageNotLow(true).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, req)
+        WorkManager.getInstance(context).enqueueUniqueWork(work(model.slot), ExistingWorkPolicy.KEEP, req)
         audit.log(s.staffId, "OFFLINE_MODEL_DOWNLOAD_STARTED", "device", model.id)
     }
 
-    fun cancel() { sessions.require(Permission.CONFIGURE_AI); WorkManager.getInstance(context).cancelUniqueWork(WORK) }
+    fun cancel(slot: String = ModelStore.CHAT) { sessions.require(Permission.CONFIGURE_AI); WorkManager.getInstance(context).cancelUniqueWork(work(slot)) }
 
-    suspend fun remove() {
+    suspend fun remove(slot: String = ModelStore.CHAT) {
         val s = sessions.require(Permission.CONFIGURE_AI)
-        WorkManager.getInstance(context).cancelUniqueWork(WORK)
-        runtime.unload()
-        withContext(Dispatchers.IO) { store.remove() }
-        vault.delete(tokenRef(s.clinicId))
+        WorkManager.getInstance(context).cancelUniqueWork(work(slot))
+        if (slot == ModelStore.SEARCH) embedderUnload() else runtime.unload()
+        withContext(Dispatchers.IO) { storeFor(slot).remove() }
+        vault.delete(tokenRef(s.clinicId, slot))
         audit.log(s.staffId, "OFFLINE_MODEL_REMOVED", "device", null)
     }
 
@@ -123,23 +128,30 @@ class ModelRepository @Inject constructor(
         val s = sessions.require(Permission.CONFIGURE_AI)
         val model = OfflineModels.byId(modelId) ?: throw ValidationException("model", "Unknown model")
         if (device().tierFor(model) == DeviceTier.UNSUPPORTED) throw ValidationException("device", "This phone cannot run ${model.name}")
+        val store = storeFor(model.slot)
         val expected = Checksums.normalize(sha256) ?: throw ValidationException("sha256", "Enter the 64-character SHA-256 checksum of the file")
         withContext(Dispatchers.IO) {
             val tmp = File(store.dir, "import.tmp")
             (context.contentResolver.openInputStream(uri) ?: throw ValidationException("file", "Cannot open the file")).use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 20) } }
             if (!verifyOrDelete(tmp, expected)) throw ValidationException("sha256", "The file does not match the checksum. It was not installed.")
             val size = tmp.length()
-            runtime.unload()
+            if (model.slot == ModelStore.SEARCH) embedderUnload() else runtime.unload()
             store.commit(tmp, InstalledModel(model.id, store.modelFile.name, size, expected, "file import", clock.millis()))
         }
         audit.log(s.staffId, "OFFLINE_MODEL_IMPORTED", "device", model.id)
     }
 
-    internal fun unloadRuntime() = runtime.unload()
-    internal fun token(clinicId: String): String? = vault.get(tokenRef(clinicId))
-    internal fun clearToken(clinicId: String) = vault.delete(tokenRef(clinicId))
+    internal fun unloadRuntime(slot: String = ModelStore.CHAT) = if (slot == ModelStore.SEARCH) embedderUnload() else runtime.unload()
 
-    companion object { const val WORK = "offline-model-download" }
+    /** Set by the embedder so removing or replacing its file releases it first (avoids a dependency cycle). */
+    @Volatile var embedderUnload: () -> Unit = {}
+    internal fun token(clinicId: String, slot: String = ModelStore.CHAT): String? = vault.get(tokenRef(clinicId, slot))
+    internal fun clearToken(clinicId: String, slot: String = ModelStore.CHAT) = vault.delete(tokenRef(clinicId, slot))
+
+    companion object {
+        const val WORK = "offline-model-download"
+        const val WORK_SEARCH = "offline-embedder-download"
+    }
 }
 
 @HiltWorker
@@ -165,8 +177,9 @@ class ModelDownloadWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val url = inputData.getString("url")?.toHttpUrl() ?: return Result.failure(workDataOf("error" to "No link"))
         val clinicId = inputData.getString("clinicId").orEmpty()
-        val token = models.token(clinicId)
-        val store = models.store
+        val token = models.token(clinicId, inputData.getString("slot") ?: ModelStore.CHAT)
+        val slot = inputData.getString("slot") ?: ModelStore.CHAT
+        val store = models.storeFor(slot)
         val notify = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (notify) runCatching { setForeground(foreground(store.partFile.length(), null)) }
         return try {
@@ -182,9 +195,9 @@ class ModelDownloadWorker @AssistedInject constructor(
             setProgress(workDataOf("stage" to "verify"))
             if (!verifyOrDelete(store.partFile, expected)) return Result.failure(workDataOf("error" to "Checksum mismatch: the downloaded file was deleted and not installed."))
             val modelId = inputData.getString("modelId") ?: OfflineModels.MEDGEMMA.id
-            models.unloadRuntime()
+            models.unloadRuntime(slot)
             store.commit(store.partFile, InstalledModel(modelId, store.modelFile.name, size, expected, url.host, clock.millis()))
-            models.clearToken(clinicId)
+            models.clearToken(clinicId, slot)
             Result.success()
         } catch (e: ModelDownloadException) {
             if (runAttemptCount < 5 && (e.message?.startsWith("Network") == true || e.message?.contains("resume") == true)) Result.retry()

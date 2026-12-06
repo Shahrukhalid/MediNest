@@ -63,6 +63,9 @@ object CoreModule {
     fun provideAuditLogDao(db: MediNestDatabase): AuditLogDao = db.auditLogDao()
 
     @Provides
+    fun provideRecordChunkDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.RecordChunkDao = db.recordChunkDao()
+
+    @Provides
     fun provideClinicDao(db: MediNestDatabase): ClinicDao = db.clinicDao()
 
     @Provides
@@ -122,6 +125,9 @@ object CoreModule {
     @Provides
     @dagger.multibindings.IntoSet
     fun provideOnDevice(impl: com.medinest.professional.core.ai.offline.OnDeviceProvider): com.medinest.professional.core.ai.AiProvider = impl
+
+    @Provides
+    fun provideEmbedder(impl: com.medinest.professional.core.ai.offline.LiteRtEmbedder): com.medinest.professional.core.ai.offline.Embedder = impl
 
     @Provides
     fun provideLlmRuntime(impl: com.medinest.professional.core.ai.offline.LiteRtLmRuntime): com.medinest.professional.core.ai.offline.LlmRuntime = impl

@@ -52,6 +52,8 @@ data class OfflineModel(
     val approxBytes: Long,
     val licence: String,
     val presetUrl: String? = null,
+    /** Storage slot: the chat model and the search (embedding) model are installed side by side. */
+    val slot: String = ModelStore.CHAT,
 )
 
 object OfflineModels {
@@ -61,8 +63,14 @@ object OfflineModels {
     val GEMMA_E2B = OfflineModel("gemma-4-e2b-it", "Gemma 4 E2B (general, lighter)", medical = false, minRamGb = 5.5, recommendedRamGb = 7.2,
         approxBytes = 2_600_000_000L, licence = "Apache 2.0",
         presetUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm")
+    /** Turns record text into vectors for on-device search (Phase H). Not a chat model. */
+    val EMBEDDER = OfflineModel("embeddinggemma-2", "EmbeddingGemma 2 (record search)", medical = false, minRamGb = 3.5, recommendedRamGb = 5.5,
+        approxBytes = 1_000_000_000L, licence = "Gemma terms of use",
+        presetUrl = "https://huggingface.co/litert-community/embeddinggemma-2-740m-litert-lm/resolve/main/embeddinggemma-2-740m.litertlm",
+        slot = ModelStore.SEARCH)
+    /** Chat models, in order of preference. */
     val all = listOf(MEDGEMMA, GEMMA_E2B)
-    fun byId(id: String?): OfflineModel? = all.firstOrNull { it.id == id }
+    fun byId(id: String?): OfflineModel? = (all + EMBEDDER).firstOrNull { it.id == id }
 }
 
 // ----------------------------------------------------------------------------------------------- device capability
@@ -134,11 +142,13 @@ data class InstalledModel(val id: String, val fileName: String, val sizeBytes: L
 }
 
 /** Files live in app-private, no-backup storage: `noBackupFilesDir/models`. One slot; the manifest records which model it holds. */
-class ModelStore(root: File) {
+class ModelStore(root: File, val slot: String = CHAT) {
     val dir: File = File(root, "models").apply { mkdirs() }
-    val partFile: File get() = File(dir, OfflineModelSpec.ID + OfflineModelSpec.FILE_EXT + ".part")
-    val modelFile: File get() = File(dir, OfflineModelSpec.ID + OfflineModelSpec.FILE_EXT)
-    private val manifest: File get() = File(dir, OfflineModelSpec.ID + ".json")
+    /** The chat slot keeps its original file names so earlier installs stay valid. */
+    private val base = if (slot == CHAT) OfflineModelSpec.ID else slot
+    val partFile: File get() = File(dir, base + OfflineModelSpec.FILE_EXT + ".part")
+    val modelFile: File get() = File(dir, base + OfflineModelSpec.FILE_EXT)
+    private val manifest: File get() = File(dir, "$base.json")
 
     fun installed(): InstalledModel? = manifest.takeIf { it.exists() && modelFile.exists() }?.let { InstalledModel.fromJson(it.readText()) }
 
@@ -149,6 +159,11 @@ class ModelStore(root: File) {
     }
 
     fun remove() { modelFile.delete(); partFile.delete(); manifest.delete() }
+
+    companion object {
+        const val CHAT = "chat"
+        const val SEARCH = "embedder"
+    }
 }
 
 // ----------------------------------------------------------------------------------------------- download + verify
