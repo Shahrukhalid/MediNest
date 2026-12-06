@@ -68,6 +68,7 @@ val LocalReducedMotion = staticCompositionLocalOf { false }
 @Composable
 fun MediNestTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    accent: com.medinest.professional.core.model.AccentTheme = com.medinest.professional.core.model.AccentTheme.EMERALD,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -80,18 +81,23 @@ fun MediNestTheme(
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
     CompositionLocalProvider(
-        LocalMediNestColors provides if (dark) DarkExtendedColors else LightExtendedColors,
+        LocalMediNestColors provides accentPalette(accent).let { a ->
+            if (dark) DarkExtendedColors.copy(heroStart = a.heroStartDark, heroEnd = a.heroEndDark)
+            else LightExtendedColors.copy(heroStart = a.heroStart, heroEnd = a.heroEnd)
+        },
         LocalClinicalTypography provides ClinicalTypography,
         LocalSpacing provides MediNestSpacing(),
         LocalDepth provides MediNestDepth(),
         LocalReducedMotion provides reducedMotion,
     ) {
-        MaterialTheme(
-            colorScheme = if (dark) DarkScheme else LightScheme,
-            typography = MediNestTypography,
-            shapes = MediNestShapes,
-            content = content,
-        )
+        val a = accentPalette(accent)
+        val scheme = if (dark) DarkScheme.copy(primary = a.primaryDark, primaryContainer = a.containerDark)
+            else LightScheme.copy(primary = a.primaryLight, primaryContainer = a.containerLight)
+        MaterialTheme(colorScheme = scheme, typography = MediNestTypography, shapes = MediNestShapes) {
+            // Screens draw on the gradient background, not inside a Surface, so set the default text colour here.
+            // Without this Text falls back to black, which made titles unreadable in the dark theme.
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onBackground, content = content)
+        }
     }
 }
 

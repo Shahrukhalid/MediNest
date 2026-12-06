@@ -31,7 +31,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (!BuildConfig.DEBUG) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-            MediNestTheme(themeMode = themeMode) {
+            val accent by viewModel.accent.collectAsStateWithLifecycle()
+            MediNestTheme(themeMode = themeMode, accent = accent) {
                 AppRoot()
             }
         }

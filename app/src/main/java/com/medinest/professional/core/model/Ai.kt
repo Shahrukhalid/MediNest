@@ -68,11 +68,56 @@ data class AiAnalysis(
     val labReportId: String? = null,
     val sources: List<ContextSource> = emptyList(),
     val reviewedAt: Instant? = null,
+    val documentId: String? = null,
 )
 
 object AnalysisKind {
     const val LAB_REPORT = "lab_report_explanation"
     const val PERIOD = "period_summary"
+    const val DOCUMENT = "document_summary"
+    const val DAILY = "daily_patient_report"
+    val AUTOMATIC = listOf(LAB_REPORT, DOCUMENT, DAILY)
+}
+
+/**
+ * Removes identifiers MediNest knows about from OCR text before it is sent to AI. This is best effort: it cannot
+ * catch identifiers it does not know (for example a relative's name), which is why consent is still required.
+ */
+object Redactor {
+    data class Identifiers(val fullName: String, val patientNumber: String?, val phone: String?, val email: String?, val address: String?, val dateOfBirth: java.time.LocalDate?)
+
+    private val EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+    /** 10+ digits with at most single spaces or dashes between them: phones and ID numbers, not lab tables. */
+    private val LONG_NUMBER = Regex("(?<![\\d.])\\+?\\d(?:[ -]?\\d){9,}(?![\\d.])")
+    private val MN_ID = Regex("\\bMN-?\\d{1,10}\\b", RegexOption.IGNORE_CASE)
+
+    fun redact(text: String, id: Identifiers): String {
+        var t = text.take(12_000)
+        id.address?.takeIf { it.length >= 6 }?.let { t = t.replace(it, "[address]", ignoreCase = true) }
+        val names = (listOf(id.fullName) + id.fullName.split(Regex("\\s+"))).map { it.trim() }.filter { it.length >= 3 }.sortedByDescending { it.length }
+        names.forEach { n -> t = t.replace(Regex("\\b" + Regex.escape(n) + "\\b", RegexOption.IGNORE_CASE), "[name]") }
+        t = EMAIL.replace(t, "[email]")
+        t = MN_ID.replace(t, "[patient-id]")
+        id.patientNumber?.let { t = t.replace(it, "[patient-id]", ignoreCase = true) }
+        id.dateOfBirth?.let { d ->
+            listOf("yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "dd.MM.yyyy", "MM/dd/yyyy", "d MMM yyyy", "dd MMM yyyy", "d MMMM yyyy")
+                .map { java.time.format.DateTimeFormatter.ofPattern(it, java.util.Locale.ENGLISH).format(d) }.distinct()
+                .forEach { f -> t = t.replace(f, "[date-of-birth]", ignoreCase = true) }
+        }
+        t = LONG_NUMBER.replace(t, "[number]") // phone numbers, national IDs, record numbers
+        return t
+    }
+}
+
+object DocumentSummaryPrompt {
+    fun question(category: String, reportDate: String?, age: String?, sex: Sex?, redactedText: String) = buildString {
+        appendLine("Summarize this ${category.lowercase()} for the treating clinician.")
+        appendLine("Patient: age ${age ?: "not recorded"}, sex ${sex?.name?.lowercase() ?: "not recorded"}. Report date: ${reportDate ?: "not recorded"}.")
+        appendLine("The text was extracted by OCR and may contain recognition errors; identifiers were removed. Quote values exactly as written and say when something is unreadable.")
+        appendLine("Use the headings: Summary; Reported findings; Uncertainties; Suggested professional review.")
+        appendLine()
+        append(redactedText)
+    }
 }
 
 /** Inclusive period for summaries; the clinician picks it, nothing outside it is sent (except current allergies, conditions and medicines). */

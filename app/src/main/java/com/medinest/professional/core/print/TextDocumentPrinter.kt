@@ -59,9 +59,9 @@ internal class TextPrintAdapter(private val context: Context, private val blocks
     private fun render(doc: PrintedPdfDocument) {
         val margin = 48f
         val paints = listOf(
-            Paint().apply { textSize = 11f; isAntiAlias = true },
-            Paint().apply { textSize = 12.5f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true },
-            Paint().apply { textSize = 18f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true },
+            Paint().apply { textSize = 11f; typeface = com.medinest.professional.core.designsystem.theme.BrandTypeface.regular(context); isAntiAlias = true },
+            Paint().apply { textSize = 12.5f; typeface = com.medinest.professional.core.designsystem.theme.BrandTypeface.bold(context); isAntiAlias = true },
+            Paint().apply { textSize = 18f; typeface = com.medinest.professional.core.designsystem.theme.BrandTypeface.bold(context); isAntiAlias = true },
         )
         var pageNo = 1
         var page = doc.startPage(pageNo)
@@ -97,7 +97,7 @@ internal class TextPrintAdapter(private val context: Context, private val blocks
         val pts = b.series.flatMap { it.second }
         if (pts.isEmpty()) return
         val frame = Paint().apply { style = Paint.Style.STROKE; strokeWidth = 0.8f; color = android.graphics.Color.GRAY }
-        val label = Paint().apply { textSize = 8f; isAntiAlias = true; color = android.graphics.Color.DKGRAY }
+        val label = Paint().apply { textSize = 8f; typeface = com.medinest.professional.core.designsystem.theme.BrandTypeface.regular(context); isAntiAlias = true; color = android.graphics.Color.DKGRAY }
         val left = x0 + 30f
         c.drawRect(left, y0, x0 + w, y0 + h, frame)
         val minT = pts.minOf { it.first }

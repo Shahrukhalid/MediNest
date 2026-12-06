@@ -36,6 +36,32 @@ interface AiDao {
     fun observeAnalyses(patientId: String): Flow<List<AnalysisRow>>
     @Query("SELECT a.*, s.full_name AS by_name FROM ai_analyses a LEFT JOIN staff_users s ON s.id = a.reviewed_by WHERE a.lab_report_id = :reportId ORDER BY a.created_at DESC")
     fun observeLabAnalyses(reportId: String): Flow<List<AnalysisRow>>
+    @Query("SELECT COUNT(*) FROM ai_analyses WHERE lab_report_id = :reportId") suspend fun labAnalysisCount(reportId: String): Int
+    @Query("SELECT COUNT(*) FROM ai_analyses WHERE document_id = :documentId") suspend fun documentAnalysisCount(documentId: String): Int
+
+    // ----- Copilot work lists (verified or OCR-complete since [since], not yet analyzed) -----
+    @Query("SELECT r.id FROM lab_reports r WHERE r.status = 'VERIFIED' AND r.verified_at >= :since AND NOT EXISTS (SELECT 1 FROM ai_analyses a WHERE a.lab_report_id = r.id) ORDER BY r.verified_at LIMIT :limit")
+    suspend fun labReportsAwaitingAi(since: Long, limit: Int): List<String>
+    @Query(
+        "SELECT d.id FROM medical_documents d WHERE d.ocr_status = 'DONE' AND d.uploaded_at >= :since " +
+            "AND NOT EXISTS (SELECT 1 FROM ai_analyses a WHERE a.document_id = d.id) AND NOT EXISTS (SELECT 1 FROM lab_reports r WHERE r.document_id = d.id) " +
+            "ORDER BY d.uploaded_at LIMIT :limit",
+    )
+    suspend fun documentsAwaitingAi(since: Long, limit: Int): List<String>
+    @Query(
+        "SELECT DISTINCT patient_id FROM (SELECT patient_id, verified_at AS t FROM lab_reports WHERE status = 'VERIFIED' " +
+            "UNION ALL SELECT patient_id, finalized_at AS t FROM clinical_encounters WHERE status = 'FINALIZED' " +
+            "UNION ALL SELECT patient_id, recorded_at AS t FROM vital_signs WHERE entered_in_error = 0) WHERE t >= :since LIMIT :limit",
+    )
+    suspend fun patientsWithActivity(since: Long, limit: Int): List<String>
+    @Query("SELECT COUNT(*) FROM ai_analyses WHERE created_at >= :since AND kind IN (:kinds)")
+    fun observeAutoCount(since: Long, kinds: List<String>): Flow<Int>
+    @Query("SELECT COUNT(*) FROM ai_analyses WHERE created_at >= :since AND kind IN (:kinds)")
+    suspend fun autoCount(since: Long, kinds: List<String>): Int
+    @Query("SELECT COUNT(*) FROM appointments WHERE status = 'SCHEDULED' AND start_utc >= :from AND start_utc < :to")
+    suspend fun scheduledBetween(from: Long, to: Long): Int
+    @Query("SELECT COUNT(*) FROM ai_analyses WHERE status = 'DRAFT'") suspend fun pendingCount(): Int
+
     @Query("SELECT COUNT(*) FROM ai_analyses WHERE status = 'DRAFT'")
     fun observePendingCount(): Flow<Int>
 

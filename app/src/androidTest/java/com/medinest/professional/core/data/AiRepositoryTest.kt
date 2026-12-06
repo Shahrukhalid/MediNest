@@ -91,7 +91,7 @@ class AiRepositoryTest {
             override suspend fun current() = this@AiRepositoryTest.settings.value
             override fun token() = "client-token"
         }
-        ai = AiRepository(db.aiDao(), db.patientDao(), db.clinicalDao(), db.medicationDao(), db.analyticsDao(), db.documentDao(), ped, transport, source, sessions, audit, tx, clock)
+        ai = AiRepository(db.aiDao(), db.patientDao(), db.clinicalDao(), db.medicationDao(), db.analyticsDao(), db.documentDao(), db.staffDao(), ped, transport, source, sessions, audit, tx, clock)
         doctor = auth.completeInitialSetup(Clinic("", "Clinic", null, null, null, null, "UTC", null), NewStaff("Dr Owner", "own", "pass1234", StaffRole.DOCTOR, true))
         fun s(m: StaffMember) = Session(m.id, doctor.clinicId, m.fullName, m.username, m.role, false)
         nurse = s(staff.createStaff(NewStaff("Nurse", "nur", "pass1234", StaffRole.NURSE, false)))
@@ -173,6 +173,54 @@ class AiRepositoryTest {
         assertTrue(ctx.text.contains("2026-03-01 Haemoglobin: 11.2"))
         assertFalse(ctx.text.contains("2025-01-10"))
         assertTrue("current allergies are not limited by period", ctx.text.contains("Penicillin"))
+    }
+
+    private class FakeCopilotSettings(var value: CopilotSettings) : CopilotSettingsSource {
+        override val settings get() = kotlinx.coroutines.flow.flowOf(value)
+        override suspend fun save(value: CopilotSettings) { this.value = value }
+    }
+
+    private fun copilot(settings: FakeCopilotSettings): CopilotRepository {
+        val clock = Clock.systemUTC()
+        val scheduler = object : CopilotScheduler { override fun kick() = Unit; override fun scheduleDaily(hour: Int) = Unit; override fun cancelDaily() = Unit }
+        return CopilotRepository(settings, scheduler, ai, db.aiDao(), sessions, AuditLogger(db.auditLogDao(), clock), clock)
+    }
+
+    @Test fun copilotReadsEveryNewReportOnceAndRemovesIdentifiers() = runTest {
+        sessions.start(doctor)
+        val settings = FakeCopilotSettings(CopilotSettings())
+        val cp = copilot(settings)
+        cp.save(autoAnalyze = true, dailyReport = true, hour = 8)
+        assertEquals(doctor.staffId, settings.value.actorId)
+        val lab = labReport("VERIFIED", LocalDate.now(), 11.2)
+        db.documentDao().updateReport(db.documentDao().getReport(lab)!!.copy(verifiedAt = System.currentTimeMillis(), verifiedBy = doctor.staffId))
+        val docId = java.util.UUID.randomUUID().toString()
+        db.documentDao().insert(com.medinest.professional.core.database.entity.MedicalDocumentEntity(
+            docId, patientId, "Ultrasound", "ULTRASOUND", "application/pdf", "u.pdf", 10, "x", "u.mne", null, 1, "DONE", null, false, System.currentTimeMillis(), doctor.staffId,
+        ))
+        db.documentDao().upsertText(com.medinest.professional.core.database.entity.DocumentTextEntity(docId, 1,
+            "Patient: Zainab Unique-Name MN-000001 Tel 0300 9876543\nLiver normal size. Hb 11.2 g/dL (12.0 - 15.5)", "ocr", System.currentTimeMillis()))
+        sessions.lock()
+
+        assertEquals("without consent nothing is sent", 0, cp.sweep())
+        assertTrue(sent.isEmpty())
+        sessions.start(doctor); ai.recordConsent(patientId, true, ""); sessions.lock()
+
+        assertEquals(2, cp.sweep())
+        val docPayload = sent.last().second.joinToString("\n") { it.content }
+        assertTrue(docPayload.contains("Liver normal size"))
+        assertTrue("lab values kept", docPayload.contains("(12.0 - 15.5)"))
+        assertFalse(docPayload.contains("Zainab")); assertFalse(docPayload.contains("Unique-Name")); assertFalse(docPayload.contains("9876543")); assertFalse(docPayload.contains("MN-000001"))
+        assertEquals("already analyzed items are not repeated", 0, cp.sweep())
+        val drafts = ai.observeAnalyses(patientId).first()
+        assertTrue(drafts.any { it.labReportId == lab && it.status == AnalysisStatus.DRAFT })
+        assertTrue(drafts.any { it.documentId == docId && it.status == AnalysisStatus.DRAFT })
+
+        val digest = cp.daily()
+        assertEquals(1, digest.activePatients)
+        assertEquals(1, digest.patientReports)
+        assertTrue(digest.draftsPending >= 3)
+        assertFalse(DailyDigestText.details(digest).contains("Zainab"))
     }
 
     @Test fun draftsNeedClinicianApprovalAndNursesCannotUseAi() = runTest {

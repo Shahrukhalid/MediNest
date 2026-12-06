@@ -76,8 +76,10 @@ fun NeuCard(
     val depth = MediNestTheme.depth
     val surface = MediNestTheme.scheme.surface
     val radius = 16.dp
+    val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier
+            .then(if (onClick != null) Modifier.pressScale(interaction) else Modifier)
             .drawBehind {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return@drawBehind
                 val off = depth.neuOffset.toPx()
@@ -93,7 +95,7 @@ fun NeuCard(
             }
             .clip(shape)
             .background(surface)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick) else Modifier)
             .padding(MediNestTheme.spacing.lg),
         content = content,
     )

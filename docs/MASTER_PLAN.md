@@ -22,6 +22,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | 11 | AI report analysis + medical reference APIs | ✅ | #11 |
 | 12 | Encryption, audit logs, backup and restore | ✅ | #12 |
 | 13 | Motion graphics, UI polish, testing, release preparation | ✅ | #13 |
+| 14 | AI Copilot, design refresh, accent themes, interactive motion (beyond the original spec) | ✅ awaiting merge | #15 |
 
 **Progress: 13 of 13 phases.** The remaining items are listed under "Known gaps". The remaining three include the heaviest security work (database encryption, backup and restore).
 
