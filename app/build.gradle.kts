@@ -15,13 +15,26 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0-rc1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
 
+    // Release signing is read from the environment (CI secrets or the release machine), never from the repository.
+    val keystorePath = System.getenv("MEDINEST_KEYSTORE_FILE")
+    signingConfigs {
+        if (keystorePath != null) create("release") {
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("MEDINEST_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("MEDINEST_KEY_ALIAS")
+            keyPassword = System.getenv("MEDINEST_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
+            isShrinkResources = true
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

@@ -20,10 +20,10 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | 9 | Clinical analytics and graphical reports | ✅ | #9 |
 | 10 | OpenRouter AI assistant (+ backend proxy) | ✅ | #10 |
 | 11 | AI report analysis + medical reference APIs | ✅ | #11 |
-| 12 | Encryption, audit logs, backup and restore | ✅ awaiting merge | #12 |
-| 13 | Motion graphics, UI polish, testing, release preparation | ⏳ | — |
+| 12 | Encryption, audit logs, backup and restore | ✅ | #12 |
+| 13 | Motion graphics, UI polish, testing, release preparation | ✅ awaiting merge | #13 |
 
-**Progress: 12 of 13 phases (≈ 92%).** The remaining three include the heaviest security work (database encryption, backup and restore).
+**Progress: 13 of 13 phases.** The remaining items are listed under "Known gaps". The remaining three include the heaviest security work (database encryption, backup and restore).
 
 ## 2. Requirement-by-requirement status
 
@@ -35,32 +35,32 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | WorkManager, notifications, background processing | ✅ | OCR jobs, appointment reminders |
 | OkHttp networking | ✅ | AI proxy only |
 | Charts | ✅ | Custom Compose Canvas instead of Vico (no version risk) |
-| Lottie Compose | ⏳ | Phase 13 |
+| Lottie Compose | ⏳ | Not added: all motion uses Compose animation APIs, which avoids a dependency and a hand-authored animation file |
 | Glass / neumorphic / brutalist design, brand colours, semantic colours | ✅ | Matched to your reference images |
 | Light / dark / system themes, centralized tokens, typography roles | ✅ | Plus Jakarta Sans bundled |
 | Layered architecture (presentation / domain / data / DB / security / AI / network) | ✅ | Packages ready to split into Gradle modules |
-| Separate Gradle feature modules | ⏳ | Phase 13 (single `:app` module today) |
+| Separate Gradle feature modules | ⏳ | Single `:app` module; packages are ready to split |
 
 ### Part 6 — Clinic and staff
 | Requirement | Status | Notes |
 |---|---|---|
 | Clinic info: name, address, phone, email, hours, timezone, practitioner info | ✅ | |
-| Clinic logo | ⏳ | Storage exists (Phase 6); upload UI not wired |
+| Clinic logo | ✅ | Encrypted, set in Clinic settings |
 | 5 roles + RBAC enforced in data layer | ✅ | Plus optional admin rights per account |
 | Receptionists blocked from clinical notes | ✅ | Tested |
 | Doctors limited to authorized patients | ✅ | Tested |
-| Grant a doctor access to another doctor's patient | 🟡 | Works in code, no button yet |
+| Grant a doctor access to another doctor's patient | ✅ | "Manage access" on the profile |
 | Single-device design, honest about multi-device | ✅ | Documented |
 
 ### Part 7 — Patients
 | Requirement | Status |
 |---|---|
 | ID, name, DOB, sex, contact, address, emergency contact, blood group, allergies, conditions, registration date, responsible practitioner, notes | ✅ |
-| Profile photo | ⏳ |
+| Profile photo | ✅ (profile header; directory still shows initials) |
 | Register, edit, search (name / ID / phone), filter, sort, profile | ✅ |
 | History, consultations, documents, prescriptions, appointments, timeline on profile | ✅ |
 | Duplicate warnings, never auto-merge | ✅ |
-| Archive patient UI | ⏳ |
+| Archive patient UI | ✅ (archive on profile, restore in Settings) |
 
 ### Part 8 — Consultations
 | Requirement | Status | Notes |
@@ -93,14 +93,14 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Feeding, sleep, growth, digestion/diapers, temperature, vaccinations, milestones | ✅ | |
 | WHO growth standards from verified data, source and interpretation shown | ✅ | Cross-verified tables, birth–5 years |
 | WHO 5–19 references, BMI-for-age, prematurity correction | ⏳ | |
-| Proper date/time pickers (typed today) | ⏳ | Phase 13 |
+| Proper date/time pickers | ✅ | Picker button on every date and time field; typing still works |
 
 ### Part 12 — Documents
 | Requirement | Status |
 |---|---|
 | Upload PDF/images, all categories, encrypted storage, viewer, zoom, search, filters, annotations, original preserved | ✅ |
 | OCR (on-device ML Kit) and text extraction | ✅ |
-| Camera capture | ⏳ |
+| Camera capture | ✅ |
 
 ### Parts 13–14 — AI assistant and AI report analysis
 | Requirement | Status | Notes |
@@ -140,7 +140,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Requirement | Status |
 |---|---|
 | Today's appointments, total/new patients, pending follow-ups, AI drafts to review, quick register, new consult, patient search via tab | ✅ |
-| Recent consultations list, recent reports list, mini charts | ⏳ Phase 13 |
+| Monthly registrations chart, recently registered patients | ✅ (recent consultations and reports lists not added) |
 
 ### Part 19 — Database
 | Requirement | Status | Notes |
@@ -168,14 +168,16 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Requirement | Status |
 |---|---|
 | Compose animations, AnimatedContent, spring, chart drawing, AI typing indicator, streaming, skeletons, reduced motion | ✅ |
-| Lottie, onboarding animations, shared-element transitions, calendar/nav transitions, save effects, empty-state illustrations | ⏳ Phase 13 |
+| Onboarding animations, save confirmation, navigation transitions | ✅ |
+| Lottie, shared-element transitions, illustrated empty states | ⏳ |
 
 ### Part 22 — Settings
 | Requirement | Status |
 |---|---|
 | Themes, clinic info, staff, AI model and privacy settings | ✅ |
 | Backup/restore, biometric, data export, audit log | ✅ |
-| Language, notification settings, About, privacy policy, terms | ⏳ Phase 13 |
+| Notification settings link, About, privacy policy, terms (templates) | ✅ |
+| Language choice | ⏳ English only; follows the device language once translations exist |
 
 ### Part 23 — Backup and export
 | Requirement | Status |
@@ -191,7 +193,8 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Migration tests | ✅ | v1 → v9 |
 | Backend tests | ✅ | `node --test` in CI |
 | Backup restoration tests | ✅ | Emulator test restores onto a clean install |
-| Compose UI, navigation, theme, screen-size tests | ⏳ | Phase 13 |
+| Compose UI and theme tests | ✅ | Components, onboarding |
+| Navigation and screen-size tests | ⏳ | |
 
 ### Part 25 — Docs and GitHub
 | Requirement | Status |
@@ -199,7 +202,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | README, architecture, DB plan, AI integration, backend README, `.env.example`, `.gitignore` | ✅ |
 | Owner rules, no AI attribution, CODEOWNERS, branch protection, CI | ✅ |
 | Security doc | ✅ docs/SECURITY.md |
-| DB schema reference, testing guide, release guide | ⏳ Phase 13 |
+| DB schema reference, testing guide, release guide, changelog | ✅ |
 
 ## 3. Remaining work
 
@@ -219,7 +222,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 4. Exports: patient history PDF, CSV and JSON.
 5. Audit log viewer for admins; key management and recovery documentation; logging review.
 
-### Phase 13 — Polish and release
+### Phase 13 — Polish and release ✅ (PR #13)
 1. Lottie and onboarding animations, shared-element transitions, save effects, empty-state illustrations.
 2. Proper date and time pickers everywhere; language and notification settings; About, privacy and terms screens.
 3. Dashboard recent lists and mini charts; patient photos and clinic logo; archive UI; access-grant UI; camera capture.

@@ -30,6 +30,7 @@ import javax.inject.Inject
 
 sealed interface RootState {
     data object Loading : RootState
+    data object Onboarding : RootState
     data object NeedsSetup : RootState
     data object Locked : RootState
     data class Unlocked(val session: Session) : RootState
@@ -39,14 +40,18 @@ sealed interface RootState {
 class AppRootViewModel @Inject constructor(
     auth: AuthRepository,
     private val sessions: SessionManager,
+    private val prefs: com.medinest.professional.core.data.preferences.UserPreferencesRepository,
 ) : ViewModel() {
-    val state: StateFlow<RootState> = combine(auth.isSetupComplete, sessions.session) { setup, session ->
+    val state: StateFlow<RootState> = combine(auth.isSetupComplete, sessions.session, prefs.onboardingSeen) { setup, session, seen ->
         when {
+            !setup && !seen -> RootState.Onboarding
             !setup -> RootState.NeedsSetup
             session == null -> RootState.Locked
             else -> RootState.Unlocked(session)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RootState.Loading)
+
+    fun finishOnboarding() { viewModelScope.launch { prefs.setOnboardingSeen() } }
 
     init {
         viewModelScope.launch {
@@ -70,6 +75,7 @@ fun AppRoot(viewModel: AppRootViewModel = hiltViewModel()) {
     ) { s ->
         when (s) {
             RootState.Loading -> GradientBackground { SkeletonBlock() }
+            RootState.Onboarding -> com.medinest.professional.feature.onboarding.OnboardingScreen(viewModel::finishOnboarding)
             RootState.NeedsSetup -> SetupScreen()
             RootState.Locked -> LoginScreen()
             is RootState.Unlocked -> MediNestAppShell(s.session)

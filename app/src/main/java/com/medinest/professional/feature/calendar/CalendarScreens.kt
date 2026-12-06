@@ -1,5 +1,7 @@
 package com.medinest.professional.feature.calendar
 
+import com.medinest.professional.core.designsystem.component.TimeField
+import com.medinest.professional.core.designsystem.component.DateField
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -237,8 +239,8 @@ fun AppointmentEditorScreen(onDone: () -> Unit, vm: AppointmentEditorViewModel =
                         st.doctors.forEach { doc -> FilterChip(d.practitionerId == doc.id, { if (editable) vm.edit { copy(practitionerId = doc.id) } }, { Text(doc.name) }) }
                     }
                 }
-                FormField(stringResource(R.string.appt_date), d.date.toString(), { v -> runCatching { LocalDate.parse(v) }.getOrNull()?.let { vm.edit { copy(date = it) } } }, enabled = editable)
-                FormField(stringResource(R.string.appt_time), d.startTime, { v -> vm.edit { copy(startTime = v) } }, error = err("startTime"), enabled = editable)
+                DateField(stringResource(R.string.appt_date), d.date.toString(), { v -> runCatching { LocalDate.parse(v) }.getOrNull()?.let { vm.edit { copy(date = it) } } }, enabled = editable)
+                TimeField(stringResource(R.string.appt_time), d.startTime, { v -> vm.edit { copy(startTime = v) } }, error = err("startTime"), enabled = editable)
                 Text(stringResource(R.string.duration_min), style = MediNestTheme.clinicalType.fieldLabel)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(10, 15, 20, 30, 45, 60, 90).forEach { m -> FilterChip(d.durationMinutes == m, { if (editable) vm.edit { copy(durationMinutes = m) } }, { Text("$m") }) }
