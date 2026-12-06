@@ -1,5 +1,6 @@
 package com.medinest.professional.core.ai
 
+import kotlinx.coroutines.flow.emitAll
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -117,7 +118,7 @@ class ClinicGatewayProvider @Inject constructor(
 
     override fun stream(request: AiRequest): Flow<AiEvent> = kotlinx.coroutines.flow.flow {
         val (url, token) = connection()
-        kotlinx.coroutines.flow.emitAll(transport.chat(url, token, request.model, request.messages))
+        emitAll(transport.chat(url, token, request.model, request.messages))
     }
 
     override suspend fun recipientDescription(): String {

@@ -1,5 +1,6 @@
 package com.medinest.professional.core.data
 
+import kotlinx.coroutines.flow.emitAll
 import com.medinest.professional.core.database.dao.AiDao
 import com.medinest.professional.core.database.dao.AnalyticsDao
 import com.medinest.professional.core.database.dao.ClinicalDao
@@ -154,7 +155,7 @@ class AiRepository @Inject constructor(
 
     private suspend fun providerId(): String = hub.activeProvider().id
 
-    fun observeConsent(patientId: String): Flow<Boolean?> = kotlinx.coroutines.flow.flow { kotlinx.coroutines.flow.emitAll(observeConsentFor(patientId, providerId())) }
+    fun observeConsent(patientId: String): Flow<Boolean?> = kotlinx.coroutines.flow.flow { emitAll(observeConsentFor(patientId, providerId())) }
 
     private fun observeConsentFor(patientId: String, providerId: String): Flow<Boolean?> =
         dao.observeLatestConsent(patientId, ConsentType.AI_SHARING.name, providerId).map { it?.granted }
