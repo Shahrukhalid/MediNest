@@ -48,6 +48,10 @@ android {
         buildConfig = true
     }
     sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
+    lint {
+        // The androidx lifecycle lint check crashes under AGP 8.7 lint with Kotlin 2.3 sources; the app uses no LiveData.
+        disable += "NullSafeMutableLiveData"
+    }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
