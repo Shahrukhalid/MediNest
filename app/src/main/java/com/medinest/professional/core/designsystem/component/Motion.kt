@@ -92,20 +92,19 @@ enum class OrbState { Off, Idle, Working }
 @Composable
 fun AiOrb(state: OrbState, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 56.dp) {
     val reduced = MediNestTheme.reducedMotion
-    val c = MediNestTheme.colors
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "orb")
-    val speed = if (state == OrbState.Working) 1400 else 4200
-    val angle by t.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween(speed, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
     val breath by t.animateFloat(0.92f, 1.04f, androidx.compose.animation.core.infiniteRepeatable(tween(1800), androidx.compose.animation.core.RepeatMode.Reverse), label = "breath")
-    val a = if (reduced || state == OrbState.Off) 0f else angle
     val b = if (reduced || state == OrbState.Off) 1f else breath
-    val colors = if (state == OrbState.Off) listOf(c.neuShadowDark, c.neuShadowDark.copy(alpha = 0.4f))
-        else listOf(c.heroStart, c.iconChipPurple, c.heroEnd, c.heroStart)
+    // A quiet glass bead in the accent colour: a slow pulse ring while working, still otherwise. No rainbow glow.
+    val accent = MediNestTheme.scheme.primary
+    val tint = if (state == OrbState.Off) MediNestTheme.scheme.outline else accent
+    val ring = if (state == OrbState.Working && !reduced) (b - 0.92f) / 0.12f else 0f
     Canvas(modifier.size(size).semantics { contentDescription = "AI ${state.name.lowercase()}" }) {
-        val r = this.size.minDimension / 2 * b
-        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(colors[1].copy(alpha = 0.35f), androidx.compose.ui.graphics.Color.Transparent)), r * 1.25f)
-        rotate(a) { drawCircle(androidx.compose.ui.graphics.Brush.sweepGradient(colors), r) }
-        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f), androidx.compose.ui.graphics.Color.Transparent),
-            center = androidx.compose.ui.geometry.Offset(center.x - r * 0.35f, center.y - r * 0.35f), radius = r * 0.7f), r)
+        val r = this.size.minDimension / 2 * 0.86f
+        if (ring > 0f) drawCircle(tint.copy(alpha = 0.25f * (1f - ring)), r * (1f + 0.14f * ring), style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.08f))
+        drawCircle(tint.copy(alpha = 0.22f), r)
+        drawCircle(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f), androidx.compose.ui.graphics.Color.Transparent), startY = center.y - r, endY = center.y + r * 0.2f), r)
+        drawCircle(tint, r * 0.36f)
+        drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.7f), r, style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.05f))
     }
 }

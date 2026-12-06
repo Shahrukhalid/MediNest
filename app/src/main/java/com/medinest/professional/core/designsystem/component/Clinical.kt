@@ -1,5 +1,7 @@
 package com.medinest.professional.core.designsystem.component
 
+import androidx.compose.ui.draw.shadow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -112,14 +114,18 @@ fun StatCard(label: String, value: String?, icon: ImageVector, tint: Color, modi
     }
 }
 
-/** Teal gradient hero card (e.g. "Today's Appointments"). */
+/** Accent-tinted glass sheet for the one headline block of a screen (e.g. "Today's appointments"). */
 @Composable
 fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = MediNestTheme.colors
+    val shape = MediNestTheme.shapes.large
     Column(
         modifier
-            .clip(MediNestTheme.shapes.large)
-            .background(Brush.linearGradient(listOf(c.heroStart, c.heroEnd)))
+            .shadow(16.dp, shape, ambientColor = c.heroEnd, spotColor = c.heroEnd)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(c.heroStart.copy(alpha = 0.92f), c.heroEnd.copy(alpha = 0.88f))))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.Transparent), endY = 260f))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.06f))), shape)
             .padding(20.dp),
         content = content,
     )
@@ -132,7 +138,8 @@ fun QuickAction(label: String, icon: ImageVector, tint: Color, onClick: () -> Un
         modifier
             .pressScale(interaction)
             .clip(MediNestTheme.shapes.medium)
-            .background(MediNestTheme.scheme.surface)
+            .background(MediNestTheme.colors.glassFill)
+            .border(MediNestTheme.depth.glassBorder, MediNestTheme.colors.glassBorder, MediNestTheme.shapes.medium)
             .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
