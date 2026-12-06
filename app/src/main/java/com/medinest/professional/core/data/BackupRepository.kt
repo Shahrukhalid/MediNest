@@ -215,12 +215,12 @@ class BackupRepository(
                     val hash = com.medinest.professional.core.database.entity.AuditChain.hash(prev, auditId, actor, "BACKUP_RESTORED", "clinic", null, at)
                     db.execSQL(
                         "INSERT INTO audit_logs (id, actor_staff_id, `action`, entity_type, entity_id, occurred_at_epoch_ms, device_id, prev_hash, hash) VALUES (?, ?, 'BACKUP_RESTORED', 'clinic', NULL, ?, NULL, ?, ?)",
-                        arrayOf(auditId, actor, at, prev, hash),
+                        arrayOf<Any?>(auditId, actor, at, prev, hash),
                     )
                 } else {
                     db.execSQL(
                         "INSERT INTO audit_logs (id, actor_staff_id, `action`, entity_type, entity_id, occurred_at_epoch_ms, device_id) VALUES (?, ?, 'BACKUP_RESTORED', 'clinic', NULL, ?, NULL)",
-                        arrayOf(auditId, actor, at),
+                        arrayOf<Any?>(auditId, actor, at),
                     )
                 }
             }
