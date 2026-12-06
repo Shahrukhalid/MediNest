@@ -39,6 +39,8 @@ data class AiMessageEntity(
     @ColumnInfo(name = "completion_tokens") val completionTokens: Int?,
     @ColumnInfo(name = "sources") val sources: String?,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    /** Which AI provider handled this turn (Phase C), so switching provider never mixes up a conversation's history. */
+    @ColumnInfo(name = "provider") val provider: String? = null,
 )
 
 @Entity(

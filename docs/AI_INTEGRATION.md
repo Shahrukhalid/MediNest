@@ -50,3 +50,19 @@ Safeguards:
 - **Consent:** patients without recorded AI consent are skipped silently.
 - **Identifiers:** before scanned-report text is sent, `Redactor` removes the identifiers MediNest knows: name tokens, patient number, date of birth in common formats, address, email, and any run of 10 or more digits (phones, national IDs). Lab values and reference ranges are kept. Redaction is best effort; it cannot remove identifiers MediNest doesn't know, such as a relative's name.
 - **Review:** everything the copilot writes is a `DRAFT` that a clinician must approve before it appears in the patient history.
+
+## AI Hub provider layer (Phase C)
+`core/ai/AiHub.kt` defines one interface for every inference mode:
+
+```
+AiOrchestrator ── active provider (user's choice, stored as an id)
+    └── AiProvider: status · validateCredentials · models · capabilities · modelChain · stream · recipientDescription
+          └── ClinicGatewayProvider (Mode D, the existing proxy; behaviour unchanged)
+          (next: OpenRouterProvider with the user's key, Gemini, OpenAI, Anthropic, custom endpoint, offline)
+```
+
+- Providers are registered with Hilt `@IntoSet`. Request and response conversion stays inside each adapter, so there are no switches on provider names elsewhere.
+- **No silent switching:** the orchestrator uses only the provider the user selected. Fallback is limited to that provider's own configured models, and changing provider is an explicit action (`select`).
+- **Consent:** checked against the active provider's id (`provider_scope`). Each AI message records the provider that produced it (DB v14), so a conversation's history stays attributable after switching.
+- **Capabilities:** unknown capabilities are `null`, never guessed. The gateway reports only streaming and context length.
+- **Errors:** providers report problems as `AiError` (disabled, not configured, unauthorized, rate limited, model unavailable, network, upstream), which the UI shows as messages.
