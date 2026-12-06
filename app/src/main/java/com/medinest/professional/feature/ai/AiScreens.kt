@@ -72,7 +72,8 @@ fun AiSettingsScreen(vm: AiSettingsViewModel = hiltViewModel()) {
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
         Text(stringResource(R.string.ai_settings), style = MediNestTheme.clinicalType.pageTitle)
         Text(stringResource(R.string.ai_privacy_summary), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
-        if (!vm.canConfigure) ErrorState(stringResource(R.string.ai_admin_only))
+        ProviderSection()
+        if (vm.canConfigure) SectionHeading(stringResource(R.string.ai_gateway_admin))
         if (vm.canConfigure) {
         GlassPanel(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(sp.sm)) {
@@ -171,7 +172,7 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
                 if (m.role == AiRole.ASSISTANT) {
                     AiGeneratedBadge()
                     Text(m.content, style = MediNestTheme.clinicalType.document, modifier = Modifier.padding(top = 6.dp))
-                    Text(listOfNotNull(m.model, m.usage?.let { "${it.promptTokens}+${it.completionTokens} tokens" }, DATE_TIME.format(m.createdAt)).joinToString(" · "),
+                    Text(listOfNotNull(m.model, m.usage?.let { "${it.promptTokens}+${it.completionTokens} tokens" + (it.cost?.let { c -> " · cost %.6f".format(c) } ?: "") }, DATE_TIME.format(m.createdAt)).joinToString(" · "),
                         style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
                     if (m.sources.isNotEmpty()) {
                         var open by remember(m.id) { mutableStateOf(false) }

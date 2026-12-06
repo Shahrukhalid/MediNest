@@ -66,3 +66,21 @@ AiOrchestrator ── active provider (user's choice, stored as an id)
 - **Consent:** checked against the active provider's id (`provider_scope`). Each AI message records the provider that produced it (DB v14), so a conversation's history stays attributable after switching.
 - **Capabilities:** unknown capabilities are `null`, never guessed. The gateway reports only streaming and context length.
 - **Errors:** providers report problems as `AiError` (disabled, not configured, unauthorized, rate limited, model unavailable, network, upstream), which the UI shows as messages.
+
+## OpenRouter with your own key (Phase D, Mode B)
+Settings → AI assistant settings → **AI provider** is available to every user who can use AI. The choice is per account.
+
+| Step | What happens |
+|---|---|
+| Save key | The key is checked first with `GET https://openrouter.ai/api/v1/key` and stored only if OpenRouter accepts it. It goes into the Tink credential vault, bound to this clinic and account. The screen shows only a masked value. Replacing and deleting are supported, and deleting returns the account to the clinic gateway. |
+| Key status | Shows label, free tier, credit limit, remaining credit, usage and rate limit, whatever OpenRouter reports for the key. |
+| Models | The live catalogue comes from `GET /api/v1/models`. It is cached for 24 h and can be refreshed, and is searchable. Each model shows free or paid (only when both prices are listed as 0, or not), context length, image and audio input, tools and JSON output, all from OpenRouter's metadata. Unknown values are not shown. |
+| Model choice | The first selected model is used and up to three more act as fallbacks, all within OpenRouter. MediNest never switches to another provider. |
+| Test | Sends a fixed prompt with no patient data and shows the reply, tokens and cost. |
+| Chat | Streams over SSE with cancellation. Requests ask for usage accounting, so the token counts and the cost OpenRouter reports are stored with each answer and shown under it. |
+| Errors | 401 means invalid key, 402 means no credits or key limit reached, 429 means rate limited (Retry-After is honoured), and 403 or 404 means the model is unavailable. These are shown as messages. |
+| Consent | Patient consent is recorded per provider. Consent for the clinic gateway does not cover OpenRouter. The consent dialog names OpenRouter and says it forwards the request to the company that runs the chosen model. |
+
+- The administrator can switch personal keys off for the clinic ("Allow staff to use their own AI keys").
+- Background copilot work has no signed-in user, so it always uses the clinic gateway.
+- JSON mode is passed through only when requested; the app does not use tool calling yet.

@@ -15,7 +15,8 @@ data class ProxyConfig(val defaultModel: String, val fallbackModels: List<String
 
 enum class AiRole { SYSTEM, USER, ASSISTANT }
 data class ChatTurn(val role: AiRole, val content: String)
-data class Usage(val promptTokens: Int, val completionTokens: Int)
+/** Token counts and, when the provider reports it, the request cost in the provider's credits (USD for OpenRouter). */
+data class Usage(val promptTokens: Int, val completionTokens: Int, val cost: Double? = null)
 
 sealed interface AiEvent {
     data class Delta(val text: String) : AiEvent
@@ -29,7 +30,8 @@ sealed class AiError(message: String) : Exception(message) {
     class ConsentRequired : AiError("Record the patient's consent to AI processing before sharing their data.")
     class RateLimited(val retryAfterSec: Int?) : AiError("The AI service is busy. Try again" + (retryAfterSec?.let { " in $it s" } ?: " shortly") + ".")
     class ModelUnavailable(val model: String) : AiError("Model $model is not available.")
-    class Unauthorized : AiError("The AI proxy rejected the access token.")
+    class Unauthorized : AiError("The AI service rejected the key or access token.")
+    class InsufficientCredits : AiError("Your AI account has no credits left, or this key reached its spending limit.")
     class Network(msg: String) : AiError("Could not reach the AI proxy: $msg")
     class Upstream(val code: Int) : AiError("The AI service returned an error ($code).")
 }
@@ -169,7 +171,7 @@ object SseParser {
         json.optJSONObject("error")?.let { return Chunk(null, null, null, false, it.optString("message", "error")) }
         val choice = json.optJSONArray("choices")?.optJSONObject(0)
         val delta = choice?.optJSONObject("delta")?.let { d -> if (d.isNull("content")) null else d.optString("content") }
-        val usage = json.optJSONObject("usage")?.let { Usage(it.optInt("prompt_tokens"), it.optInt("completion_tokens")) }
+        val usage = json.optJSONObject("usage")?.let { u -> Usage(u.optInt("prompt_tokens"), u.optInt("completion_tokens"), if (u.has("cost") && !u.isNull("cost")) u.optDouble("cost") else null) }
         return Chunk(delta?.takeIf { it.isNotEmpty() }, json.optString("model").takeIf { it.isNotEmpty() }, usage, false, null)
     }
 }
@@ -215,4 +217,5 @@ object LabExplainPrompt {
 
 object AiProviders {
     const val CLINIC_GATEWAY = "clinic_gateway"
+    const val OPENROUTER = "openrouter"
 }

@@ -242,7 +242,7 @@ class AiRepository @Inject constructor(
 
     fun observeMessages(conversationId: String): Flow<List<AiMessage>> = dao.observeMessages(conversationId).map { l ->
         l.map { m ->
-            AiMessage(m.id, AiRole.valueOf(m.role), m.content, m.model, m.promptTokens?.let { Usage(it, m.completionTokens ?: 0) },
+            AiMessage(m.id, AiRole.valueOf(m.role), m.content, m.model, m.promptTokens?.let { Usage(it, m.completionTokens ?: 0, m.cost) },
                 SourceCodec.decode(m.sources), Instant.ofEpochMilli(m.createdAt))
         }
     }
@@ -298,7 +298,7 @@ class AiRepository @Inject constructor(
                         savedId = UUID.randomUUID().toString()
                         dao.insertMessage(
                             AiMessageEntity(savedId!!, conversationId, AiRole.ASSISTANT.name, text.toString(), ev.model,
-                                ev.usage?.promptTokens, ev.usage?.completionTokens, SourceCodec.encode(sources), clock.millis(), ap.id),
+                                ev.usage?.promptTokens, ev.usage?.completionTokens, SourceCodec.encode(sources), clock.millis(), ap.id, ev.usage?.cost),
                         )
                     }
                     emit(ev)
