@@ -1,5 +1,7 @@
 package com.medinest.professional.feature.auth
 
+import com.medinest.professional.feature.security.Biometrics
+import com.medinest.professional.feature.security.findFragmentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,12 +86,29 @@ fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
             if (f.saving) stringResource(R.string.saving) else stringResource(R.string.setup_finish),
             viewModel::submit, Modifier.fillMaxWidth(), enabled = !f.saving,
         )
+        // A clean installation can start from an encrypted backup instead of a new clinic.
+        val backupVm: com.medinest.professional.feature.security.BackupViewModel = hiltViewModel()
+        val bui by backupVm.ui.collectAsStateWithLifecycle()
+        bui.busy?.let { Text(it, style = MediNestTheme.typography.bodySmall) }
+        bui.error?.let { FormMessage(it) }
+        com.medinest.professional.feature.security.RestorePanel(backupVm, bui)
+        com.medinest.professional.feature.security.RestartDialog(backupVm, bui)
     }
 }
 
 @Composable
 fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
     val f by viewModel.form.collectAsStateWithLifecycle()
+    val offer by viewModel.biometricOffer.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val title = stringResource(R.string.biometric_unlock_title)
+    val usePassword = stringResource(R.string.biometric_use_password)
+    val canBio = offer && Biometrics.available(context)
+    fun promptBio() {
+        val activity = context.findFragmentActivity() ?: return
+        Biometrics.prompt(activity, title, usePassword, viewModel::biometricSucceeded, viewModel::biometricFailed)
+    }
+    androidx.compose.runtime.LaunchedEffect(canBio) { if (canBio) promptBio() }
     AuthFrame {
         GlassPanel(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
@@ -103,6 +122,7 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
             if (f.busy) stringResource(R.string.signing_in) else stringResource(R.string.sign_in),
             viewModel::submit, Modifier.fillMaxWidth(), enabled = !f.busy,
         )
+        if (canBio) MediNestButton(stringResource(R.string.biometric_unlock), { promptBio() }, Modifier.fillMaxWidth(), kind = com.medinest.professional.core.designsystem.component.ButtonKind.Secondary)
         Text(stringResource(R.string.forgot_password_hint), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
     }
 }

@@ -120,7 +120,20 @@ class AuthRepository(
     suspend fun logout() {
         val s = sessions.current() ?: return
         audit.log(s.staffId, AuditAction.LOGOUT, "staff", s.staffId)
-        sessions.lock()
+        sessions.signOut()
+    }
+
+    /**
+     * Resumes a session locked on this device after a successful BIOMETRIC_STRONG check by the system prompt.
+     * Only an in-memory locked session can be resumed, and only while the account is still active.
+     */
+    suspend fun resumeWithBiometric(): Boolean {
+        val s = sessions.resumable() ?: return false
+        val user = staffDao.findById(s.staffId)
+        if (user == null || !user.isActive) { sessions.signOut(); return false }
+        sessions.resume(s)
+        audit.log(s.staffId, "BIOMETRIC_UNLOCK", "staff", s.staffId)
+        return true
     }
 
     companion object {

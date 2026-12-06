@@ -19,11 +19,11 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | 8 | Calendar and appointments | ✅ | #8 |
 | 9 | Clinical analytics and graphical reports | ✅ | #9 |
 | 10 | OpenRouter AI assistant (+ backend proxy) | ✅ | #10 |
-| 11 | AI report analysis + medical reference APIs | ✅ awaiting merge | #11 |
-| 12 | Encryption, audit logs, backup and restore | ⏳ (document encryption already done in Phase 6) | — |
+| 11 | AI report analysis + medical reference APIs | ✅ | #11 |
+| 12 | Encryption, audit logs, backup and restore | ✅ awaiting merge | #12 |
 | 13 | Motion graphics, UI polish, testing, release preparation | ⏳ | — |
 
-**Progress: 11 of 13 phases (≈ 85%).** The remaining three include the heaviest security work (database encryption, backup and restore).
+**Progress: 12 of 13 phases (≈ 92%).** The remaining three include the heaviest security work (database encryption, backup and restore).
 
 ## 2. Requirement-by-requirement status
 
@@ -148,7 +148,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | All 29 listed entities | ✅ | Except separate `staff_roles` table (roles are a fixed enum, documented) and a separate `clinical_notes` table (notes live in consultations) |
 | UUIDs, FKs, indexes, unique constraints, transactions, migrations | ✅ | |
 | Files encrypted outside DB | ✅ | |
-| Backup and restoration | ⏳ | Phase 12 |
+| Backup and restoration | ✅ | Phase 12 |
 
 ### Part 20 — Security and privacy
 | Requirement | Status | Notes |
@@ -157,11 +157,11 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Document encryption with Keystore | ✅ | |
 | Consent management (AI) | ✅ | Data-processing consent capture still to add |
 | AI optional, can be disabled; minimal data to providers; no analytics/crash SDKs | ✅ | |
-| **Database encryption** | ⏳ | **Phase 12 (SQLCipher)**: extracted text and lab values are currently unencrypted at rest |
-| Optional biometric lock | ⏳ | Phase 12 |
-| Encrypted backups, secure restore | ⏳ | Phase 12 |
-| Key generation, recovery, rotation documentation | 🟡 | Documents covered; DB and backup keys in Phase 12 |
-| Audit log viewer for admins | ⏳ | Phase 12 |
+| Database encryption | ✅ | SQLCipher; existing installs encrypted on upgrade |
+| Optional biometric lock | ✅ | Resumes a locked session only |
+| Encrypted backups, secure restore | ✅ | Tested on a clean install |
+| Key generation, recovery, rotation documentation | ✅ | docs/SECURITY.md; automatic key rotation not implemented |
+| Audit log viewer for admins | ✅ | Not tamper-evident yet (no hash chain) |
 | No compliance claims | ✅ | |
 
 ### Part 21 — Motion
@@ -174,14 +174,15 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Requirement | Status |
 |---|---|
 | Themes, clinic info, staff, AI model and privacy settings | ✅ |
-| Language, notification settings, backup/restore, biometric, data export, About, privacy policy, terms | ⏳ Phases 12–13 |
+| Backup/restore, biometric, data export, audit log | ✅ |
+| Language, notification settings, About, privacy policy, terms | ⏳ Phase 13 |
 
 ### Part 23 — Backup and export
 | Requirement | Status |
 |---|---|
 | Consultation PDF, prescription PDF, trend/analytics PDF | ✅ |
 | Lab comparison PDF | 🟡 (lab trends export covers it) |
-| Encrypted DB + document backup, restore, integrity checks, patient history PDF, CSV/JSON export | ⏳ Phase 12 |
+| Encrypted DB + document backup, restore, integrity checks, patient history PDF, CSV and FHIR JSON export | ✅ |
 
 ### Part 24 — Testing
 | Requirement | Status | Notes |
@@ -189,7 +190,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Patients, duplicates, encounters, prescriptions, DB relations, RBAC, encryption, documents, OCR parsing, analytics, AI parsing and failures | ✅ | Unit + emulator tests run on every PR |
 | Migration tests | ✅ | v1 → v9 |
 | Backend tests | ✅ | `node --test` in CI |
-| Backup restoration tests | ⏳ | Phase 12 |
+| Backup restoration tests | ✅ | Emulator test restores onto a clean install |
 | Compose UI, navigation, theme, screen-size tests | ⏳ | Phase 13 |
 
 ### Part 25 — Docs and GitHub
@@ -197,7 +198,8 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 |---|---|
 | README, architecture, DB plan, AI integration, backend README, `.env.example`, `.gitignore` | ✅ |
 | Owner rules, no AI attribution, CODEOWNERS, branch protection, CI | ✅ |
-| Dedicated security doc, DB schema reference, testing guide, release guide | ⏳ Phases 12–13 |
+| Security doc | ✅ docs/SECURITY.md |
+| DB schema reference, testing guide, release guide | ⏳ Phase 13 |
 
 ## 3. Remaining work
 
@@ -210,7 +212,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
    - Kept apart from patient records.
 5. Country/region settings and a pluggable regional medicine catalog.
 
-### Phase 12 — Security, backup and restore
+### Phase 12 — Security, backup and restore ✅ (PR #12)
 1. SQLCipher database encryption with a passphrase wrapped by Keystore; migration of the existing plain database.
 2. Optional biometric unlock.
 3. Encrypted full backup (database + documents) with a user passphrase, integrity checks, and restore tested on a clean install.

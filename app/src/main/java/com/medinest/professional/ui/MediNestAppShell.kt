@@ -72,6 +72,8 @@ private const val STAFF_ROUTE = "staff"
 
 private const val AI_SETTINGS_ROUTE = "ai-settings"
 private const val REFERENCE_ROUTE = "reference"
+private const val BACKUP_ROUTE = "backup"
+private const val AUDIT_ROUTE = "audit-log"
 
 @Composable
 fun MediNestAppShell(session: Session) {
@@ -129,6 +131,8 @@ fun MediNestAppShell(session: Session) {
                         openCatalog = { nav.navigate(CATALOG_ROUTE) },
                         openAiSettings = { nav.navigate(AI_SETTINGS_ROUTE) },
                         openReference = { nav.navigate(REFERENCE_ROUTE) },
+                        openBackup = { nav.navigate(BACKUP_ROUTE) },
+                        openAudit = { nav.navigate(AUDIT_ROUTE) },
                     )
                 }
                 composable(TopLevelDestination.PATIENTS.route) {
@@ -200,6 +204,8 @@ fun MediNestAppShell(session: Session) {
                     arguments = listOf(navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null }),
                 ) { AssistantScreen() }
                 composable(AI_SETTINGS_ROUTE) { AiSettingsScreen() }
+                composable(BACKUP_ROUTE) { com.medinest.professional.feature.security.BackupScreen() }
+                composable(AUDIT_ROUTE) { com.medinest.professional.feature.security.AuditLogScreen() }
                 composable(REFERENCE_ROUTE) { com.medinest.professional.feature.reference.ReferenceScreen() }
                 TopLevelDestination.entries.filter { it.plannedPhase != null }.forEach { dest ->
                     composable(dest.route) {

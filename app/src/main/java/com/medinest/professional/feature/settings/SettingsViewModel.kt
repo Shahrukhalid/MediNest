@@ -22,6 +22,14 @@ class SettingsViewModel @Inject constructor(
     val themeMode: StateFlow<ThemeMode> =
         prefs.themeMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.SYSTEM)
 
+    val biometricUnlock: StateFlow<Boolean> =
+        prefs.biometricUnlock.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Enabling is only called after a successful biometric prompt in the UI. */
+    fun setBiometric(enabled: Boolean) {
+        viewModelScope.launch { prefs.setBiometricUnlock(enabled) }
+    }
+
     fun onThemeSelected(mode: ThemeMode) {
         viewModelScope.launch { prefs.setThemeMode(mode) }
     }

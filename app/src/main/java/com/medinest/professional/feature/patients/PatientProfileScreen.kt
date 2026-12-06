@@ -60,6 +60,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
     val patient by viewModel.patient.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val info by viewModel.info.collectAsStateWithLifecycle()
+    val printContext = androidx.compose.ui.platform.LocalContext.current
     val fhirLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/fhir+json"),
     ) { uri -> uri?.let(viewModel::exportFhir) }
@@ -85,6 +86,9 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         if (viewModel.canEdit) MediNestButton(stringResource(R.string.edit_patient), { onEdit(pt.id) }, kind = ButtonKind.Secondary)
                         if (viewModel.canViewClinical || viewModel.canRecordAllergy) MediNestButton(stringResource(R.string.open_trends), { openTrends(pt.id) }, kind = ButtonKind.Secondary)
                         if (viewModel.canUseAi) MediNestButton(stringResource(R.string.ask_ai), { openAssistant(pt.id) }, kind = ButtonKind.Secondary)
+                        if (viewModel.canExportFhir) MediNestButton(stringResource(R.string.print_history), {
+                            viewModel.printHistory { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "MediNest history ${pt.displayId}", lines) }
+                        }, kind = ButtonKind.Secondary)
                         if (viewModel.canExportFhir) MediNestButton(stringResource(R.string.export_fhir), { fhirLauncher.launch("patient-${pt.displayId}-fhir.json") }, kind = ButtonKind.Secondary)
                     }
                     Tabs(pt, viewModel, openEncounter, openPrescription, openDocument, openLab, bookAppointment, openAppointment)

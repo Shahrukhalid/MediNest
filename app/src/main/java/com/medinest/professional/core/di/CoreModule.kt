@@ -40,8 +40,15 @@ object CoreModule {
 
     @Provides
     @Singleton
-    fun provideDatabase(@ApplicationContext context: Context): MediNestDatabase =
-        Room.databaseBuilder(context, MediNestDatabase::class.java, MediNestDatabase.NAME)
+    fun provideDatabase(@ApplicationContext context: Context, keys: com.medinest.professional.core.database.DatabaseKeyManager): MediNestDatabase {
+        // Encrypted at rest with SQLCipher (Phase 12). Older plaintext installs are encrypted once, before Room opens the file.
+        com.medinest.professional.core.database.DatabaseEncryption.loadLibrary()
+        val keyExisted = keys.hasKey()
+        com.medinest.professional.core.database.DatabaseEncryption.quarantineIfKeyLost(context, MediNestDatabase.NAME, keyExisted)
+        val key = keys.sqlcipherKey()
+        com.medinest.professional.core.database.DatabaseEncryption.encryptIfPlaintext(context, MediNestDatabase.NAME, key)
+        return Room.databaseBuilder(context, MediNestDatabase::class.java, MediNestDatabase.NAME)
+            .openHelperFactory(net.zetetic.database.sqlcipher.SupportOpenHelperFactory(key.toByteArray(Charsets.US_ASCII)))
             .addMigrations(*ALL_MIGRATIONS)
             // No fallbackToDestructiveMigration: clinical data must never be dropped silently.
             .addCallback(object : RoomDatabase.Callback() {
@@ -50,6 +57,7 @@ object CoreModule {
                 }
             })
             .build()
+    }
 
     @Provides
     fun provideAuditLogDao(db: MediNestDatabase): AuditLogDao = db.auditLogDao()

@@ -27,6 +27,13 @@ class SessionManager(private val clock: Clock, val timeoutMs: Long) {
 
     private var lastActiveAt = 0L
 
+    /**
+     * The session most recently locked by inactivity or "Lock now", kept in memory only so a biometric check can
+     * resume it. Cleared by sign-out and lost on process death (then the password is required).
+     */
+    private var locked: Session? = null
+    private var lockedAt = 0L
+
     fun start(session: Session) {
         lastActiveAt = clock.millis()
         lastUsername = session.username
@@ -46,7 +53,23 @@ class SessionManager(private val clock: Clock, val timeoutMs: Long) {
     }
 
     fun lock() {
+        _session.value?.let { locked = it; lockedAt = clock.millis() }
         _session.value = null
+    }
+
+    /** Ends the session completely; biometric resume is no longer possible. */
+    fun signOut() {
+        locked = null
+        _session.value = null
+    }
+
+    /** The locked session that may be resumed by biometrics, if it is not older than [MAX_RESUME_MS]. */
+    fun resumable(): Session? = locked?.takeIf { clock.millis() - lockedAt < MAX_RESUME_MS }
+
+    fun resume(expected: Session) {
+        check(locked == expected) { "No matching locked session" }
+        locked = null
+        start(expected)
     }
 
     fun current(): Session? = _session.value
@@ -67,5 +90,6 @@ class SessionManager(private val clock: Clock, val timeoutMs: Long) {
 
     companion object {
         const val DEFAULT_TIMEOUT_MS = 5 * 60 * 1000L
+        const val MAX_RESUME_MS = 12 * 60 * 60 * 1000L
     }
 }

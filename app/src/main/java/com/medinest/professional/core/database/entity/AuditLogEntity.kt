@@ -22,3 +22,5 @@ data class AuditLogEntity(
     @ColumnInfo(name = "occurred_at_epoch_ms") val occurredAtEpochMs: Long,
     @ColumnInfo(name = "device_id") val deviceId: String?,
 )
+
+data class AuditRow(@androidx.room.Embedded val log: AuditLogEntity, @ColumnInfo(name = "actor_name") val actorName: String?)

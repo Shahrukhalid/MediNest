@@ -78,6 +78,9 @@ interface PatientDao {
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertCondition(c: MedicalConditionEntity)
     @Update suspend fun updateCondition(c: MedicalConditionEntity)
 
+    @Query("SELECT * FROM patients WHERE clinic_id = :clinicId ORDER BY patient_number")
+    suspend fun allForClinic(clinicId: String): List<PatientEntity>
+
     @Query("SELECT * FROM medical_conditions WHERE id = :id") suspend fun getCondition(id: String): MedicalConditionEntity?
 
     @Query("SELECT * FROM medical_conditions WHERE patient_id = :patientId ORDER BY status, recorded_at DESC")
