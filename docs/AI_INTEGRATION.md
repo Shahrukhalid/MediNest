@@ -116,3 +116,21 @@ Each provider has its own adapter in `core/network/ProviderApis.kt`, built from 
   - "Use this provider", which never switches automatically.
   - Models: search; filters for free, images, tools and JSON (only on values the provider reports); ordered selection where the first is used and the rest are fallbacks within this provider; a test with no patient data showing tokens and cost.
 - The clinic gateway page keeps the administrator configuration and the Copilot.
+
+## Offline model installation (Phase G, Mode A, first part)
+The model is **not bundled** in the APK. MedGemma 2 E4B is about 4.7 GB, larger than Play's 1.5 GB limit per AI pack. An AI administrator installs it from Settings → AI settings → **Offline medical AI**.
+
+1. **Device check:**
+   - Shows memory, free memory, free storage, CPU ABI and thermal state.
+   - Tiers: Recommended (12 GB or more), Minimum (8 GB, MedGemma may be slow), Unsupported (not 64-bit ARM, low-RAM device, or under 8 GB). Installation is blocked on Unsupported phones.
+   - This is a hardware check only. Speed must be benchmarked on real phones.
+2. **Install from a direct HTTPS link:**
+   - The link can be the clinic's own server or a Hugging Face `resolve` link. Hugging Face needs the user's access token after accepting the model licence.
+   - The link must pass the same public-HTTPS guard as custom endpoints.
+   - The download runs as a WorkManager foreground job (data-sync type, progress notification). It can be set to Wi-Fi only, retries with backoff, and resumes interrupted downloads with HTTP Range. If the server does not support ranges, the file restarts from zero.
+   - The token is stored in the vault, sent only to the link's own host (OkHttp drops it on cross-host redirects), and deleted after installation.
+3. **Or import a file already on the phone** through the system file picker.
+4. **Integrity:** every file must match a SHA-256 checksum before it is installed: the one the admin enters, or Hugging Face's published checksum (`X-Linked-Etag`). Files that cannot be verified, or do not match, are refused and deleted.
+5. **Storage:** files go in `noBackupFilesDir/models` (private, not backed up), with a manifest recording size, SHA-256, source host and install time. The admin can cancel, remove or replace the model.
+
+**Next:** the LiteRT-LM runtime that loads the installed `.litertlm` file and answers on the device, plus a lighter fallback model for 8 GB phones. The runtime will only be called "working" after real-device testing.

@@ -693,7 +693,7 @@
     <string name="ai_status_off_admin">Off by admin</string>
     <string name="ai_status_not_available">Not available yet</string>
     <string name="ai_offline_title">Offline medical AI</string>
-    <string name="ai_offline_body">On-device MedGemma for supported phones is planned. It will need a separate download and a phone with enough memory; nothing is installed yet.</string>
+    <string name="ai_offline_body">Install MedGemma on this phone from a link or a file. Runs without internet once the on-device runtime is added.</string>
     <string name="ai_usage_title">Your usage (last 30 days)</string>
     <string name="ai_usage_none">No AI answers in the last 30 days.</string>
     <string name="ai_usage_row">%1$d answers · %2$d tokens</string>
@@ -709,4 +709,34 @@
     <string name="byok_last_failed">Last check %1$s failed: %2$s</string>
     <string name="byok_fallback_note">Tap models in order: the first is used, the others are fallbacks within this provider only.</string>
     <string name="byok_count">%1$d of %2$d models</string>
+    <!-- Phase G -->
+    <string name="ai_offline_manage">Manage</string>
+    <string name="offline_explain">The model is not part of the app. An administrator installs it once from a direct download link or from a file already on the phone. Every file is checked against its SHA-256 checksum before it can be used, and stays in private app storage (not in backups).</string>
+    <string name="offline_device">This phone</string>
+    <string name="offline_device_line">Memory %1$s (free now %2$s) · free storage %3$s · %4$s</string>
+    <string name="offline_tier_ok">Meets the recommended 12 GB memory for MedGemma</string>
+    <string name="offline_tier_min">Meets the 8 GB minimum. MedGemma may be slow or unstable here; a lighter offline model is planned.</string>
+    <string name="offline_tier_no">This phone cannot run the offline model (needs 64-bit ARM and at least 8 GB memory).</string>
+    <string name="offline_too_hot">Phone is hot: heavy AI work should wait until it cools down.</string>
+    <string name="offline_benchmark_note">This is a hardware check only. Real speed must be measured on this phone once the runtime is added.</string>
+    <string name="offline_installed">Model installed and verified</string>
+    <string name="offline_installed_line">%1$s · from %2$s · %3$s</string>
+    <string name="offline_runtime_pending">On-device answers will be enabled in the next step (LiteRT-LM runtime).</string>
+    <string name="offline_remove">Remove model</string>
+    <string name="offline_downloading">Downloading %1$s of %2$s</string>
+    <string name="offline_resume_note">Runs in the background and resumes automatically after interruptions.</string>
+    <string name="offline_verifying">Verifying the checksum…</string>
+    <string name="offline_admin_only">Only an AI administrator can install the offline model.</string>
+    <string name="offline_install">Install the model</string>
+    <string name="offline_url">Direct download link (https)</string>
+    <string name="offline_url_hint">Your own server link, or a Hugging Face link such as https://huggingface.co/&lt;org&gt;/&lt;repo&gt;/resolve/main/&lt;file&gt;.litertlm</string>
+    <string name="offline_sha">SHA-256 checksum (optional for Hugging Face links)</string>
+    <string name="offline_token">Access token (only if the link needs it)</string>
+    <string name="offline_wifi_only">Download on Wi-Fi only</string>
+    <string name="offline_license">You must have accepted the model\'s licence (Health AI Developer Foundations terms) before downloading. The token is stored encrypted and deleted after installation.</string>
+    <string name="offline_download">Download and install</string>
+    <string name="offline_import">Import a file from this phone</string>
+    <string name="offline_import_hint">Enter the file\'s SHA-256 above first; the import is refused if it does not match.</string>
+    <string name="channel_model_download">Offline model download</string>
+    <string name="model_download_title">Downloading offline medical AI model</string>
 </resources>
