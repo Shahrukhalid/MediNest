@@ -27,13 +27,45 @@ data class ModelTestResult(val reply: String, val model: String, val usage: Usag
 
 /** Bring-your-own-key management for every BYOK provider. Every key change is audited (never the key itself). */
 @Singleton
-class ByokRepository @Inject constructor(
+class ByokRepository(
     private val hub: AiOrchestrator,
     private val settings: OpenRouterSettingsSource,
     private val vault: CredentialStore,
     private val sessions: SessionManager,
     private val audit: AuditLogger,
+    private val dao: com.medinest.professional.core.database.dao.AiDao? = null,
+    private val clock: java.time.Clock = java.time.Clock.systemUTC(),
+    @Suppress("UNUSED_PARAMETER") marker: Unit = Unit,
 ) {
+    @Inject constructor(
+        hub: AiOrchestrator, settings: OpenRouterSettingsSource, vault: CredentialStore, sessions: SessionManager, audit: AuditLogger,
+        dao: com.medinest.professional.core.database.dao.AiDao, clock: java.time.Clock,
+    ) : this(hub, settings, vault, sessions, audit, dao, clock, Unit)
+
+    private suspend fun record(provider: String, c: CredentialCheck) {
+        sessions.current()?.let { settings.setLastCheck(it.staffId, provider, com.medinest.professional.core.ai.LastCheck(c.ok, c.message, clock.millis())) }
+    }
+
+    suspend fun lastCheck(provider: String): com.medinest.professional.core.ai.LastCheck? = settings.lastCheck(sessions.require(Permission.USE_AI).staffId, provider)
+
+    data class ProviderSummary(val id: String, val name: String, val configured: Boolean, val enabled: Boolean, val detail: String?, val models: List<String>, val sendsDataOffDevice: Boolean)
+
+    /** Status of every provider for this account (AI settings list). Failures show as "not configured", never crash. */
+    suspend fun providers(): List<ProviderSummary> {
+        val s = sessions.require(Permission.USE_AI)
+        return hub.all().map { p ->
+            val st = runCatching { p.status() }.getOrNull()
+            ProviderSummary(p.id, p.displayName, st?.configured == true, st?.enabled == true, st?.detail,
+                if (p is ByokProvider) settings.models(s.staffId, p.id) else emptyList(), p.sendsDataOffDevice)
+        }
+    }
+
+    /** Answers, tokens and reported cost per provider for this account over [days]. */
+    suspend fun usage(days: Int = 30): List<com.medinest.professional.core.database.entity.ProviderUsageRow> {
+        val s = sessions.require(Permission.USE_AI)
+        return dao?.usageByProvider(s.staffId, clock.millis() - days * 86_400_000L).orEmpty()
+    }
+
     val byokAllowed: Flow<Boolean> get() = settings.byokAllowed
 
     private fun byok(provider: String): ByokProvider =
@@ -62,6 +94,7 @@ class ByokRepository @Inject constructor(
         val k = key.trim()
         if (k.length < 16 || k.any { it.isWhitespace() }) throw ValidationException("key", "This does not look like an API key")
         val check = byok(provider).check(k)
+        record(provider, check)
         if (check.ok) {
             vault.put(ref(provider), k)
             audit.log(s.staffId, "BYOK_KEY_SAVED_${provider.uppercase()}", "staff", s.staffId)
@@ -69,7 +102,7 @@ class ByokRepository @Inject constructor(
         return check
     }
 
-    suspend fun validate(provider: String = AiProviders.OPENROUTER): CredentialCheck = byok(provider).validateCredentials()
+    suspend fun validate(provider: String = AiProviders.OPENROUTER): CredentialCheck = byok(provider).validateCredentials().also { record(provider, it) }
 
     suspend fun deleteKey(provider: String = AiProviders.OPENROUTER) {
         val s = sessions.require(Permission.USE_AI)

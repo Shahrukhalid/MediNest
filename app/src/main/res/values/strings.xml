@@ -681,4 +681,32 @@
     <string name="byok_key_generic">API key</string>
     <string name="byok_endpoint">Endpoint base URL (OpenAI-compatible)</string>
     <string name="byok_endpoint_hint">Must be a public https:// address, for example https://api.example.com/v1. Local and private network addresses are refused.</string>
+    <!-- Phase F -->
+    <string name="ai_active_provider">Active AI provider</string>
+    <string name="ai_active_model">Model: %1$s</string>
+    <string name="ai_providers">Providers</string>
+    <string name="ai_online">Online, data leaves the device</string>
+    <string name="ai_on_device">On this device</string>
+    <string name="ai_status_ready">Ready</string>
+    <string name="ai_status_setup">Set up</string>
+    <string name="ai_status_off">Off</string>
+    <string name="ai_status_off_admin">Off by admin</string>
+    <string name="ai_status_not_available">Not available yet</string>
+    <string name="ai_offline_title">Offline medical AI</string>
+    <string name="ai_offline_body">On-device MedGemma for supported phones is planned. It will need a separate download and a phone with enough memory; nothing is installed yet.</string>
+    <string name="ai_usage_title">Your usage (last 30 days)</string>
+    <string name="ai_usage_none">No AI answers in the last 30 days.</string>
+    <string name="ai_usage_row">%1$d answers · %2$d tokens</string>
+    <string name="ai_usage_note">Token counts and costs are shown only as reported by each provider. Cost is in the provider\'s own credits.</string>
+    <string name="ai_privacy_title">Privacy and safety</string>
+    <string name="ai_privacy_points">• Patient data is sent only after consent for that specific provider.\n• Names, patient IDs and contact details are never sent; context is limited to the records you choose.\n• MediNest never switches provider by itself; fallbacks stay within the provider you chose.\n• AI answers are drafts. Nothing enters a patient record until a clinician approves it.\n• Keys are encrypted on this device for your account and never included in backups or exports.</string>
+    <string name="ai_admin_title">Administrator</string>
+    <string name="ai_gateway_and_copilot">Clinic AI gateway and Copilot</string>
+    <string name="ai_gateway_and_copilot_hint">Gateway address and token, model allow-list and fallbacks, automatic report reading and daily reports.</string>
+    <string name="byok_connection">Connection</string>
+    <string name="byok_use_this">Use this provider</string>
+    <string name="byok_last_ok">Last check %1$s: %2$s</string>
+    <string name="byok_last_failed">Last check %1$s failed: %2$s</string>
+    <string name="byok_fallback_note">Tap models in order: the first is used, the others are fallbacks within this provider only.</string>
+    <string name="byok_count">%1$d of %2$d models</string>
 </resources>
