@@ -145,7 +145,7 @@ The model is **not bundled** in the APK. MedGemma 2 E4B is about 4.7 GB, larger 
   - No image input yet.
   - The context window of the converted model limits how much patient history fits.
   - Behaviour on 8 GB phones must be checked on real devices; a lighter fallback model is still planned.
-  - Pinned to LiteRT-LM 0.10.2, which needs Kotlin 2.3 (toolchain upgrade, PR #23). Releases from 0.11 onward ship Java 25 bytecode, which needs AGP 9; moving to them is a later toolchain step. A model file produced for a newer runtime may not load on 0.10.2. In that case the app shows "Model … is not available" and nothing is sent anywhere.
+  - LiteRT-LM 0.20.1 (December 2026), on AGP 9.5, Gradle 9.6 and Kotlin 2.4 (PR #25). Earlier phases used 0.10.2 because the old toolchain could not compile or dex newer releases.
 
 ## Lighter offline model (Phase G, part 3)
 - **Model catalogue** (`OfflineModels`), with one model installed at a time:
@@ -156,4 +156,4 @@ The model is **not bundled** in the APK. MedGemma 2 E4B is about 4.7 GB, larger 
 - **Warning for the general model:** when it is installed, the app says it is not trained for medicine and is for drafting and summaries only, with every clinical statement to be checked.
 - **Still to do on real phones:**
   - Run "Test speed on this phone" on an 8 GB and a 12 GB device for each model and record the results here.
-  - Confirm that both `.litertlm` files load on LiteRT-LM 0.10.2.
+  - Confirm that both `.litertlm` files load on the pinned LiteRT-LM version.
