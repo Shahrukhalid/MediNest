@@ -648,4 +648,28 @@
     <string name="audit_integrity_ok">Integrity verified: %1$d chained entries, no changes detected.</string>
     <string name="audit_integrity_broken">Integrity check FAILED near %1$s. An audit entry was changed or removed.</string>
     <string name="audit_verify">Verify integrity</string>
+    <!-- Phase D -->
+    <string name="ai_gateway_admin">Clinic AI gateway (administrator)</string>
+    <string name="ai_provider_title">AI provider</string>
+    <string name="ai_provider_gateway">Clinic AI gateway</string>
+    <string name="ai_provider_openrouter">OpenRouter (your key)</string>
+    <string name="ai_provider_note">Your choice applies to your account only. MediNest never switches provider on its own. Each provider needs its own patient consent.</string>
+    <string name="byok_disabled_by_admin">Personal AI keys are turned off by your clinic administrator.</string>
+    <string name="byok_allow">Allow staff to use their own AI keys</string>
+    <string name="byok_title">OpenRouter: your own API key</string>
+    <string name="byok_explain">Use your free or paid OpenRouter key. It is checked with OpenRouter, stored encrypted on this device for your account only, and never included in backups or exports. Requests and charges go to your OpenRouter account.</string>
+    <string name="byok_saved_key">Saved key: %1$s</string>
+    <string name="byok_validate">Check</string>
+    <string name="byok_key">OpenRouter API key</string>
+    <string name="byok_replace_key">Replace key</string>
+    <string name="byok_save_key">Check and save key</string>
+    <string name="byok_models">Models</string>
+    <string name="byok_load_models">Load models</string>
+    <string name="byok_refresh">Refresh list</string>
+    <string name="byok_selected">In use: %1$s (first model, then fallbacks)</string>
+    <string name="byok_search">Search models</string>
+    <string name="byok_in_use">In use</string>
+    <string name="byok_test">Test first model</string>
+    <string name="byok_test_result">%1$s replied: %2$s</string>
+    <string name="byok_usage">%1$d prompt + %2$d completion tokens</string>
 </resources>

@@ -100,6 +100,16 @@ object CoreModule {
     fun provideClinicGateway(impl: com.medinest.professional.core.ai.ClinicGatewayProvider): com.medinest.professional.core.ai.AiProvider = impl
 
     @Provides
+    @dagger.multibindings.IntoSet
+    fun provideOpenRouter(impl: com.medinest.professional.core.ai.OpenRouterProvider): com.medinest.professional.core.ai.AiProvider = impl
+
+    @Provides
+    fun provideOpenRouterSettings(impl: com.medinest.professional.core.ai.DataStoreOpenRouterSettings): com.medinest.professional.core.ai.OpenRouterSettingsSource = impl
+
+    @Provides
+    fun provideModelCache(impl: com.medinest.professional.core.ai.FileModelCatalogCache): com.medinest.professional.core.ai.ModelCatalogCache = impl
+
+    @Provides
     fun provideActiveProvider(impl: com.medinest.professional.core.ai.DataStoreActiveProvider): com.medinest.professional.core.ai.ActiveProviderSource = impl
 
     @Provides

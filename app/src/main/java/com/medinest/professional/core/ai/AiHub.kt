@@ -49,7 +49,8 @@ data class ProviderStatus(val configured: Boolean, val enabled: Boolean, val det
 /** Result of checking credentials with the provider itself. [usage] carries what the provider reports, if anything. */
 data class CredentialCheck(val ok: Boolean, val message: String, val usage: Map<String, String> = emptyMap())
 
-data class AiRequest(val model: String, val messages: List<ChatTurn>, val maxTokens: Int? = null)
+/** [jsonMode] asks for a JSON object answer; only honoured by providers and models that report structured output. */
+data class AiRequest(val model: String, val messages: List<ChatTurn>, val maxTokens: Int? = null, val jsonMode: Boolean = false)
 
 interface AiProvider {
     val id: String
@@ -133,11 +134,23 @@ interface ActiveProviderSource {
     suspend fun setActive(id: String)
 }
 
+/**
+ * The choice is per account: one doctor using their own OpenRouter key does not change the provider for colleagues.
+ * Without a signed-in user (background work) the clinic gateway is used.
+ */
 @Singleton
-class DataStoreActiveProvider @Inject constructor(private val dataStore: DataStore<Preferences>) : ActiveProviderSource {
-    override val activeId: Flow<String> = dataStore.data.map { it[KEY] ?: AiProviders.CLINIC_GATEWAY }
-    override suspend fun setActive(id: String) { dataStore.edit { it[KEY] = id } }
-    private companion object { val KEY = stringPreferencesKey("ai_active_provider") }
+class DataStoreActiveProvider @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+    private val sessions: com.medinest.professional.core.security.SessionManager,
+) : ActiveProviderSource {
+    private fun key(staffId: String) = stringPreferencesKey("ai_active_provider_$staffId")
+    override val activeId: Flow<String> = kotlinx.coroutines.flow.combine(dataStore.data, sessions.session) { p, s ->
+        s?.let { p[key(it.staffId)] } ?: AiProviders.CLINIC_GATEWAY
+    }
+    override suspend fun setActive(id: String) {
+        val s = sessions.current() ?: throw com.medinest.professional.core.model.AccessDeniedException(com.medinest.professional.core.model.Permission.USE_AI)
+        dataStore.edit { it[key(s.staffId)] = id }
+    }
 }
 
 @Singleton
