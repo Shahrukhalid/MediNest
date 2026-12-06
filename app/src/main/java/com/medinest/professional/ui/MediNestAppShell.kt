@@ -209,7 +209,11 @@ fun MediNestAppShell(session: Session) {
                     "assistant?patientId={patientId}",
                     arguments = listOf(navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null }),
                 ) { AssistantScreen() }
-                composable(AI_SETTINGS_ROUTE) { AiSettingsScreen() }
+                composable(AI_SETTINGS_ROUTE) { com.medinest.professional.feature.ai.AiHubScreen(openProvider = { id -> nav.navigate("ai-provider/$id") }) }
+                composable("ai-provider/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
+                    if (e.arguments?.getString("id") == com.medinest.professional.core.model.AiProviders.CLINIC_GATEWAY) AiSettingsScreen()
+                    else com.medinest.professional.feature.ai.ByokProviderScreen()
+                }
                 composable(BACKUP_ROUTE) { com.medinest.professional.feature.security.BackupScreen() }
                 composable(AUDIT_ROUTE) { com.medinest.professional.feature.security.AuditLogScreen() }
                 composable(ARCHIVED_ROUTE) { com.medinest.professional.feature.patients.ArchivedPatientsScreen() }

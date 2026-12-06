@@ -79,3 +79,5 @@ data class ReferenceCacheEntity(
     val payload: String,
     @ColumnInfo(name = "retrieved_at") val retrievedAt: Long,
 )
+
+data class ProviderUsageRow(val provider: String, val answers: Int, val promptTokens: Long, val completionTokens: Long, val cost: Double?)

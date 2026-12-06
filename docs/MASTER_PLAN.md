@@ -26,7 +26,8 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | B | AI Hub brief Phase B: credential vault (Tink), provider-scoped consent, audit hash chain, backend client identity, quotas and audit | ✅ | #16 |
 | C | AI Hub provider layer: AiProvider interface, orchestrator (no silent provider switching), clinic gateway as first provider, provider per message | ✅ | #17 |
 | D | OpenRouter BYOK: vault-stored per-account key, validation, live models with capabilities, model choice and test, streaming with cost, admin policy, per-provider consent | ✅ | #18 |
-| E | Direct provider adapters: Google Gemini, OpenAI, Anthropic and custom OpenAI-compatible endpoints (HTTPS and public addresses only) | ✅ awaiting merge | #19 |
+| E | Direct provider adapters: Google Gemini, OpenAI, Anthropic and custom OpenAI-compatible endpoints (HTTPS and public addresses only) | ✅ | #19 |
+| F | AI settings UI: AI hub page (active provider, status of every provider, offline AI status, 30-day usage and cost, privacy summary, admin policy) and a dedicated page per provider (connection, last check, model search and filters, test) | ✅ awaiting merge | #20 |
 
 **Progress: 13 of 13 phases.** The remaining items are listed under "Known gaps". The remaining three include the heaviest security work (database encryption, backup and restore).
 

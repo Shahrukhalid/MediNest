@@ -102,3 +102,17 @@ Each provider has its own adapter in `core/network/ProviderApis.kt`, built from 
   - DNS rebinding after saving is not handled.
   - Clinics that need an internal server should use the clinic gateway.
 - Consent: each provider has its own consent scope (`gemini`, `openai`, `anthropic`, `custom`).
+
+## AI settings screens (Phase F)
+- **AI settings (hub):**
+  - The active provider and model, with the AI orb.
+  - Every provider with its status: In use, Ready, Set up, Off, or Off by admin. Each provider is labelled "Online" or "On this device".
+  - Offline medical AI shown as "Not available yet". Nothing is faked.
+  - 30-day usage per provider: answers and tokens, plus cost when the provider reports it.
+  - A privacy and safety summary.
+  - For administrators: the personal-key policy and a link to the clinic gateway and Copilot settings.
+- **Provider page** (`ai-provider/{id}`):
+  - Connection: the endpoint for custom providers; the masked key with Check and Remove; the last check result with its time; replacing the key.
+  - "Use this provider", which never switches automatically.
+  - Models: search; filters for free, images, tools and JSON (only on values the provider reports); ordered selection where the first is used and the rest are fallbacks within this provider; a test with no patient data showing tokens and cost.
+- The clinic gateway page keeps the administrator configuration and the Copilot.

@@ -1,5 +1,8 @@
 package com.medinest.professional.feature.ai
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,12 +66,19 @@ data class ByokUi(
     val selected: List<String> = emptyList(),
     val test: ModelTestResult? = null,
     val endpoint: String? = null,
+    val lastCheck: com.medinest.professional.core.ai.LastCheck? = null,
     val busy: Boolean = false,
     val error: String? = null,
 )
 
 @HiltViewModel
-class ByokViewModel @Inject constructor(private val repo: ByokRepository, sessions: SessionManager) : ViewModel() {
+class ByokViewModel @Inject constructor(
+    private val repo: ByokRepository,
+    sessions: SessionManager,
+    savedState: androidx.lifecycle.SavedStateHandle,
+) : ViewModel() {
+    /** The provider this screen configures (route argument); never changes which provider is active by itself. */
+    val providerId: String = savedState.get<String>("id")?.takeIf { it in AiProviders.BYOK } ?: AiProviders.OPENROUTER
     val canUse = sessions.current()?.has(Permission.USE_AI) == true
     val canConfigure = sessions.current()?.has(Permission.CONFIGURE_AI) == true
     val allowed: StateFlow<Boolean> = repo.byokAllowed.stateIn(viewModelScope, SharingStarted.Eagerly, true)
@@ -78,22 +88,18 @@ class ByokViewModel @Inject constructor(private val repo: ByokRepository, sessio
     init { if (canUse) run { reload() } }
 
     private suspend fun reload() {
-        val active = repo.activeProviderId()
-        val byok = active in AiProviders.BYOK
         _ui.update {
             it.copy(
-                active = active,
-                maskedKey = if (byok) repo.maskedKey(active) else "",
-                selected = if (byok) repo.selectedModels(active) else emptyList(),
+                active = repo.activeProviderId(),
+                maskedKey = repo.maskedKey(providerId),
+                selected = repo.selectedModels(providerId),
                 endpoint = repo.endpoint(),
-                models = if (it.active == active) it.models else emptyList(),
-                check = if (it.active == active) it.check else null,
-                test = if (it.active == active) it.test else null,
+                lastCheck = repo.lastCheck(providerId),
             )
         }
     }
 
-    private val p get() = _ui.value.active
+    private val p get() = providerId
 
     private fun run(block: suspend () -> Unit) = viewModelScope.launch {
         _ui.update { it.copy(busy = true, error = null) }
@@ -105,8 +111,9 @@ class ByokViewModel @Inject constructor(private val repo: ByokRepository, sessio
 
     fun select(id: String) = run { repo.setActiveProvider(id); reload() }
     fun saveKey(key: String) = run { val c = repo.saveKey(key, p); _ui.update { it.copy(check = c) }; reload() }
+    fun useThis() = run { repo.setActiveProvider(p); reload() }
     fun saveEndpoint(url: String) = run { repo.saveEndpoint(url); reload() }
-    fun validate() = run { val c = repo.validate(p); _ui.update { it.copy(check = c) } }
+    fun validate() = run { val c = repo.validate(p); _ui.update { it.copy(check = c) }; reload() }
     fun deleteKey() = run { val id = p; repo.deleteKey(id); _ui.update { it.copy(check = null, models = emptyList()) }; reload() }
     fun loadModels(refresh: Boolean) = run { val m = repo.models(refresh, p); _ui.update { it.copy(models = m) } }
     fun toggleModel(id: String) = run {
@@ -117,60 +124,82 @@ class ByokViewModel @Inject constructor(private val repo: ByokRepository, sessio
     fun setAllowed(on: Boolean) = run { repo.setByokAllowed(on) }
 }
 
-/** Provider choice for every AI user, plus OpenRouter with their own key. */
+/** Dedicated configuration page for one bring-your-own-key provider. */
 @Composable
-fun ProviderSection(vm: ByokViewModel = hiltViewModel()) {
+fun ByokProviderScreen(vm: ByokViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val allowed by vm.allowed.collectAsStateWithLifecycle()
     var key by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
+    var filters by remember { mutableStateOf(setOf<String>()) }
     val sp = MediNestTheme.spacing
-    if (vm.canUse) GlassPanel(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(sp.sm)) {
-            SectionHeading(stringResource(R.string.ai_provider_title))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(ui.active == AiProviders.CLINIC_GATEWAY, { vm.select(AiProviders.CLINIC_GATEWAY) }, { Text(stringResource(R.string.ai_provider_gateway)) })
-                PROVIDERS.forEach { (id, label) -> FilterChip(ui.active == id, { vm.select(id) }, { Text(stringResource(label)) }, enabled = allowed) }
-            }
-            Text(stringResource(R.string.ai_provider_note), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
-            if (!allowed) StatusChip(stringResource(R.string.byok_disabled_by_admin), ClinicalStatus.Info)
-            if (vm.canConfigure) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.byok_allow), Modifier.weight(1f), style = MediNestTheme.typography.bodyMedium)
-                Switch(allowed, vm::setAllowed)
-            }
-            ui.error?.let { Text(it, color = MediNestTheme.scheme.error, style = MediNestTheme.typography.bodySmall) }
+    val name = stringResource(PROVIDERS.toMap().getValue(vm.providerId))
+    Column(
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(sp.md),
+    ) {
+        Text(name, style = MediNestTheme.clinicalType.pageTitle)
+        Text(stringResource(R.string.byok_explain), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        if (!vm.canUse) com.medinest.professional.core.designsystem.component.ErrorState(stringResource(R.string.ai_admin_only))
+        if (vm.canUse && !allowed) StatusChip(stringResource(R.string.byok_disabled_by_admin), ClinicalStatus.Info)
+        ui.error?.let { com.medinest.professional.core.designsystem.component.ErrorState(it) }
 
-            if (allowed && ui.active in AiProviders.BYOK) {
-                SectionHeading(stringResource(R.string.byok_title_for, stringResource(PROVIDERS.toMap().getValue(ui.active))))
-                Text(stringResource(R.string.byok_explain), style = MediNestTheme.typography.bodySmall)
-                if (ui.active == AiProviders.CUSTOM) {
-                    var url by remember(ui.endpoint) { mutableStateOf(ui.endpoint.orEmpty()) }
-                    OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.byok_endpoint)) })
-                    Text(stringResource(R.string.byok_endpoint_hint), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
-                    MediNestButton(stringResource(R.string.save), { vm.saveEndpoint(url) }, kind = ButtonKind.Secondary, enabled = url.isNotBlank() && !ui.busy)
+        if (vm.canUse && allowed) {
+            // ---- Connection
+            GlassPanel(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(sp.sm)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionHeading(stringResource(R.string.byok_connection), Modifier.weight(1f))
+                        if (ui.active == vm.providerId) StatusChip(stringResource(R.string.byok_in_use), ClinicalStatus.Healthy)
+                        else if (ui.maskedKey.isNotEmpty() && ui.selected.isNotEmpty()) TextButton(onClick = vm::useThis, enabled = !ui.busy) { Text(stringResource(R.string.byok_use_this)) }
+                    }
+                    if (vm.providerId == AiProviders.CUSTOM) {
+                        var url by remember(ui.endpoint) { mutableStateOf(ui.endpoint.orEmpty()) }
+                        OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.byok_endpoint)) })
+                        Text(stringResource(R.string.byok_endpoint_hint), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                        MediNestButton(stringResource(R.string.save), { vm.saveEndpoint(url) }, kind = ButtonKind.Secondary, enabled = url.isNotBlank() && !ui.busy)
+                    }
+                    if (ui.maskedKey.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.byok_saved_key, ui.maskedKey), Modifier.weight(1f), style = MediNestTheme.typography.bodyMedium)
+                        TextButton(onClick = vm::validate, enabled = !ui.busy) { Text(stringResource(R.string.byok_validate)) }
+                        TextButton(onClick = vm::deleteKey, enabled = !ui.busy) { Text(stringResource(R.string.remove)) }
+                    }
+                    ui.lastCheck?.let { lc ->
+                        Text(stringResource(if (lc.ok) R.string.byok_last_ok else R.string.byok_last_failed,
+                            com.medinest.professional.feature.consultation.DATE_TIME.format(java.time.Instant.ofEpochMilli(lc.at)), lc.message),
+                            style = MediNestTheme.typography.labelSmall, color = if (lc.ok) MediNestTheme.colors.success else MediNestTheme.scheme.error)
+                    }
+                    PasswordField(stringResource(if (ui.maskedKey.isEmpty()) R.string.byok_key_generic else R.string.byok_replace_key), key, { key = it })
+                    MediNestButton(stringResource(R.string.byok_save_key), { vm.saveKey(key); key = "" }, enabled = key.isNotBlank() && !ui.busy)
+                    ui.check?.let { c -> c.usage.forEach { (k, v) -> Text("$k: $v", style = MediNestTheme.typography.labelSmall) } }
                 }
-                if (ui.maskedKey.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.byok_saved_key, ui.maskedKey), Modifier.weight(1f), style = MediNestTheme.typography.bodyMedium)
-                    TextButton(onClick = vm::validate, enabled = !ui.busy) { Text(stringResource(R.string.byok_validate)) }
-                    TextButton(onClick = vm::deleteKey, enabled = !ui.busy) { Text(stringResource(R.string.remove)) }
-                }
-                PasswordField(stringResource(if (ui.maskedKey.isEmpty()) R.string.byok_key_generic else R.string.byok_replace_key), key, { key = it })
-                MediNestButton(stringResource(R.string.byok_save_key), { vm.saveKey(key); key = "" }, enabled = key.isNotBlank() && !ui.busy)
-                ui.check?.let { c ->
-                    StatusChip(c.message, if (c.ok) ClinicalStatus.Healthy else ClinicalStatus.Critical)
-                    c.usage.forEach { (k, v) -> Text("$k: $v", style = MediNestTheme.typography.labelSmall) }
-                }
+            }
 
-                if (ui.maskedKey.isNotEmpty()) {
+            // ---- Models
+            if (ui.maskedKey.isNotEmpty()) GlassPanel(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(sp.sm)) {
                     SectionHeading(stringResource(R.string.byok_models))
+                    Text(stringResource(R.string.byok_fallback_note), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                    if (ui.selected.isNotEmpty()) Text(stringResource(R.string.byok_selected, ui.selected.joinToString(" → ")), style = MediNestTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
                         MediNestButton(stringResource(R.string.byok_load_models), { vm.loadModels(false) }, kind = ButtonKind.Secondary, enabled = !ui.busy)
                         TextButton(onClick = { vm.loadModels(true) }, enabled = !ui.busy) { Text(stringResource(R.string.byok_refresh)) }
                     }
-                    if (ui.selected.isNotEmpty()) Text(stringResource(R.string.byok_selected, ui.selected.joinToString(" → ")), style = MediNestTheme.typography.bodySmall)
+                    if (ui.busy) com.medinest.professional.core.designsystem.component.SkeletonBlock()
                     if (ui.models.isNotEmpty()) {
                         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.byok_search)) })
-                        ui.models.filter { query.isBlank() || it.name.contains(query, true) || it.id.contains(query, true) }.take(40).forEach { m -> ModelRow(m, m.id in ui.selected) { vm.toggleModel(m.id) } }
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("free", "images", "tools", "json").forEach { f ->
+                                FilterChip(f in filters, { filters = if (f in filters) filters - f else filters + f }, { Text(f) })
+                            }
+                        }
+                        val shown = ui.models.filter { m ->
+                            (query.isBlank() || m.name.contains(query, true) || m.id.contains(query, true)) &&
+                                ("free" !in filters || m.free == true) && ("images" !in filters || m.capabilities.images == true) &&
+                                ("tools" !in filters || m.capabilities.tools == true) && ("json" !in filters || m.capabilities.structuredOutput == true)
+                        }
+                        Text(stringResource(R.string.byok_count, shown.size, ui.models.size), style = MediNestTheme.typography.labelSmall)
+                        shown.take(60).forEach { m -> ModelRow(m, m.id in ui.selected) { vm.toggleModel(m.id) } }
                     }
                     if (ui.selected.isNotEmpty()) MediNestButton(stringResource(R.string.byok_test), vm::test, kind = ButtonKind.Secondary, enabled = !ui.busy)
                     ui.test?.let { t ->
@@ -183,7 +212,7 @@ fun ProviderSection(vm: ByokViewModel = hiltViewModel()) {
     }
 }
 
-private val PROVIDERS = listOf(
+internal val PROVIDERS = listOf(
     AiProviders.OPENROUTER to R.string.ai_provider_openrouter,
     AiProviders.GEMINI to R.string.ai_provider_gemini,
     AiProviders.OPENAI to R.string.ai_provider_openai,
