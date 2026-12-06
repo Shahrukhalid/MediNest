@@ -131,6 +131,18 @@ class AiRepository @Inject constructor(
 ) {
     private fun requireUser(): Session = sessions.require(Permission.USE_AI)
 
+    /**
+     * The provider that receives patient data. Only the clinic gateway exists so far; consent is recorded per provider
+     * so adding providers (BYOK, offline) can never reuse a consent given for a different recipient.
+     */
+    private val provider: String get() = com.medinest.professional.core.model.AiProviders.CLINIC_GATEWAY
+
+    /** Who receives the data, in words for the consent dialog: provider name plus the gateway's host. */
+    suspend fun recipientDescription(): String {
+        val host = runCatching { java.net.URI(settings.current().baseUrl).host }.getOrNull()
+        return "Clinic AI gateway" + (host?.let { " ($it)" } ?: "")
+    }
+
     private suspend fun requirePatient(s: Session, patientId: String): PatientEntity {
         val p = patients.getById(patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p) || !s.has(Permission.VIEW_CLINICAL_NOTES)) throw AccessDeniedException(Permission.VIEW_CLINICAL_NOTES)
@@ -166,13 +178,13 @@ class AiRepository @Inject constructor(
     // ---------- Consent ----------
 
     fun observeConsent(patientId: String): Flow<Boolean?> =
-        dao.observeLatestConsent(patientId, ConsentType.AI_SHARING.name).map { it?.granted }
+        dao.observeLatestConsent(patientId, ConsentType.AI_SHARING.name, provider).map { it?.granted }
 
     suspend fun recordConsent(patientId: String, granted: Boolean, notes: String) {
         val s = requireUser()
         requirePatient(s, patientId)
         tx.run {
-            dao.insertConsent(ConsentRecordEntity(UUID.randomUUID().toString(), patientId, ConsentType.AI_SHARING.name, granted, Validators.optionalText(notes, 300), clock.millis(), s.staffId))
+            dao.insertConsent(ConsentRecordEntity(UUID.randomUUID().toString(), patientId, ConsentType.AI_SHARING.name, granted, Validators.optionalText(notes, 300), clock.millis(), s.staffId, provider))
             audit.log(s.staffId, if (granted) "AI_CONSENT_GRANTED" else "AI_CONSENT_WITHDRAWN", "patient", patientId)
         }
     }
@@ -280,7 +292,7 @@ class AiRepository @Inject constructor(
         val (url, token) = connection()
         val context = conv.patientId?.let { pid ->
             requirePatient(s, pid)
-            if (dao.latestConsent(pid, ConsentType.AI_SHARING.name)?.granted != true) throw AiError.ConsentRequired()
+            if (dao.latestConsent(pid, ConsentType.AI_SHARING.name, provider)?.granted != true) throw AiError.ConsentRequired()
             if (categories.isEmpty()) null else buildContext(pid, categories, range)
         }
         val history = dao.messages(conversationId).map { ChatTurn(AiRole.valueOf(it.role), it.content) }
@@ -342,7 +354,7 @@ class AiRepository @Inject constructor(
             throw ValidationException("report", "Verify the extracted values before asking AI to explain them")
         }
         val (url, token) = connection()
-        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name)?.granted != true) { if (auto) return null; throw AiError.ConsentRequired() }
+        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name, provider)?.granted != true) { if (auto) return null; throw AiError.ConsentRequired() }
 
         val reportDate = LocalDate.ofEpochDay(report.reportDate)
         val previous = documents.previousVerified(p.id, report.id, report.reportDate).groupBy { it.res.testNameNormalized }
@@ -404,7 +416,7 @@ class AiRepository @Inject constructor(
         val d = documents.get(documentId) ?: return null
         val p = requirePatient(actor, d.patientId)
         val (url, token) = connection()
-        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name)?.granted != true) return null
+        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name, provider)?.granted != true) return null
         val pages = documents.text(d.id)
         if (pages.isEmpty()) return null
         val raw = pages.sortedBy { it.page }.joinToString("\n\n") { "[page ${it.page}]\n${it.text}" }
@@ -421,7 +433,7 @@ class AiRepository @Inject constructor(
     suspend fun dailyPatientReport(patientId: String, actor: Session, day: DateRange): String? {
         val p = requirePatient(actor, patientId)
         val (url, token) = connection()
-        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name)?.granted != true) return null
+        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name, provider)?.granted != true) return null
         val ctx = contextFor(p, ContextCategory.entries.toSet(), day)
         val question = "Patient context (pseudonymized):\n${ctx.text}\n\n" + QuickAction.PERIOD.prompt +
             " Write a short daily patient report for the treating clinician: new measurements and results, changes versus earlier values, and items for professional review."

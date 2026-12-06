@@ -57,3 +57,23 @@ AES-256-GCM per file under the data key, in app-private `no_backup` storage. A S
 - CSV, FHIR JSON and printed or PDF history contain identifiable data and are **not encrypted**.
 - Exports require clinical and demographic access (CSV needs backup rights), and every export is audited.
 - CSV cells starting with `= + - @` are prefixed to prevent spreadsheet formula injection.
+
+## Phase B hardening
+- **Credential vault:**
+  - API keys and gateway tokens are encrypted with Google Tink AES-256-GCM. The keyset is wrapped by an Android Keystore master key (`TinkCredentialVault`), and files live in `no_backup` storage.
+  - Each secret is bound by associated data to its clinic, owning account and provider. A file copied into another slot does not decrypt.
+  - Never stored in Room or plain DataStore, never logged, never in backups or exports.
+  - The settings screen shows only a masked value.
+  - The clinic gateway token from older versions is moved into the vault automatically.
+  - Keys are decrypted in memory when used, so a rooted or compromised device can still expose them. High-security clinics should use the clinic gateway, which keeps provider keys off phones.
+- **Provider-scoped consent:**
+  - Each AI consent record names the provider it covers (`provider_scope`).
+  - A consent for one provider never authorizes sending data to another.
+  - Records from before this change cover only the clinic gateway, the only provider that existed when they were given.
+  - The consent dialog names the recipient (provider and gateway host) and says that using one's own API key does not by itself guarantee privacy.
+- **Tamper-evident audit log:**
+  - Every new entry stores `prev_hash` and `hash` (SHA-256 over the previous hash and the entry's fields), written in one transaction so concurrent writers cannot fork the chain.
+  - Settings → Audit log → "Verify integrity" recomputes the chain. Any edited, inserted or removed entry inside the chain is detected.
+  - Limits: entries from before v13 are not chained. Someone with the database key and full control could rebuild the whole chain or truncate its newest entries; exporting hashes off the device would detect that, which is planned with the gateway.
+- **Backend:** named client tokens, a daily cap per client, and a metadata-only audit log (see `backend/README.md`).
+- **App source:** contains no logging calls. A unit test enforces this.

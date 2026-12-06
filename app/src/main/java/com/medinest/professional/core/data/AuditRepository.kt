@@ -23,6 +23,29 @@ class AuditRepository @Inject constructor(private val dao: AuditLogDao, private 
         })
     }
 
+    data class Integrity(val ok: Boolean, val checked: Int, val brokenAt: Instant?)
+
+    /** Recomputes the whole chain. Any edited, inserted or deleted chained entry breaks it. */
+    suspend fun verify(): Integrity {
+        sessions.require(Permission.VIEW_AUDIT_LOG)
+        var prev: String? = null
+        var checked = 0
+        var offset = 0
+        while (true) {
+            val page = dao.chained(500, offset)
+            if (page.isEmpty()) break
+            for (e in page) {
+                val expectedPrev = prev ?: e.prevHash // the first chained entry may follow legacy, unhashed rows
+                val ok = e.prevHash == expectedPrev && e.hash == com.medinest.professional.core.database.entity.AuditChain.hash(
+                    e.prevHash.orEmpty(), e.id, e.actorStaffId, e.action, e.entityType, e.entityId, e.occurredAtEpochMs)
+                if (!ok) return Integrity(false, checked, Instant.ofEpochMilli(e.occurredAtEpochMs))
+                prev = e.hash; checked++
+            }
+            offset += page.size
+        }
+        return Integrity(true, checked, null)
+    }
+
     suspend fun actions(): List<String> {
         sessions.require(Permission.VIEW_AUDIT_LOG)
         return dao.actions()

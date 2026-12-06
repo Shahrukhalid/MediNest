@@ -39,6 +39,8 @@ class FakeAuditLogDao : AuditLogDao {
             .map { com.medinest.professional.core.database.entity.AuditRow(it, null) }
     }
     override suspend fun actions() = entries.value.map { it.action }.distinct().sorted()
+    override suspend fun lastHash() = entries.value.lastOrNull { it.hash != null }?.hash
+    override suspend fun chained(limit: Int, offset: Int) = entries.value.filter { it.hash != null }.drop(offset).take(limit)
 }
 
 class FakeClinicDao : ClinicDao {

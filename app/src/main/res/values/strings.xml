@@ -482,7 +482,7 @@
     <string name="ai_consent_withdrawn">AI consent withdrawn</string>
     <string name="ai_consent_none">No AI consent recorded</string>
     <string name="ai_record_consent">Record consent</string>
-    <string name="ai_consent_body">Has the patient (or guardian) agreed that selected, de-identified parts of their record may be processed by an external AI service through the clinic\'s proxy?</string>
+    <string name="ai_consent_body">Has the patient (or guardian) agreed that selected, de-identified parts of their record may be processed by an external AI service through the AI provider named below?</string>
     <string name="ai_consent_given">Consent given</string>
     <string name="ai_consent_refused">Refused / withdrawn</string>
     <string name="ai_share_categories">Share with AI</string>
@@ -642,4 +642,10 @@
     <string name="accent_blue">Medical blue</string>
     <string name="accent_purple">Royal purple</string>
     <string name="accent_orange">Sunset orange</string>
+    <!-- Phase B -->
+    <string name="ai_consent_recipient">Data will be sent to: %1$s</string>
+    <string name="ai_consent_scope_note">This consent covers only this provider. Using a different AI provider later needs a new consent. Using your own API key does not by itself guarantee privacy: the provider\'s terms apply.</string>
+    <string name="audit_integrity_ok">Integrity verified: %1$d chained entries, no changes detected.</string>
+    <string name="audit_integrity_broken">Integrity check FAILED near %1$s. An audit entry was changed or removed.</string>
+    <string name="audit_verify">Verify integrity</string>
 </resources>

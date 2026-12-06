@@ -21,6 +21,18 @@ data class AuditLogEntity(
     @ColumnInfo(name = "entity_id") val entityId: String?,
     @ColumnInfo(name = "occurred_at_epoch_ms") val occurredAtEpochMs: Long,
     @ColumnInfo(name = "device_id") val deviceId: String?,
+    /** Hash chain (Phase B): each entry commits to the previous one, so edits or deletions are detectable. */
+    @ColumnInfo(name = "prev_hash") val prevHash: String? = null,
+    @ColumnInfo(name = "hash") val hash: String? = null,
 )
 
 data class AuditRow(@androidx.room.Embedded val log: AuditLogEntity, @ColumnInfo(name = "actor_name") val actorName: String?)
+
+/** Tamper-evident chain over audit entries: SHA-256 of the previous hash and this entry's fields. */
+object AuditChain {
+    const val GENESIS = "genesis"
+    fun hash(prev: String, id: String, actor: String?, action: String, type: String, entityId: String?, at: Long): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(listOf(prev, id, actor.orEmpty(), action, type, entityId.orEmpty(), at.toString()).joinToString("\u001F").toByteArray())
+            .joinToString("") { "%02x".format(it) }
+}

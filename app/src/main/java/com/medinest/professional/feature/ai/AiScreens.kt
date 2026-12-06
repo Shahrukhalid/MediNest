@@ -230,7 +230,15 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
         AlertDialog(
             onDismissRequest = { consentDialog = false },
             title = { Text(stringResource(R.string.ai_record_consent)) },
-            text = { Column { Text(stringResource(R.string.ai_consent_body)); FormField(stringResource(R.string.field_notes), notes, { notes = it }) } },
+            text = {
+                Column {
+                    Text(stringResource(R.string.ai_consent_body))
+                    val recipient by vm.recipient.collectAsStateWithLifecycle()
+                    Text(stringResource(R.string.ai_consent_recipient, recipient), style = MediNestTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.ai_consent_scope_note), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                    FormField(stringResource(R.string.field_notes), notes, { notes = it })
+                }
+            },
             confirmButton = { TextButton(onClick = { vm.recordConsent(true, notes); consentDialog = false }) { Text(stringResource(R.string.ai_consent_given)) } },
             dismissButton = { TextButton(onClick = { vm.recordConsent(false, notes); consentDialog = false }) { Text(stringResource(R.string.ai_consent_refused)) } },
         )

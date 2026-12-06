@@ -86,6 +86,7 @@ dependencies {
     implementation(libs.androidx.sqlite)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment)
+    implementation(libs.tink.android)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

@@ -67,8 +67,15 @@ interface AiDao {
 
     // Consent (table from Phase 3)
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertConsent(c: ConsentRecordEntity)
-    @Query("SELECT * FROM consent_records WHERE patient_id = :patientId AND consent_type = :type ORDER BY recorded_at DESC LIMIT 1")
-    suspend fun latestConsent(patientId: String, type: String): ConsentRecordEntity?
-    @Query("SELECT * FROM consent_records WHERE patient_id = :patientId AND consent_type = :type ORDER BY recorded_at DESC LIMIT 1")
-    fun observeLatestConsent(patientId: String, type: String): Flow<ConsentRecordEntity?>
+    /** Latest decision for one provider. Records from before provider choice existed covered only the clinic gateway. */
+    @Query(
+        "SELECT * FROM consent_records WHERE patient_id = :patientId AND consent_type = :type " +
+            "AND (provider_scope = :scope OR (provider_scope IS NULL AND :scope = 'clinic_gateway')) ORDER BY recorded_at DESC LIMIT 1",
+    )
+    suspend fun latestConsent(patientId: String, type: String, scope: String): ConsentRecordEntity?
+    @Query(
+        "SELECT * FROM consent_records WHERE patient_id = :patientId AND consent_type = :type " +
+            "AND (provider_scope = :scope OR (provider_scope IS NULL AND :scope = 'clinic_gateway')) ORDER BY recorded_at DESC LIMIT 1",
+    )
+    fun observeLatestConsent(patientId: String, type: String, scope: String): Flow<ConsentRecordEntity?>
 }
