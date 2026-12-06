@@ -43,13 +43,20 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures {
         compose = true
         buildConfig = true
     }
     sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
+    lint {
+        // The androidx lifecycle lint check crashes under AGP 8.7 lint with Kotlin 2.3 sources; the app uses no LiveData.
+        disable += "NullSafeMutableLiveData"
+    }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
 ksp {
@@ -74,6 +81,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt 2.58 is the last release for AGP 8; it reads Kotlin 2.3 metadata with this newer (unshaded) library.
+    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
     implementation(libs.hilt.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.work.runtime)
