@@ -38,11 +38,16 @@ def tap(label, exact=True, scroll=4):
         swipe_up()
     print("not found:", label); return False
 
+def hide_keyboard():
+    shown = adb("shell", "dumpsys", "input_method", capture=True) or b""
+    if b"mInputShown=true" in shown:
+        adb("shell", "input", "keyevent", "4")  # BACK closes only the keyboard
+    time.sleep(0.8)
+
 def type_into(label, value):
     if tap(label):
         adb("shell", "input", "text", value.replace(" ", "%s")); time.sleep(0.5)
-        adb("shell", "input", "keyevent", "111")  # hide keyboard (ESC)
-        time.sleep(0.5)
+        hide_keyboard()
 
 n = 0
 def shot(name):
