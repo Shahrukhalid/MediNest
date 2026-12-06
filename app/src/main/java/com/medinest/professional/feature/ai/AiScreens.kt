@@ -1,5 +1,9 @@
 package com.medinest.professional.feature.ai
 
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -96,6 +100,7 @@ fun AiSettingsScreen(vm: AiSettingsViewModel = hiltViewModel()) {
         message?.let { StatusChip(it, if (it == "Saved") ClinicalStatus.Healthy else ClinicalStatus.Info) }
         MediNestButton(stringResource(R.string.save), { vm.save(enabled, url, model, fallbacks.toList(), token); token = "" }, Modifier.fillMaxWidth())
         Text(stringResource(R.string.ai_usage, usage.first, usage.second), style = MediNestTheme.typography.bodySmall)
+        CopilotSettingsSection()
         }
     }
 }
@@ -123,7 +128,7 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
     val sp = MediNestTheme.spacing
 
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
-        Text(stringResource(R.string.nav_assistant), style = MediNestTheme.clinicalType.pageTitle)
+        AssistantHeader(vm.doctorName, st.busy)
         if (!vm.canUse) ErrorState(stringResource(R.string.ai_no_permission))
         if (vm.canUse) {
         GlassPanel(Modifier.fillMaxWidth()) {
@@ -153,7 +158,11 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             QuickAction.entries.filter { vm.patientId != null || !it.needsPatient }.forEach { a ->
-                FilterChip(false, { if (a == QuickAction.TERM) input = a.prompt else vm.quick(a) }, { Text(a.label) }, enabled = !st.busy)
+                androidx.compose.material3.SuggestionChip(
+                    onClick = { if (a == QuickAction.TERM) input = a.prompt else vm.quick(a) }, label = { Text(a.label) }, enabled = !st.busy,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                    icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Star, null, Modifier.padding(0.dp), tint = MediNestTheme.colors.aiGenerated) },
+                )
             }
         }
 
@@ -177,15 +186,21 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
             }
         }
         if (st.busy) NeuCard(Modifier.fillMaxWidth()) {
-            AiGeneratedBadge()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.medinest.professional.core.designsystem.component.AiOrb(com.medinest.professional.core.designsystem.component.OrbState.Working, size = 28.dp)
+                AiGeneratedBadge(Modifier.padding(start = 8.dp))
+            }
             if (st.streaming.isEmpty()) TypingIndicator() else Text(st.streaming, style = MediNestTheme.clinicalType.document)
             TextButton(onClick = vm::stop) { Text(stringResource(R.string.ai_stop)) }
         }
         st.error?.let { ErrorState(it) }
         st.info?.let { StatusChip(it, ClinicalStatus.Info) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.ai_ask)) }, shape = MediNestTheme.shapes.medium)
-            MediNestButton(stringResource(R.string.ai_send), { vm.send(input); input = "" }, enabled = !st.busy && input.isNotBlank())
+            OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.ai_ask)) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+            androidx.compose.material3.FilledIconButton(
+                onClick = { vm.send(input); input = "" }, enabled = !st.busy && input.isNotBlank(),
+                modifier = Modifier.padding(start = 8.dp).size(52.dp),
+            ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Send, stringResource(R.string.ai_send)) }
         }
         Text(stringResource(R.string.ai_disclaimer), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
 
@@ -219,5 +234,28 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
             confirmButton = { TextButton(onClick = { vm.recordConsent(true, notes); consentDialog = false }) { Text(stringResource(R.string.ai_consent_given)) } },
             dismissButton = { TextButton(onClick = { vm.recordConsent(false, notes); consentDialog = false }) { Text(stringResource(R.string.ai_consent_refused)) } },
         )
+    }
+}
+
+/** Assistant hero from the design system: a living orb and a greeting, on a deep indigo gradient. */
+@Composable
+private fun AssistantHeader(name: String?, working: Boolean) {
+    Column(
+        Modifier.fillMaxWidth().clip(MediNestTheme.shapes.large)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF2B1F6B), androidx.compose.ui.graphics.Color(0xFF4C2FA8))))
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        com.medinest.professional.core.designsystem.component.AiOrb(
+            if (working) com.medinest.professional.core.designsystem.component.OrbState.Working else com.medinest.professional.core.designsystem.component.OrbState.Idle, size = 88.dp,
+        )
+        Column(
+            Modifier.padding(top = 14.dp).fillMaxWidth().clip(MediNestTheme.shapes.medium)
+                .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.92f)).padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(stringResource(R.string.ai_hello, name?.substringBefore(' ')?.let { if (it.equals("Dr", true) || it.equals("Dr.", true)) name else it } ?: ""), style = MediNestTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFF101C2C))
+            Text(stringResource(R.string.ai_how_help), style = MediNestTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF55636F))
+        }
     }
 }

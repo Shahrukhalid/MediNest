@@ -90,6 +90,12 @@ object CoreModule {
     fun provideRegionSettings(impl: com.medinest.professional.core.data.DataStoreRegionSettings): com.medinest.professional.core.data.RegionSettingsSource = impl
 
     @Provides
+    fun provideCopilotSettings(impl: com.medinest.professional.core.data.DataStoreCopilotSettings): com.medinest.professional.core.data.CopilotSettingsSource = impl
+
+    @Provides
+    fun provideCopilotScheduler(impl: com.medinest.professional.core.data.WorkManagerCopilotScheduler): com.medinest.professional.core.data.CopilotScheduler = impl
+
+    @Provides
     fun provideAnalyticsDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.AnalyticsDao = db.analyticsDao()
 
     @Provides

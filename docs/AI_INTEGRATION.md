@@ -37,3 +37,16 @@ The app holds only:
 - The answer is stored as a `DRAFT` row in `ai_analyses`, linked by `lab_report_id` and listing its sources (each result with page, and each calculated change). A clinician with note-writing rights approves or rejects it.
 - Approved summaries appear under **Clinician-approved AI summaries** in the patient's History tab.
 - **Period summaries:** the assistant can limit vitals, labs, consultations and growth to the last 30 days, 90 days or 12 months. Allergies, conditions and current medicines are always the current list, and the context says so.
+
+## AI Copilot (Phase 14)
+The copilot is off by default. An administrator who can also use the AI assistant turns it on in Settings → AI assistant settings → AI Copilot. Background work then runs with **that person's permissions**, and every request is audited under their name.
+
+| Feature | What it does |
+|---|---|
+| Read every new report | When a lab report is verified, the copilot explains it, using the same pipeline as the manual button. When a scanned report's text extraction finishes (radiology, ultrasound, letters; not lab reports), it summarizes the text. Work starts as soon as the device is online and only covers items created after the copilot was turned on (at most 7 days back). Each item is analyzed once. |
+| Daily patient report | A WorkManager job runs at the chosen hour. It writes a draft daily report for each patient with new results, finalized visits or vitals in the last 24 h (at most 10 patients). It then posts a notification with counts only: appointments today, reports analyzed, drafts to review. Patient names never appear, and the lock screen shows only "MediNest daily report ready". |
+
+Safeguards:
+- **Consent:** patients without recorded AI consent are skipped silently.
+- **Identifiers:** before scanned-report text is sent, `Redactor` removes the identifiers MediNest knows: name tokens, patient number, date of birth in common formats, address, email, and any run of 10 or more digits (phones, national IDs). Lab values and reference ranges are kept. Redaction is best effort; it cannot remove identifiers MediNest doesn't know, such as a relative's name.
+- **Review:** everything the copilot writes is a `DRAFT` that a clinician must approve before it appears in the patient history.

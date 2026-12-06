@@ -66,6 +66,7 @@ fun LineChart(
     if (all.isEmpty()) return
     val colors = seriesColors()
     val reduced = MediNestTheme.reducedMotion
+    val brandFace = com.medinest.professional.core.designsystem.theme.BrandTypeface.regular(androidx.compose.ui.platform.LocalContext.current)
     val progress = remember(series) { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(series) { if (!reduced) progress.animateTo(1f, tween(700)) }
     var selected by remember(series) { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -105,7 +106,7 @@ fun LineChart(
             fun x(t: Long) = left + (size.width - left - 8f) * (t - minT) / (maxT - minT).toFloat()
             fun y(v: Double) = (bottom - (bottom - 8f) * ((v - minV) / (maxV - minV))).toFloat()
             // Grid and axis labels
-            val paint = android.graphics.Paint().apply { color = text.toArgb(); textSize = 24f; isAntiAlias = true }
+            val paint = android.graphics.Paint().apply { color = text.toArgb(); textSize = 24f; isAntiAlias = true; typeface = brandFace }
             (0..4).forEach { i ->
                 val v = minV + (maxV - minV) * i / 4
                 drawLine(grid, Offset(left, y(v)), Offset(size.width, y(v)), strokeWidth = 1f)
@@ -170,6 +171,7 @@ fun BarChart(buckets: List<CountBucket>, labelFormat: DateTimeFormatter, modifie
     val text = MediNestTheme.scheme.onSurfaceVariant
     val max = (buckets.maxOf { it.count }).coerceAtLeast(1)
     val reduced = MediNestTheme.reducedMotion
+    val brandFace = com.medinest.professional.core.designsystem.theme.BrandTypeface.regular(androidx.compose.ui.platform.LocalContext.current)
     val progress = remember(buckets) { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(buckets) { if (!reduced) progress.animateTo(1f, tween(600)) }
     var selected by remember(buckets) { mutableStateOf<Int?>(null) }
@@ -183,7 +185,7 @@ fun BarChart(buckets: List<CountBucket>, labelFormat: DateTimeFormatter, modifie
         ) {
             val slot = size.width / buckets.size
             val bottom = size.height - 22.dp.toPx()
-            val paint = android.graphics.Paint().apply { this.color = text.toArgb(); textSize = 22f; isAntiAlias = true }
+            val paint = android.graphics.Paint().apply { this.color = text.toArgb(); textSize = 22f; isAntiAlias = true; typeface = brandFace }
             buckets.forEachIndexed { i, b ->
                 val h = (bottom - 6f) * b.count / max * progress.value
                 drawRect(if (selected == i) color else color.copy(alpha = 0.75f), Offset(i * slot + slot * 0.15f, bottom - h), Size(slot * 0.7f, h))

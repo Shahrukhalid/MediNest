@@ -44,6 +44,10 @@ import com.medinest.professional.core.model.Sex
 import com.medinest.professional.core.model.Usage
 import com.medinest.professional.core.model.ValidationException
 import com.medinest.professional.core.model.Validators
+import com.medinest.professional.core.model.formatPatientNumber
+import com.medinest.professional.core.model.Redactor
+import com.medinest.professional.core.model.DocumentSummaryPrompt
+import com.medinest.professional.core.model.QuickAction
 import com.medinest.professional.core.network.AiTransport
 import com.medinest.professional.core.security.SessionManager
 import kotlinx.coroutines.flow.Flow
@@ -116,6 +120,7 @@ class AiRepository @Inject constructor(
     private val meds: MedicationDao,
     private val analytics: AnalyticsDao,
     private val documents: DocumentDao,
+    private val staff: com.medinest.professional.core.database.dao.StaffDao,
     private val pediatric: PediatricRepository,
     private val transport: AiTransport,
     private val settings: AiSettingsSource,
@@ -177,7 +182,11 @@ class AiRepository @Inject constructor(
     /** Builds the exact text that would be sent, plus its sources, for the clinician to preview. */
     suspend fun buildContext(patientId: String, categories: Set<ContextCategory>, range: DateRange? = null): PatientContext {
         val s = requireUser()
-        val p = requirePatient(s, patientId)
+        return contextFor(requirePatient(s, patientId), categories, range)
+    }
+
+    /** Callers must have checked access to [p] already. */
+    private suspend fun contextFor(p: PatientEntity, categories: Set<ContextCategory>, range: DateRange?): PatientContext {
         val sources = mutableListOf<ContextSource>()
         val today = LocalDate.now(clock)
         val dob = LocalDate.ofEpochDay(p.dateOfBirthEpochDay)
@@ -322,13 +331,18 @@ class AiRepository @Inject constructor(
      * by [LabMath] are sent. The answer is stored as a DRAFT analysis linked to the report; a clinician approves it
      * before it becomes part of the patient's timeline.
      */
-    fun explainLabReport(reportId: String): Flow<AiEvent> = flow {
-        val s = requireUser()
+    fun explainLabReport(reportId: String): Flow<AiEvent> = flow { labExplanation(requireUser(), reportId, auto = false) }
+
+    /** Lab explanation; in [auto] mode problems that need a person (consent, unverified) skip quietly instead of throwing. */
+    private suspend fun FlowCollector<AiEvent>.labExplanation(s: Session, reportId: String, auto: Boolean): String? {
         val report = documents.getReport(reportId) ?: throw ConflictException("Report not found")
         val p = requirePatient(s, report.patientId)
-        if (report.status != LabReportStatus.VERIFIED.name) throw ValidationException("report", "Verify the extracted values before asking AI to explain them")
+        if (report.status != LabReportStatus.VERIFIED.name) {
+            if (auto) return null
+            throw ValidationException("report", "Verify the extracted values before asking AI to explain them")
+        }
         val (url, token) = connection()
-        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name)?.granted != true) throw AiError.ConsentRequired()
+        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name)?.granted != true) { if (auto) return null; throw AiError.ConsentRequired() }
 
         val reportDate = LocalDate.ofEpochDay(report.reportDate)
         val previous = documents.previousVerified(p.id, report.id, report.reportDate).groupBy { it.res.testNameNormalized }
@@ -339,25 +353,79 @@ class AiRepository @Inject constructor(
             val prevModel = prev?.res?.let { LabResult(it.id, it.testName, it.valueText, it.valueNum, it.unit, it.refLow, it.refHigh) }
             LabExplainPrompt.Row(r, LabMath.refStatus(r), LabMath.change(r, prevModel, prev?.let { LocalDate.ofEpochDay(it.reportDate) }))
         }
-        if (rows.isEmpty()) throw ValidationException("report", "This report has no results")
-        val today = LocalDate.now(clock)
-        val question = LabExplainPrompt.question(reportDate, PatientAge.describe(LocalDate.ofEpochDay(p.dateOfBirthEpochDay), today), Sex.valueOf(p.sex), rows)
-        val sources = LabExplainPrompt.sources(reportDate, rows)
+        if (rows.isEmpty()) { if (auto) return null; throw ValidationException("report", "This report has no results") }
+        val question = LabExplainPrompt.question(reportDate, PatientAge.describe(LocalDate.ofEpochDay(p.dateOfBirthEpochDay), LocalDate.now(clock)), Sex.valueOf(p.sex), rows)
+        return analysis(s, p, url, token, question, LabExplainPrompt.sources(reportDate, rows), AnalysisKind.LAB_REPORT, "Lab report $reportDate", auto, labReportId = report.id)
+    }
 
+    /** Runs one AI request as its own conversation and stores the answer as a DRAFT analysis. Returns the analysis id. */
+    private suspend fun FlowCollector<AiEvent>.analysis(
+        s: Session, p: PatientEntity, url: String, token: String, question: String, sources: List<ContextSource>,
+        kind: String, title: String, auto: Boolean, labReportId: String? = null, documentId: String? = null,
+    ): String? {
         val chain = modelChain()
         val convId = UUID.randomUUID().toString()
-        dao.insertConversation(AiConversationEntity(convId, p.id, s.staffId, "Lab report $reportDate", clock.millis()))
+        dao.insertConversation(AiConversationEntity(convId, p.id, s.staffId, title, clock.millis()))
         dao.insertMessage(AiMessageEntity(UUID.randomUUID().toString(), convId, AiRole.USER.name, question, null, null, null, SourceCodec.encode(sources), clock.millis()))
-        audit.log(s.staffId, "AI_LAB_EXPLAIN_REQUEST", "patient", p.id)
-        val messageId = stream(url, token, chain, convId, PromptBuilder.messages(null, emptyList(), question), sources) ?: return@flow
-        val answer = dao.message(messageId) ?: return@flow
+        audit.log(s.staffId, if (auto) "AI_AUTO_REQUEST" else "AI_LAB_EXPLAIN_REQUEST", "patient", p.id)
+        val messageId = stream(url, token, chain, convId, PromptBuilder.messages(null, emptyList(), question), sources) ?: return null
+        val answer = dao.message(messageId) ?: return null
+        val id = UUID.randomUUID().toString()
         tx.run {
             dao.insertAnalysis(
-                AiAnalysisEntity(UUID.randomUUID().toString(), p.id, messageId, AnalysisKind.LAB_REPORT, answer.content, AnalysisStatus.DRAFT.name,
-                    clock.millis(), s.staffId, null, null, report.id, SourceCodec.encode(sources)),
+                AiAnalysisEntity(id, p.id, messageId, kind, answer.content, AnalysisStatus.DRAFT.name, clock.millis(), s.staffId, null, null,
+                    labReportId, SourceCodec.encode(sources), documentId),
             )
             audit.log(s.staffId, "AI_DRAFT_SAVED", "patient", p.id)
         }
+        return id
+    }
+
+    // ---------- Copilot: background analysis on behalf of the administrator who enabled it ----------
+
+    private val silent = FlowCollector<AiEvent> { }
+
+    /** Session for the staff member who enabled the copilot, if they are still active and may use AI. */
+    suspend fun copilotActor(staffId: String?): Session? {
+        val u = staffId?.let { staff.findById(it) }?.takeIf { it.isActive } ?: return null
+        val s = Session(u.id, u.clinicId, u.fullName, u.username, com.medinest.professional.core.model.StaffRole.valueOf(u.role), u.isAdministrator)
+        return s.takeIf { it.has(Permission.USE_AI) && it.has(Permission.VIEW_CLINICAL_NOTES) }
+    }
+
+    suspend fun autoExplainLabReport(reportId: String, actor: Session): String? =
+        if (dao.labAnalysisCount(reportId) > 0) null else silent.labExplanation(actor, reportId, auto = true)
+
+    /**
+     * Summarizes a non-lab report (radiology, ultrasound, letters) from its OCR text. Identifiers known to MediNest
+     * (name, patient number, phone, email, address, date of birth) are removed before anything is sent.
+     */
+    suspend fun autoSummarizeDocument(documentId: String, actor: Session): String? {
+        if (dao.documentAnalysisCount(documentId) > 0) return null
+        val d = documents.get(documentId) ?: return null
+        val p = requirePatient(actor, d.patientId)
+        val (url, token) = connection()
+        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name)?.granted != true) return null
+        val pages = documents.text(d.id)
+        if (pages.isEmpty()) return null
+        val raw = pages.sortedBy { it.page }.joinToString("\n\n") { "[page ${it.page}]\n${it.text}" }
+        val dob = LocalDate.ofEpochDay(p.dateOfBirthEpochDay)
+        val clean = Redactor.redact(raw, Redactor.Identifiers(p.fullName, formatPatientNumber(p.patientNumber), p.phone, p.email, p.address, dob))
+        val category = runCatching { com.medinest.professional.core.model.DocumentCategory.valueOf(d.category).label }.getOrDefault("Medical document")
+        val date = d.reportDate?.let { LocalDate.ofEpochDay(it).toString() }
+        val question = DocumentSummaryPrompt.question(category, date, PatientAge.describe(dob, LocalDate.now(clock)), Sex.valueOf(p.sex), clean)
+        val sources = listOf(ContextSource("Document", "$category (${pages.size} page${if (pages.size == 1) "" else "s"}, OCR text, identifiers removed)", date))
+        return silent.analysis(actor, p, url, token, question, sources, AnalysisKind.DOCUMENT, "Report: $category", auto = true, documentId = d.id)
+    }
+
+    /** Daily patient report: what was recorded in the last day, as an AI draft for clinician review. */
+    suspend fun dailyPatientReport(patientId: String, actor: Session, day: DateRange): String? {
+        val p = requirePatient(actor, patientId)
+        val (url, token) = connection()
+        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name)?.granted != true) return null
+        val ctx = contextFor(p, ContextCategory.entries.toSet(), day)
+        val question = "Patient context (pseudonymized):\n${ctx.text}\n\n" + QuickAction.PERIOD.prompt +
+            " Write a short daily patient report for the treating clinician: new measurements and results, changes versus earlier values, and items for professional review."
+        return silent.analysis(actor, p, url, token, question, ctx.sources, AnalysisKind.DAILY, "Daily report ${day.to}", auto = true)
     }
 
     fun observeLabAnalyses(reportId: String): Flow<List<AiAnalysis>> = dao.observeLabAnalyses(reportId).map { l -> l.map { it.toModel() } }
@@ -380,7 +448,7 @@ class AiRepository @Inject constructor(
 
     private fun com.medinest.professional.core.database.entity.AnalysisRow.toModel() = AiAnalysis(
         a.id, a.patientId, a.kind, a.content, AnalysisStatus.valueOf(a.status), Instant.ofEpochMilli(a.createdAt), byName,
-        a.labReportId, SourceCodec.decode(a.sources), a.reviewedAt?.let { Instant.ofEpochMilli(it) },
+        a.labReportId, SourceCodec.decode(a.sources), a.reviewedAt?.let { Instant.ofEpochMilli(it) }, a.documentId,
     )
 
     fun observePendingDrafts(): Flow<Int> = dao.observePendingCount()

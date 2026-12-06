@@ -120,3 +120,24 @@ internal val DarkExtendedColors = MediNestExtendedColors(
 )
 
 val LocalMediNestColors = staticCompositionLocalOf { LightExtendedColors }
+
+/** One accent palette: primary for light and dark schemes plus the hero gradient. */
+internal data class AccentPalette(
+    val primaryLight: Color, val containerLight: Color, val primaryDark: Color, val containerDark: Color,
+    val heroStart: Color, val heroEnd: Color, val heroStartDark: Color, val heroEndDark: Color,
+)
+
+internal fun accentPalette(a: com.medinest.professional.core.model.AccentTheme): AccentPalette = when (a) {
+    com.medinest.professional.core.model.AccentTheme.EMERALD -> AccentPalette(
+        BrandPalette.Teal, BrandPalette.Mint, BrandPalette.TealLight, BrandPalette.TealDark,
+        Color(0xFF1FB5A5), Color(0xFF0E8C80), Color(0xFF22C2B1), Color(0xFF0B6F66))
+    com.medinest.professional.core.model.AccentTheme.MEDICAL_BLUE -> AccentPalette(
+        Color(0xFF1E7BE0), Color(0xFFDCEBFF), Color(0xFF7FB6FF), Color(0xFF184F8F),
+        Color(0xFF2E9BF0), Color(0xFF1659C7), Color(0xFF3AA6F5), Color(0xFF123F8A))
+    com.medinest.professional.core.model.AccentTheme.ROYAL_PURPLE -> AccentPalette(
+        Color(0xFF6D4FD8), Color(0xFFEAE3FF), Color(0xFFBBA6FF), Color(0xFF45309A),
+        Color(0xFF8A6CF0), Color(0xFF5636C4), Color(0xFF9A80F5), Color(0xFF3B2690))
+    com.medinest.professional.core.model.AccentTheme.SUNSET_ORANGE -> AccentPalette(
+        Color(0xFFE5622E), Color(0xFFFFE4D6), Color(0xFFFFAA80), Color(0xFF8E3A15),
+        Color(0xFFFF8A4C), Color(0xFFE0483A), Color(0xFFFF9A5C), Color(0xFFA33325))
+}

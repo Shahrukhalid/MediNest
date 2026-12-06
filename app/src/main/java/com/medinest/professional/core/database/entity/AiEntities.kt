@@ -47,7 +47,7 @@ data class AiMessageEntity(
         ForeignKey(entity = PatientEntity::class, parentColumns = ["id"], childColumns = ["patient_id"], onDelete = ForeignKey.RESTRICT),
         ForeignKey(entity = AiMessageEntity::class, parentColumns = ["id"], childColumns = ["message_id"], onDelete = ForeignKey.RESTRICT),
     ],
-    indices = [Index("patient_id", "status"), Index("message_id"), Index("lab_report_id")],
+    indices = [Index("patient_id", "status"), Index("message_id"), Index("lab_report_id"), Index("document_id")],
 )
 data class AiAnalysisEntity(
     @PrimaryKey val id: String,
@@ -62,6 +62,7 @@ data class AiAnalysisEntity(
     @ColumnInfo(name = "reviewed_by") val reviewedBy: String?,
     @ColumnInfo(name = "lab_report_id") val labReportId: String? = null,
     @ColumnInfo(name = "sources") val sources: String? = null,
+    @ColumnInfo(name = "document_id") val documentId: String? = null,
 )
 
 data class AnalysisRow(@Embedded val a: AiAnalysisEntity, @ColumnInfo(name = "by_name") val byName: String?)
