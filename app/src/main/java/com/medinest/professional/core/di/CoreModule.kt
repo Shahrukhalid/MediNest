@@ -96,6 +96,13 @@ object CoreModule {
     fun provideCopilotScheduler(impl: com.medinest.professional.core.data.WorkManagerCopilotScheduler): com.medinest.professional.core.data.CopilotScheduler = impl
 
     @Provides
+    @dagger.multibindings.IntoSet
+    fun provideClinicGateway(impl: com.medinest.professional.core.ai.ClinicGatewayProvider): com.medinest.professional.core.ai.AiProvider = impl
+
+    @Provides
+    fun provideActiveProvider(impl: com.medinest.professional.core.ai.DataStoreActiveProvider): com.medinest.professional.core.ai.ActiveProviderSource = impl
+
+    @Provides
     fun provideCredentialStore(impl: com.medinest.professional.core.security.TinkCredentialVault): com.medinest.professional.core.security.CredentialStore = impl
 
     @Provides

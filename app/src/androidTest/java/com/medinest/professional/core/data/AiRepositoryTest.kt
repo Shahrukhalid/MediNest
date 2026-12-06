@@ -52,6 +52,7 @@ class AiRepositoryTest {
     private lateinit var db: MediNestDatabase
     private lateinit var sessions: SessionManager
     private lateinit var ai: AiRepository
+    private lateinit var hub: com.medinest.professional.core.ai.AiOrchestrator
     private lateinit var doctor: Session
     private lateinit var nurse: Session
     private lateinit var patientId: String
@@ -91,7 +92,13 @@ class AiRepositoryTest {
             override suspend fun current() = this@AiRepositoryTest.settings.value
             override suspend fun token() = "client-token"
         }
-        ai = AiRepository(db.aiDao(), db.patientDao(), db.clinicalDao(), db.medicationDao(), db.analyticsDao(), db.documentDao(), db.staffDao(), ped, transport, source, sessions, audit, tx, clock)
+        val gateway = com.medinest.professional.core.ai.ClinicGatewayProvider(transport, source)
+        val active = object : com.medinest.professional.core.ai.ActiveProviderSource {
+            override val activeId = kotlinx.coroutines.flow.flowOf(com.medinest.professional.core.model.AiProviders.CLINIC_GATEWAY)
+            override suspend fun setActive(id: String) = Unit
+        }
+        hub = com.medinest.professional.core.ai.AiOrchestrator(setOf(gateway), active)
+        ai = AiRepository(db.aiDao(), db.patientDao(), db.clinicalDao(), db.medicationDao(), db.analyticsDao(), db.documentDao(), db.staffDao(), ped, hub, sessions, audit, tx, clock)
         doctor = auth.completeInitialSetup(Clinic("", "Clinic", null, null, null, null, "UTC", null), NewStaff("Dr Owner", "own", "pass1234", StaffRole.DOCTOR, true))
         fun s(m: StaffMember) = Session(m.id, doctor.clinicId, m.fullName, m.username, m.role, false)
         nurse = s(staff.createStaff(NewStaff("Nurse", "nur", "pass1234", StaffRole.NURSE, false)))
@@ -132,6 +139,20 @@ class AiRepositoryTest {
             java.util.UUID.randomUUID().toString(), patientId, "AI_SHARING", true, null, System.currentTimeMillis() + 1, doctor.staffId, null))
         assertTrue(ai.send(conv, "Summarize", setOf(ContextCategory.ALLERGIES)).toList().last() is AiEvent.Done)
         assertTrue(ai.recipientDescription().contains("proxy.example"))
+    }
+
+    @Test fun messagesRecordTheProviderAndTheHubNeverSwitchesProvider() = runTest {
+        sessions.start(doctor)
+        val conv = ai.startConversation(null, "Term")
+        ai.send(conv, "Explain tachycardia", emptySet()).toList()
+        val rows = db.aiDao().messages(conv)
+        assertTrue(rows.all { it.provider == com.medinest.professional.core.model.AiProviders.CLINIC_GATEWAY })
+        assertEquals(listOf(com.medinest.professional.core.model.AiProviders.CLINIC_GATEWAY), hub.all().map { it.id })
+        try { hub.select("unknown-provider"); fail() } catch (e: IllegalArgumentException) { }
+        val check = hub.activeProvider().validateCredentials()
+        assertTrue(check.ok)
+        assertTrue(hub.activeProvider().capabilities("primary/model")!!.streaming == true)
+        assertEquals(null, hub.activeProvider().capabilities("primary/model")!!.images)
     }
 
     @Test fun fallsBackWhenModelUnavailableAndRespectsDisable() = runTest {

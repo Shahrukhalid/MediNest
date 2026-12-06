@@ -1,5 +1,6 @@
 package com.medinest.professional.core.data
 
+import kotlinx.coroutines.flow.emitAll
 import com.medinest.professional.core.database.dao.AiDao
 import com.medinest.professional.core.database.dao.AnalyticsDao
 import com.medinest.professional.core.database.dao.ClinicalDao
@@ -48,7 +49,6 @@ import com.medinest.professional.core.model.formatPatientNumber
 import com.medinest.professional.core.model.Redactor
 import com.medinest.professional.core.model.DocumentSummaryPrompt
 import com.medinest.professional.core.model.QuickAction
-import com.medinest.professional.core.network.AiTransport
 import com.medinest.professional.core.security.SessionManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -122,8 +122,7 @@ class AiRepository @Inject constructor(
     private val documents: DocumentDao,
     private val staff: com.medinest.professional.core.database.dao.StaffDao,
     private val pediatric: PediatricRepository,
-    private val transport: AiTransport,
-    private val settings: AiSettingsSource,
+    private val hub: com.medinest.professional.core.ai.AiOrchestrator,
     private val sessions: SessionManager,
     private val audit: AuditLogger,
     private val tx: TransactionRunner,
@@ -131,17 +130,8 @@ class AiRepository @Inject constructor(
 ) {
     private fun requireUser(): Session = sessions.require(Permission.USE_AI)
 
-    /**
-     * The provider that receives patient data. Only the clinic gateway exists so far; consent is recorded per provider
-     * so adding providers (BYOK, offline) can never reuse a consent given for a different recipient.
-     */
-    private val provider: String get() = com.medinest.professional.core.model.AiProviders.CLINIC_GATEWAY
-
-    /** Who receives the data, in words for the consent dialog: provider name plus the gateway's host. */
-    suspend fun recipientDescription(): String {
-        val host = runCatching { java.net.URI(settings.current().baseUrl).host }.getOrNull()
-        return "Clinic AI gateway" + (host?.let { " ($it)" } ?: "")
-    }
+    /** Who receives the data, in words for the consent dialog (from the active provider). */
+    suspend fun recipientDescription(): String = hub.activeProvider().recipientDescription()
 
     private suspend fun requirePatient(s: Session, patientId: String): PatientEntity {
         val p = patients.getById(patientId) ?: throw ConflictException("Patient not found")
@@ -149,42 +139,32 @@ class AiRepository @Inject constructor(
         return p
     }
 
-    private suspend fun connection(): Pair<String, String> {
-        val st = settings.current()
-        if (!st.enabled) throw AiError.Disabled()
-        val token = settings.token()
-        if (st.baseUrl.isBlank() || token.isNullOrBlank()) throw AiError.NotConfigured()
-        return st.baseUrl to token
-    }
+    /** The active provider, ready to use. Consent is always checked against this provider's id. */
+    private suspend fun connection(): com.medinest.professional.core.ai.AiProvider = hub.ready()
 
     // ---------- Models ----------
 
     suspend fun models(): List<AiModel> {
         sessions.require(Permission.CONFIGURE_AI)
-        val st = settings.current()
-        val token = settings.token() ?: throw AiError.NotConfigured()
-        if (st.baseUrl.isBlank()) throw AiError.NotConfigured()
-        return transport.models(st.baseUrl, token)
+        return hub.legacyModels()
     }
 
-    suspend fun modelChain(): List<String> {
-        val st = settings.current()
-        val (url, token) = connection()
-        val proxy = runCatching { transport.config(url, token) }.getOrNull()
-        return (listOf(st.model.ifBlank { proxy?.defaultModel.orEmpty() }) + st.fallbackModels + proxy?.fallbackModels.orEmpty())
-            .filter { it.isNotBlank() }.distinct().ifEmpty { throw AiError.NotConfigured() }
-    }
+    suspend fun modelChain(): List<String> = connection().modelChain()
 
     // ---------- Consent ----------
 
-    fun observeConsent(patientId: String): Flow<Boolean?> =
-        dao.observeLatestConsent(patientId, ConsentType.AI_SHARING.name, provider).map { it?.granted }
+    private suspend fun providerId(): String = hub.activeProvider().id
+
+    fun observeConsent(patientId: String): Flow<Boolean?> = kotlinx.coroutines.flow.flow { emitAll(observeConsentFor(patientId, providerId())) }
+
+    private fun observeConsentFor(patientId: String, providerId: String): Flow<Boolean?> =
+        dao.observeLatestConsent(patientId, ConsentType.AI_SHARING.name, providerId).map { it?.granted }
 
     suspend fun recordConsent(patientId: String, granted: Boolean, notes: String) {
         val s = requireUser()
         requirePatient(s, patientId)
         tx.run {
-            dao.insertConsent(ConsentRecordEntity(UUID.randomUUID().toString(), patientId, ConsentType.AI_SHARING.name, granted, Validators.optionalText(notes, 300), clock.millis(), s.staffId, provider))
+            dao.insertConsent(ConsentRecordEntity(UUID.randomUUID().toString(), patientId, ConsentType.AI_SHARING.name, granted, Validators.optionalText(notes, 300), clock.millis(), s.staffId, providerId()))
             audit.log(s.staffId, if (granted) "AI_CONSENT_GRANTED" else "AI_CONSENT_WITHDRAWN", "patient", patientId)
         }
     }
@@ -289,51 +269,43 @@ class AiRepository @Inject constructor(
         val q = question.trim().takeIf { it.isNotEmpty() } ?: throw ValidationException("question", "Type a question")
         if (q.length > 4000) throw ValidationException("question", "Question is too long")
         val conv = dao.conversation(conversationId)?.takeIf { it.staffId == s.staffId } ?: throw ConflictException("Conversation not found")
-        val (url, token) = connection()
+        val ap = connection()
         val context = conv.patientId?.let { pid ->
             requirePatient(s, pid)
-            if (dao.latestConsent(pid, ConsentType.AI_SHARING.name, provider)?.granted != true) throw AiError.ConsentRequired()
+            if (dao.latestConsent(pid, ConsentType.AI_SHARING.name, ap.id)?.granted != true) throw AiError.ConsentRequired()
             if (categories.isEmpty()) null else buildContext(pid, categories, range)
         }
         val history = dao.messages(conversationId).map { ChatTurn(AiRole.valueOf(it.role), it.content) }
         val sources = context?.sources.orEmpty()
-        val chain = modelChain()
-        dao.insertMessage(AiMessageEntity(UUID.randomUUID().toString(), conversationId, AiRole.USER.name, q, null, null, null, SourceCodec.encode(sources), clock.millis()))
+        val chain = ap.modelChain()
+        dao.insertMessage(AiMessageEntity(UUID.randomUUID().toString(), conversationId, AiRole.USER.name, q, null, null, null, SourceCodec.encode(sources), clock.millis(), ap.id))
         conv.patientId?.let { audit.log(s.staffId, "AI_REQUEST", "patient", it) }
-        stream(url, token, chain, conversationId, PromptBuilder.messages(context, history, q), sources)
+        stream(ap, chain, conversationId, PromptBuilder.messages(context, history, q), sources)
     }
 
     /**
      * Streams an answer, trying the configured model and then fallbacks when a model is unavailable before any text
      * arrived. The complete answer is stored as an AI message; returns its id (null if the model returned no text).
      */
-    private suspend fun FlowCollector<AiEvent>.stream(url: String, token: String, chain: List<String>, conversationId: String, messages: List<ChatTurn>, sources: List<ContextSource>): String? {
-        for ((i, model) in chain.withIndex()) {
-            var started = false
-            var savedId: String? = null
-            val text = StringBuilder()
-            try {
-                transport.chat(url, token, model, messages).collect { ev ->
-                    when (ev) {
-                        is AiEvent.Delta -> { started = true; text.append(ev.text); emit(ev) }
-                        is AiEvent.Done -> {
-                            if (text.isNotEmpty()) {
-                                savedId = UUID.randomUUID().toString()
-                                dao.insertMessage(
-                                    AiMessageEntity(savedId!!, conversationId, AiRole.ASSISTANT.name, text.toString(), ev.model,
-                                        ev.usage?.promptTokens, ev.usage?.completionTokens, SourceCodec.encode(sources), clock.millis()),
-                                )
-                            }
-                            emit(ev)
-                        }
+    private suspend fun FlowCollector<AiEvent>.stream(ap: com.medinest.professional.core.ai.AiProvider, chain: List<String>, conversationId: String, messages: List<ChatTurn>, sources: List<ContextSource>): String? {
+        var savedId: String? = null
+        val text = StringBuilder()
+        hub.streamWithFallback(ap, chain, messages).collect { ev ->
+            when (ev) {
+                is AiEvent.Delta -> { text.append(ev.text); emit(ev) }
+                is AiEvent.Done -> {
+                    if (text.isNotEmpty()) {
+                        savedId = UUID.randomUUID().toString()
+                        dao.insertMessage(
+                            AiMessageEntity(savedId!!, conversationId, AiRole.ASSISTANT.name, text.toString(), ev.model,
+                                ev.usage?.promptTokens, ev.usage?.completionTokens, SourceCodec.encode(sources), clock.millis(), ap.id),
+                        )
                     }
+                    emit(ev)
                 }
-                return savedId
-            } catch (e: AiError.ModelUnavailable) {
-                if (started || i == chain.lastIndex) throw e
             }
         }
-        return null
+        return savedId
     }
 
     // ---------- Lab report explanation (Part 14, steps 13–16) ----------
@@ -353,8 +325,8 @@ class AiRepository @Inject constructor(
             if (auto) return null
             throw ValidationException("report", "Verify the extracted values before asking AI to explain them")
         }
-        val (url, token) = connection()
-        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name, provider)?.granted != true) { if (auto) return null; throw AiError.ConsentRequired() }
+        val ap = connection()
+        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name, ap.id)?.granted != true) { if (auto) return null; throw AiError.ConsentRequired() }
 
         val reportDate = LocalDate.ofEpochDay(report.reportDate)
         val previous = documents.previousVerified(p.id, report.id, report.reportDate).groupBy { it.res.testNameNormalized }
@@ -367,20 +339,20 @@ class AiRepository @Inject constructor(
         }
         if (rows.isEmpty()) { if (auto) return null; throw ValidationException("report", "This report has no results") }
         val question = LabExplainPrompt.question(reportDate, PatientAge.describe(LocalDate.ofEpochDay(p.dateOfBirthEpochDay), LocalDate.now(clock)), Sex.valueOf(p.sex), rows)
-        return analysis(s, p, url, token, question, LabExplainPrompt.sources(reportDate, rows), AnalysisKind.LAB_REPORT, "Lab report $reportDate", auto, labReportId = report.id)
+        return analysis(s, p, ap, question, LabExplainPrompt.sources(reportDate, rows), AnalysisKind.LAB_REPORT, "Lab report $reportDate", auto, labReportId = report.id)
     }
 
     /** Runs one AI request as its own conversation and stores the answer as a DRAFT analysis. Returns the analysis id. */
     private suspend fun FlowCollector<AiEvent>.analysis(
-        s: Session, p: PatientEntity, url: String, token: String, question: String, sources: List<ContextSource>,
+        s: Session, p: PatientEntity, ap: com.medinest.professional.core.ai.AiProvider, question: String, sources: List<ContextSource>,
         kind: String, title: String, auto: Boolean, labReportId: String? = null, documentId: String? = null,
     ): String? {
-        val chain = modelChain()
+        val chain = ap.modelChain()
         val convId = UUID.randomUUID().toString()
         dao.insertConversation(AiConversationEntity(convId, p.id, s.staffId, title, clock.millis()))
-        dao.insertMessage(AiMessageEntity(UUID.randomUUID().toString(), convId, AiRole.USER.name, question, null, null, null, SourceCodec.encode(sources), clock.millis()))
+        dao.insertMessage(AiMessageEntity(UUID.randomUUID().toString(), convId, AiRole.USER.name, question, null, null, null, SourceCodec.encode(sources), clock.millis(), ap.id))
         audit.log(s.staffId, if (auto) "AI_AUTO_REQUEST" else "AI_LAB_EXPLAIN_REQUEST", "patient", p.id)
-        val messageId = stream(url, token, chain, convId, PromptBuilder.messages(null, emptyList(), question), sources) ?: return null
+        val messageId = stream(ap, chain, convId, PromptBuilder.messages(null, emptyList(), question), sources) ?: return null
         val answer = dao.message(messageId) ?: return null
         val id = UUID.randomUUID().toString()
         tx.run {
@@ -415,8 +387,8 @@ class AiRepository @Inject constructor(
         if (dao.documentAnalysisCount(documentId) > 0) return null
         val d = documents.get(documentId) ?: return null
         val p = requirePatient(actor, d.patientId)
-        val (url, token) = connection()
-        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name, provider)?.granted != true) return null
+        val ap = connection()
+        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name, ap.id)?.granted != true) return null
         val pages = documents.text(d.id)
         if (pages.isEmpty()) return null
         val raw = pages.sortedBy { it.page }.joinToString("\n\n") { "[page ${it.page}]\n${it.text}" }
@@ -426,18 +398,18 @@ class AiRepository @Inject constructor(
         val date = d.reportDate?.let { LocalDate.ofEpochDay(it).toString() }
         val question = DocumentSummaryPrompt.question(category, date, PatientAge.describe(dob, LocalDate.now(clock)), Sex.valueOf(p.sex), clean)
         val sources = listOf(ContextSource("Document", "$category (${pages.size} page${if (pages.size == 1) "" else "s"}, OCR text, identifiers removed)", date))
-        return silent.analysis(actor, p, url, token, question, sources, AnalysisKind.DOCUMENT, "Report: $category", auto = true, documentId = d.id)
+        return silent.analysis(actor, p, ap, question, sources, AnalysisKind.DOCUMENT, "Report: $category", auto = true, documentId = d.id)
     }
 
     /** Daily patient report: what was recorded in the last day, as an AI draft for clinician review. */
     suspend fun dailyPatientReport(patientId: String, actor: Session, day: DateRange): String? {
         val p = requirePatient(actor, patientId)
-        val (url, token) = connection()
-        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name, provider)?.granted != true) return null
+        val ap = connection()
+        if (dao.latestConsent(p.id, ConsentType.AI_SHARING.name, ap.id)?.granted != true) return null
         val ctx = contextFor(p, ContextCategory.entries.toSet(), day)
         val question = "Patient context (pseudonymized):\n${ctx.text}\n\n" + QuickAction.PERIOD.prompt +
             " Write a short daily patient report for the treating clinician: new measurements and results, changes versus earlier values, and items for professional review."
-        return silent.analysis(actor, p, url, token, question, ctx.sources, AnalysisKind.DAILY, "Daily report ${day.to}", auto = true)
+        return silent.analysis(actor, p, ap, question, ctx.sources, AnalysisKind.DAILY, "Daily report ${day.to}", auto = true)
     }
 
     fun observeLabAnalyses(reportId: String): Flow<List<AiAnalysis>> = dao.observeLabAnalyses(reportId).map { l -> l.map { it.toModel() } }
