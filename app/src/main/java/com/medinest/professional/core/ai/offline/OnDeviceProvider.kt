@@ -59,12 +59,12 @@ class LiteRtLmRuntime @Inject constructor() : LlmRuntime {
                     return@withContext name
                 } catch (t: Throwable) { last = t }
             }
-            throw AiError.ModelUnavailable("${OfflineModelSpec.NAME} (${last?.javaClass?.simpleName ?: "load failed"})")
+            throw AiError.ModelUnavailable("offline model (${last?.javaClass?.simpleName ?: "load failed"})")
         }
     }
 
     override fun generate(system: String?, history: List<ChatTurn>, prompt: String, maxTokens: Int?): Flow<String> = flow {
-        val e = engine ?: throw AiError.ModelUnavailable(OfflineModelSpec.NAME)
+        val e = engine ?: throw AiError.ModelUnavailable("offline model")
         val config = ConversationConfig(
             systemInstruction = system?.let { Contents.of(it) },
             initialMessages = history.map { if (it.role == AiRole.ASSISTANT) Message.model(it.content) else Message.user(it.content) },
@@ -90,7 +90,7 @@ class LiteRtLmRuntime @Inject constructor() : LlmRuntime {
 }
 
 /**
- * Mode A: MedGemma running on this phone. Nothing leaves the device. Available only after an administrator installed
+ * Mode A: the installed offline model (MedGemma, or the lighter general model) running on this phone. Nothing leaves the device. Available only after an administrator installed
  * and verified the model (Phase G part 1) on a supported phone.
  */
 @Singleton
@@ -99,34 +99,38 @@ class OnDeviceProvider @Inject constructor(
     private val runtime: LlmRuntime,
 ) : AiProvider {
     override val id = AiProviders.ON_DEVICE
-    override val displayName = "On this phone (MedGemma)"
+    override val displayName = "On this phone (offline)"
     override val sendsDataOffDevice = false
 
+    private fun installedSpec(): Pair<InstalledModel, OfflineModel>? =
+        models.store.installed()?.let { i -> (OfflineModels.byId(i.id) ?: OfflineModels.MEDGEMMA).let { i to it } }
+
     override suspend fun status(): ProviderStatus {
-        val installed = models.store.installed()
         val device = models.device()
-        return when {
-            device.tier == DeviceTier.UNSUPPORTED -> ProviderStatus(configured = installed != null, enabled = false, detail = "This phone cannot run the offline model")
-            installed == null -> ProviderStatus(configured = false, enabled = true, detail = "Model not installed")
-            else -> ProviderStatus(configured = true, enabled = true, detail = if (device.tier == DeviceTier.MINIMUM) "Installed · may be slow on this phone" else "Installed · runs offline")
+        val (_, spec) = installedSpec() ?: return if (device.anySupported) ProviderStatus(configured = false, enabled = true, detail = "Model not installed")
+            else ProviderStatus(configured = false, enabled = false, detail = "This phone cannot run an offline model")
+        val tier = device.tierFor(spec)
+        return when (tier) {
+            DeviceTier.UNSUPPORTED -> ProviderStatus(configured = true, enabled = false, detail = "This phone cannot run ${spec.name}")
+            DeviceTier.MINIMUM -> ProviderStatus(true, true, "${spec.name} · may be slow on this phone")
+            DeviceTier.RECOMMENDED -> ProviderStatus(true, true, "${spec.name} · runs offline")
         }
     }
 
     override suspend fun validateCredentials() = CredentialCheck(models.store.installed() != null, "No key needed; runs on this phone")
 
-    override suspend fun models(): List<AiModelInfo> = listOf(
-        AiModelInfo(OfflineModelSpec.ID, OfflineModelSpec.NAME, id, free = true,
-            ModelCapabilities(images = false, audio = false, tools = false, structuredOutput = false, streaming = true)),
-    )
+    override suspend fun models(): List<AiModelInfo> = listOfNotNull(installedSpec()?.second).map {
+        AiModelInfo(it.id, it.name, id, free = true, ModelCapabilities(images = false, audio = false, tools = false, structuredOutput = false, streaming = true))
+    }
 
-    override suspend fun modelChain(): List<String> = listOf(OfflineModelSpec.ID)
+    override suspend fun modelChain(): List<String> = listOf(installedSpec()?.second?.id ?: OfflineModels.MEDGEMMA.id)
 
     override suspend fun recipientDescription(): String = "No one: processed only on this phone"
 
     override fun stream(request: AiRequest): Flow<AiEvent> = flow {
-        val installed = models.store.installed() ?: throw AiError.NotConfigured()
+        val (installed, spec) = installedSpec() ?: throw AiError.NotConfigured()
         val device = models.device()
-        if (device.tier == DeviceTier.UNSUPPORTED) throw AiError.Disabled()
+        if (device.tierFor(spec) == DeviceTier.UNSUPPORTED) throw AiError.Disabled()
         if (device.tooHot) throw AiError.RateLimited(null)
         runtime.load(models.store.modelFile, models.cacheDir())
         val system = request.messages.filter { it.role == AiRole.SYSTEM }.joinToString("\n\n") { it.content }.ifBlank { null }

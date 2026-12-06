@@ -714,12 +714,8 @@
     <string name="offline_explain">The model is not part of the app. An administrator installs it once from a direct download link or from a file already on the phone. Every file is checked against its SHA-256 checksum before it can be used, and stays in private app storage (not in backups).</string>
     <string name="offline_device">This phone</string>
     <string name="offline_device_line">Memory %1$s (free now %2$s) · free storage %3$s · %4$s</string>
-    <string name="offline_tier_ok">Meets the recommended 12 GB memory for MedGemma</string>
-    <string name="offline_tier_min">Meets the 8 GB minimum. MedGemma may be slow or unstable here; a lighter offline model is planned.</string>
-    <string name="offline_tier_no">This phone cannot run the offline model (needs 64-bit ARM and at least 8 GB memory).</string>
     <string name="offline_too_hot">Phone is hot: heavy AI work should wait until it cools down.</string>
     <string name="offline_benchmark_note">This is a hardware check only. Real speed must be measured on this phone once the runtime is added.</string>
-    <string name="offline_installed">Model installed and verified</string>
     <string name="offline_installed_line">%1$s · from %2$s · %3$s</string>
     <string name="offline_remove">Remove model</string>
     <string name="offline_downloading">Downloading %1$s of %2$s</string>
@@ -732,7 +728,7 @@
     <string name="offline_sha">SHA-256 checksum (optional for Hugging Face links)</string>
     <string name="offline_token">Access token (only if the link needs it)</string>
     <string name="offline_wifi_only">Download on Wi-Fi only</string>
-    <string name="offline_license">You must have accepted the model\'s licence (Health AI Developer Foundations terms) before downloading. The token is stored encrypted and deleted after installation.</string>
+    <string name="offline_license">You must have accepted the model\'s licence before downloading. The token is stored encrypted and deleted after installation.</string>
     <string name="offline_download">Download and install</string>
     <string name="offline_import">Import a file from this phone</string>
     <string name="offline_import_hint">Enter the file\'s SHA-256 above first; the import is refused if it does not match.</string>
@@ -744,4 +740,12 @@
     <string name="offline_testing">Testing… (the first load can take a minute)</string>
     <string name="offline_bench_line">First text after %1$s s · about %2$s characters per second</string>
     <string name="offline_not_validated">Answers are drafts for a clinician to check. The offline model has not been clinically validated in MediNest.</string>
+    <string name="offline_fit_ok">%1$s: suited to this phone</string>
+    <string name="offline_fit_min">%1$s: runs, but may be slow here</string>
+    <string name="offline_fit_no">%1$s: cannot run on this phone</string>
+    <string name="offline_recommended">Recommended for this phone: %1$s</string>
+    <string name="offline_installed_model">Installed and verified: %1$s</string>
+    <string name="offline_choice_medical">Medical model. Licence: %1$s.</string>
+    <string name="offline_general_warning">General model, not trained for medicine: use it for drafting and summaries only, and check every clinical statement. Licence: %1$s.</string>
+    <string name="offline_use_preset">Fill in the public download link</string>
 </resources>

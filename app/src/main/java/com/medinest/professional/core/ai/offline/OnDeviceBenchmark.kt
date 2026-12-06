@@ -22,7 +22,7 @@ object OnDeviceBenchmark {
         val start = now()
         var first: Long? = null
         var chars = 0
-        provider.stream(AiRequest(OfflineModelSpec.ID, listOf(ChatTurn(AiRole.USER, PROMPT)), maxTokens = 128)).collect { ev ->
+        provider.stream(AiRequest(provider.modelChain().first(), listOf(ChatTurn(AiRole.USER, PROMPT)), maxTokens = 128)).collect { ev ->
             if (ev is AiEvent.Delta) { if (first == null) first = now() - start; chars += ev.text.length }
         }
         val total = now() - start

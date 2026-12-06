@@ -40,9 +40,9 @@ class OnDeviceProviderTest {
     private fun caps(ramGb: Double, thermal: Int? = null) =
         DeviceCapabilities((ramGb * 1_073_741_824).toLong(), 0, listOf("arm64-v8a"), 20L * 1_073_741_824, thermal, false)
 
-    private fun repo(installed: Boolean, device: DeviceCapabilities): ModelRepository {
+    private fun repo(installed: Boolean, device: DeviceCapabilities, modelId: String = OfflineModelSpec.ID): ModelRepository {
         val store = ModelStore(tmp.root)
-        if (installed) store.commit(tmp.newFile("m").apply { writeText("x") }, InstalledModel(OfflineModelSpec.ID, store.modelFile.name, 1, "a".repeat(64), "example.org", 1L))
+        if (installed) store.commit(tmp.newFile("m").apply { writeText("x") }, InstalledModel(modelId, store.modelFile.name, 1, "a".repeat(64), "example.org", 1L))
         return mockk {
             every { this@mockk.store } returns store
             every { device() } returns device
@@ -83,6 +83,17 @@ class OnDeviceProviderTest {
         assertEquals("q2", rt.prompt)
         assertTrue(rt.loaded!!.endsWith(OfflineModelSpec.FILE_EXT))
         assertEquals(listOf(AiEvent.Delta("Normal "), AiEvent.Delta("range."), AiEvent.Done(OfflineModelSpec.ID, null)), events)
+    }
+
+    @Test fun lighterModelRunsWhereMedGemmaCannot() = runTest {
+        val req = AiRequest("x", listOf(ChatTurn(AiRole.USER, "hi")))
+        val light = OnDeviceProvider(repo(true, caps(5.6), OfflineModels.GEMMA_E2B.id), FakeRuntime())
+        assertTrue(light.status().ready)
+        assertEquals(listOf(OfflineModels.GEMMA_E2B.id), light.modelChain())
+        assertEquals(AiEvent.Done(OfflineModels.GEMMA_E2B.id, null), light.stream(req).toList().last())
+        val heavy = OnDeviceProvider(repo(true, caps(5.6), OfflineModels.MEDGEMMA.id), FakeRuntime())
+        assertFalse(heavy.status().enabled)
+        try { heavy.stream(req).toList(); fail() } catch (e: AiError.Disabled) { }
     }
 
     @Test fun benchmarkMeasuresFirstTextAndSpeed() = runTest {
