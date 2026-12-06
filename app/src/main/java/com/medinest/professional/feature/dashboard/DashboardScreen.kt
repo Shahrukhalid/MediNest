@@ -40,16 +40,24 @@ data class DashboardActions(
     val openCalendar: () -> Unit = {},
     val openConsultation: () -> Unit = {},
     val openAssistant: () -> Unit = {},
+    val openPatient: (String) -> Unit = {},
 )
 
 @Composable
 fun DashboardScreen(actions: DashboardActions, viewModel: DashboardViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    DashboardContent(state, actions)
+    val monthly by viewModel.monthlyRegistrations.collectAsStateWithLifecycle()
+    val recent by viewModel.recentPatients.collectAsStateWithLifecycle()
+    DashboardContent(state, actions, monthly, recent)
 }
 
 @Composable
-internal fun DashboardContent(state: DashboardUiState, actions: DashboardActions) {
+internal fun DashboardContent(
+    state: DashboardUiState,
+    actions: DashboardActions,
+    monthly: List<com.medinest.professional.core.model.CountBucket> = emptyList(),
+    recent: List<com.medinest.professional.core.model.PatientSummary> = emptyList(),
+) {
     val s = MediNestTheme.spacing
     val c = MediNestTheme.colors
     Column(
@@ -89,6 +97,22 @@ internal fun DashboardContent(state: DashboardUiState, actions: DashboardActions
             QuickAction(stringResource(R.string.qa_new_consult), Icons.Filled.Edit, c.iconChipGreen, actions.openConsultation, Modifier.weight(1f))
             QuickAction(stringResource(R.string.nav_assistant), Icons.Filled.Star, c.iconChipPurple, actions.openAssistant, Modifier.weight(1f))
             QuickAction(stringResource(R.string.nav_calendar), Icons.Filled.DateRange, c.iconChipOrange, actions.openCalendar, Modifier.weight(1f))
+        }
+
+        if (monthly.any { it.count > 0 }) {
+            SectionHeading(stringResource(R.string.dash_monthly_registrations))
+            com.medinest.professional.core.designsystem.component.NeuCard(Modifier.fillMaxWidth()) {
+                com.medinest.professional.core.designsystem.component.BarChart(monthly, java.time.format.DateTimeFormatter.ofPattern("MMM"), unitLabel = stringResource(R.string.patients_unit))
+            }
+        }
+        if (recent.isNotEmpty()) {
+            SectionHeading(stringResource(R.string.dash_recent_patients))
+            recent.forEach { r ->
+                com.medinest.professional.core.designsystem.component.NeuCard(Modifier.fillMaxWidth(), onClick = { actions.openPatient(r.patient.id) }) {
+                    Text(r.patient.fullName, style = MediNestTheme.typography.titleSmall)
+                    Text(r.patient.displayId, style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }

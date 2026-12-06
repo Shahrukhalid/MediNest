@@ -1,5 +1,8 @@
 package com.medinest.professional.feature.patients
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,6 +64,16 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
     val message by viewModel.message.collectAsStateWithLifecycle()
     val info by viewModel.info.collectAsStateWithLifecycle()
     val printContext = androidx.compose.ui.platform.LocalContext.current
+    var accessDialog by remember { mutableStateOf(false) }
+    var archiveDialog by remember { mutableStateOf(false) }
+    if (accessDialog) AccessDialog(viewModel) { accessDialog = false }
+    if (archiveDialog) AlertDialog(
+        onDismissRequest = { archiveDialog = false },
+        title = { Text(stringResource(R.string.archive_patient)) },
+        text = { Text(stringResource(R.string.archive_confirm)) },
+        confirmButton = { TextButton(onClick = { archiveDialog = false; viewModel.archive() }) { Text(stringResource(R.string.archive_patient)) } },
+        dismissButton = { TextButton(onClick = { archiveDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
     val fhirLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/fhir+json"),
     ) { uri -> uri?.let(viewModel::exportFhir) }
@@ -86,6 +99,9 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         if (viewModel.canEdit) MediNestButton(stringResource(R.string.edit_patient), { onEdit(pt.id) }, kind = ButtonKind.Secondary)
                         if (viewModel.canViewClinical || viewModel.canRecordAllergy) MediNestButton(stringResource(R.string.open_trends), { openTrends(pt.id) }, kind = ButtonKind.Secondary)
                         if (viewModel.canUseAi) MediNestButton(stringResource(R.string.ask_ai), { openAssistant(pt.id) }, kind = ButtonKind.Secondary)
+                        val manageAccess by viewModel.canManageAccess.collectAsStateWithLifecycle()
+                        if (manageAccess) MediNestButton(stringResource(R.string.manage_access), { accessDialog = true }, kind = ButtonKind.Secondary)
+                        if (viewModel.canArchive) MediNestButton(stringResource(R.string.archive_patient), { archiveDialog = true }, kind = ButtonKind.Critical)
                         if (viewModel.canExportFhir) MediNestButton(stringResource(R.string.print_history), {
                             viewModel.printHistory { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "MediNest history ${pt.displayId}", lines) }
                         }, kind = ButtonKind.Secondary)
@@ -103,7 +119,21 @@ private fun Header(p: Patient, vm: PatientProfileViewModel) {
     val sp = MediNestTheme.spacing
     GlassPanel(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(sp.xs)) {
-            PatientAvatar(p.fullName, size = 84.dp)
+            val photo by vm.photo.collectAsStateWithLifecycle()
+            val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+                if (uri != null) vm.setPhoto(uri)
+            }
+            val bmp = photo
+            if (bmp != null) androidx.compose.foundation.Image(
+                bmp.asImageBitmap(), stringResource(R.string.patient_photo),
+                Modifier.size(84.dp).clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            ) else PatientAvatar(p.fullName, size = 84.dp)
+            if (vm.canEdit) Row {
+                TextButton(onClick = { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    Text(stringResource(if (bmp == null) R.string.add_photo else R.string.change_photo))
+                }
+                if (bmp != null) TextButton(onClick = { vm.setPhoto(null) }) { Text(stringResource(R.string.remove)) }
+            }
             Text(p.fullName, style = MediNestTheme.typography.headlineSmall)
             Text(stringResource(R.string.patient_id_label, p.displayId), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
         }
@@ -329,3 +359,34 @@ private fun actionLabel(a: String) = when (a) {
 
 
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm").withZone(ZoneId.systemDefault())
+
+@Composable
+private fun AccessDialog(vm: PatientProfileViewModel, onDismiss: () -> Unit) {
+    val grants by vm.grants.collectAsStateWithLifecycle()
+    val doctors by vm.doctors.collectAsStateWithLifecycle()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.manage_access)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.access_explain), style = MediNestTheme.typography.bodySmall)
+                SectionHeading(stringResource(R.string.access_granted))
+                if (grants.isEmpty()) Text(stringResource(R.string.none_recorded), style = MediNestTheme.typography.bodySmall)
+                grants.forEach { g ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(g.fullName, Modifier.weight(1f))
+                        TextButton(onClick = { vm.revoke(g.id) }) { Text(stringResource(R.string.revoke)) }
+                    }
+                }
+                SectionHeading(stringResource(R.string.access_add))
+                doctors.filter { d -> grants.none { it.id == d.id } }.forEach { d ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(d.fullName, Modifier.weight(1f))
+                        TextButton(onClick = { vm.grant(d.id) }) { Text(stringResource(R.string.grant)) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
+    )
+}

@@ -51,6 +51,19 @@ class DashboardViewModel @Inject constructor(
     private val patientList: Flow<List<PatientSummary>?> =
         runCatching { patients.observeDirectory(PatientFilter()) }.getOrElse { flowOf(null) }
 
+    /** Five most recently registered patients the user may see. */
+    val recentPatients: StateFlow<List<PatientSummary>> = patientList.map { l -> l.orEmpty().sortedByDescending { it.patient.registeredAt }.take(5) }
+        .catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Registrations per month for the last six months, counted by application code. */
+    val monthlyRegistrations: StateFlow<List<com.medinest.professional.core.model.CountBucket>> = patientList.map { l ->
+        val today = patients.today()
+        com.medinest.professional.core.model.Analytics.countBuckets(
+            l.orEmpty().map { it.patient.registeredAt }, com.medinest.professional.core.model.Granularity.MONTH, ZoneId.systemDefault(),
+            today.minusMonths(5).withDayOfMonth(1), today,
+        )
+    }.catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val state: StateFlow<DashboardUiState> = combine(auditLogDao.observeCount(), patientList, followUps, today, aiDrafts) { audit, list, fu, td, aid ->
         val cutoff = patients.today().minusDays(30).atStartOfDay(ZoneId.systemDefault()).toInstant()
         DashboardUiState.Ready(audit, list?.size, list?.count { !it.patient.registeredAt.isBefore(cutoff) }, fu, td, aid) as DashboardUiState

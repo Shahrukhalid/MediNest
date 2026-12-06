@@ -96,7 +96,20 @@ class PatientDocumentsViewModel @Inject constructor(
         }
     }.getOrNull()
 
-    suspend fun upload(uri: Uri, title: String, category: DocumentCategory, reportDate: LocalDate?, notes: String): FormError? = attempt {
+    private val cameraDir get() = java.io.File(context.cacheDir, "camera")
+
+    /** A private file the camera app writes one photo into; removed after upload or cancel. */
+    fun newCameraUri(): Uri {
+        clearCamera()
+        val f = java.io.File(cameraDir.apply { mkdirs() }, "capture-${System.currentTimeMillis()}.jpg")
+        return androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".camera", f)
+    }
+
+    fun clearCamera() { cameraDir.listFiles()?.forEach { it.delete() } }
+
+    suspend fun upload(uri: Uri, title: String, category: DocumentCategory, reportDate: LocalDate?, notes: String): FormError? = try { uploadInternal(uri, title, category, reportDate, notes) } finally { if (uri.authority == context.packageName + ".camera") clearCamera() }
+
+    private suspend fun uploadInternal(uri: Uri, title: String, category: DocumentCategory, reportDate: LocalDate?, notes: String): FormError? = attempt {
         val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
         val id = withContext(Dispatchers.IO) {
             context.contentResolver.openInputStream(uri)?.use { input ->
