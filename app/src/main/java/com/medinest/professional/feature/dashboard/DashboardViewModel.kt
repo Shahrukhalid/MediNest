@@ -34,7 +34,12 @@ class DashboardViewModel @Inject constructor(
     clinical: ClinicalRepository,
     appointments: com.medinest.professional.core.data.AppointmentRepository,
     ai: com.medinest.professional.core.data.AiRepository,
+    activity: com.medinest.professional.core.data.ActivityRepository? = null,
 ) : ViewModel() {
+    val latestActivity: kotlinx.coroutines.flow.StateFlow<List<com.medinest.professional.core.model.ActivityItem>> =
+        (activity?.clinicFeed(6) ?: kotlinx.coroutines.flow.flowOf(emptyList())).catch { emit(emptyList()) }
+            .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val aiDrafts: Flow<Int?> = ai.observePendingDrafts().map { it as Int? }.catch { emit(null) }
 
     private val today: Flow<Int?> = kotlinx.coroutines.flow.flow {

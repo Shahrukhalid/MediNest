@@ -25,6 +25,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleLink(intent)
         // Remove plaintext render files left behind if the app was killed while a PDF was open.
         if (savedInstanceState == null) documentStore.clearRenderCache()
         // Keep patient data out of screenshots and the recent-apps preview in release builds.
@@ -35,6 +36,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             MediNestTheme(themeMode = themeMode, accent = accent) {
                 AppRoot()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    /** A patient alert was tapped: open that patient once someone is signed in (access is checked there). */
+    private fun handleLink(intent: android.content.Intent?) {
+        intent?.getStringExtra(com.medinest.professional.core.data.DeepLinks.EXTRA_PATIENT)?.let {
+            com.medinest.professional.core.data.DeepLinks.pendingPatient.value = it
+            intent.removeExtra(com.medinest.professional.core.data.DeepLinks.EXTRA_PATIENT)
         }
     }
 

@@ -149,6 +149,7 @@ private fun Header(p: Patient, vm: PatientProfileViewModel) {
 private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit) {
     val tabs = buildList {
         add(R.string.tab_overview)
+        if (vm.canViewClinical || vm.canRecordAllergy) add(R.string.tab_activity)
         if (vm.canViewClinical) add(R.string.tab_consultations)
         if (vm.canViewClinical || vm.canRecordAllergy) add(R.string.tab_vitals)
         if (vm.canViewClinical || vm.canRecordAllergy) add(R.string.tab_medications)
@@ -164,6 +165,7 @@ private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String
     }
     when (tabs.getOrNull(selected)) {
         R.string.tab_overview -> Overview(p, vm)
+        R.string.tab_activity -> ActivityTab()
         R.string.tab_clinical -> Clinical(vm)
         R.string.tab_consultations -> ConsultationsTab(openEncounter)
         R.string.tab_medications -> MedicationsTab(openPrescription)

@@ -58,7 +58,8 @@ fun DashboardScreen(actions: DashboardActions, viewModel: DashboardViewModel = h
     val state by viewModel.state.collectAsStateWithLifecycle()
     val monthly by viewModel.monthlyRegistrations.collectAsStateWithLifecycle()
     val recent by viewModel.recentPatients.collectAsStateWithLifecycle()
-    DashboardContent(state, actions, monthly, recent)
+    val activity by viewModel.latestActivity.collectAsStateWithLifecycle()
+    DashboardContent(state, actions, monthly, recent, activity)
 }
 
 @Composable
@@ -67,6 +68,7 @@ internal fun DashboardContent(
     actions: DashboardActions,
     monthly: List<com.medinest.professional.core.model.CountBucket> = emptyList(),
     recent: List<com.medinest.professional.core.model.PatientSummary> = emptyList(),
+    activity: List<com.medinest.professional.core.model.ActivityItem> = emptyList(),
 ) {
     val s = MediNestTheme.spacing
     val c = MediNestTheme.colors
@@ -126,6 +128,14 @@ internal fun DashboardContent(
         }
 
         androidx.compose.foundation.layout.Box(Modifier.staggeredEnter(3)) { CopilotCard(actions.openAssistant, actions.openAiSettings) }
+
+        if (activity.isNotEmpty()) {
+            SectionHeading(stringResource(R.string.latest_activity))
+            val zone = java.time.ZoneId.systemDefault()
+            activity.forEachIndexed { i, a ->
+                com.medinest.professional.feature.patients.ActivityRowCard(a, zone, Modifier.staggeredEnter(5 + i), showPatient = true, onClick = { actions.openPatient(a.patientId) })
+            }
+        }
 
         SectionHeading(stringResource(R.string.quick_actions))
         Row(Modifier.staggeredEnter(4), horizontalArrangement = Arrangement.spacedBy(s.sm)) {

@@ -357,4 +357,17 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+/** Phase I: medication reminders, dose log and per-patient alert settings. */
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `medication_reminders` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `patient_medication_id` TEXT NOT NULL, `times` TEXT NOT NULL, `active` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `created_by` TEXT, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_medication_reminders_patient_id` ON `medication_reminders` (`patient_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_medication_reminders_patient_medication_id` ON `medication_reminders` (`patient_medication_id`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `medication_dose_logs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `reminder_id` TEXT NOT NULL, `patient_medication_id` TEXT NOT NULL, `scheduled_at` INTEGER NOT NULL, `outcome` TEXT NOT NULL, `recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_medication_dose_logs_patient_id` ON `medication_dose_logs` (`patient_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_medication_dose_logs_reminder_id_scheduled_at` ON `medication_dose_logs` (`reminder_id`, `scheduled_at`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `patient_alert_prefs` (`patient_id` TEXT NOT NULL, `muted` INTEGER NOT NULL, `medications` INTEGER NOT NULL, `reports` INTEGER NOT NULL, `feed_interval_min` INTEGER, `reports_seen_at` INTEGER NOT NULL, `feed_alerted_for` TEXT, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`patient_id`))")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)

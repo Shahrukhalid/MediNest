@@ -34,7 +34,13 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | G (part 3) | Lighter offline model (Gemma 4 E2B) for 6–8 GB phones; per-model device check and recommendation | ✅ | #24 |
 | Toolchain 2 | AGP 9.5 (built-in Kotlin), Gradle 9.6, Kotlin 2.4, Hilt 2.60.1, LiteRT-LM 0.20.1 | ✅ | #25 |
 | H | On-device search in patient records: EmbeddingGemma 2 (meaning) with keyword fallback, passages cited as [P1]…, used only with the on-device model | ✅ | #26 |
-| Design | One glassmorphism language for the whole app: glass cards, panels, tiles and bars over a calm colour-lit backdrop; accent glass hero; tinted glass primary button; quiet AI indicator (no rainbow glow) | ✅ awaiting merge | #27 |
+| Design | One glassmorphism language for the whole app: glass cards, panels, tiles and bars over a calm colour-lit backdrop; accent glass hero; tinted glass primary button; quiet AI indicator (no rainbow glow) | ✅ | #27 |
+| Motion | Floating tab bar, create menu, overflow menu, MediNest Assist, Ocean and Rose pink themes | ✅ | #28 |
+| I | Patient activity feed (all record types, filters, by day), medicine reminders with given/skipped log, per-patient alerts (medicines due, new reports/AI drafts, feed overdue), latest activity on the dashboard, open patient from an alert | ✅ awaiting merge | #29 |
+| J | Record history timeline, medication timeline and animated charts | ⏳ | — |
+| K | Daily reports (patient and clinic) with PDF export | ⏳ | — |
+| L | Nearby hospitals with Google Places (clinic's own API key) | ⏳ | — |
+| M | Desktop app (Windows / Mac) | ⏳ | — |
 | G (part 4) | Speed and load checks on real phones (needs devices) | ⏳ | — |
 
 **Progress: 13 of 13 phases.** The remaining items are listed under "Known gaps". The remaining three include the heaviest security work (database encryption, backup and restore).
