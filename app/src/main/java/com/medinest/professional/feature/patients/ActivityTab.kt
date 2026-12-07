@@ -109,6 +109,7 @@ class ActivityViewModel @Inject constructor(
     }
 
     fun dose(slot: DoseSlot, given: Boolean) = act { repo.recordDose(slot, patientId, given) }
+    fun doseOutcome(slot: DoseSlot, outcome: com.medinest.professional.core.model.DoseOutcome) = act { repo.recordDoseOutcome(slot, patientId, outcome) }
     fun setReminder(medicationId: String, times: List<LocalTime>) = act { repo.setReminder(patientId, medicationId, times) }
     fun savePrefs(p: AlertPrefs) = act { repo.savePrefs(patientId, p) }
 }
@@ -154,11 +155,13 @@ fun ActivityTab(openDailyReport: () -> Unit = {}, vm: ActivityViewModel = hiltVi
                         color = if (due) MediNestTheme.colors.warning else MediNestTheme.scheme.onSurfaceVariant, modifier = Modifier.width(56.dp))
                     Text(d.medicine, Modifier.weight(1f), style = MediNestTheme.typography.bodyMedium)
                     when {
-                        d.outcome == "GIVEN" -> Text(stringResource(R.string.dose_given), color = MediNestTheme.colors.success, style = MediNestTheme.typography.labelLarge)
-                        d.outcome == "SKIPPED" -> Text(stringResource(R.string.dose_skipped), color = MediNestTheme.scheme.onSurfaceVariant, style = MediNestTheme.typography.labelLarge)
+                        d.parsedOutcome == com.medinest.professional.core.model.DoseOutcome.TAKEN -> Text(stringResource(R.string.dose_taken), color = MediNestTheme.colors.success, style = MediNestTheme.typography.labelLarge)
+                        d.parsedOutcome == com.medinest.professional.core.model.DoseOutcome.SKIPPED -> Text(stringResource(R.string.dose_skipped), color = MediNestTheme.scheme.onSurfaceVariant, style = MediNestTheme.typography.labelLarge)
+                        d.parsedOutcome == com.medinest.professional.core.model.DoseOutcome.SNOOZED && !due -> Text(stringResource(R.string.dose_snoozed), color = MediNestTheme.colors.warning, style = MediNestTheme.typography.labelLarge)
                         due && vm.canRecordDose -> {
-                            TextButton(onClick = { vm.dose(d, false) }) { Text(stringResource(R.string.dose_skip)) }
-                            TextButton(onClick = { vm.dose(d, true) }) { Text(stringResource(R.string.dose_give)) }
+                            TextButton(onClick = { vm.doseOutcome(d, com.medinest.professional.core.model.DoseOutcome.SKIPPED) }) { Text(stringResource(R.string.dose_skip)) }
+                            TextButton(onClick = { vm.doseOutcome(d, com.medinest.professional.core.model.DoseOutcome.SNOOZED) }) { Text(stringResource(R.string.dose_snooze)) }
+                            TextButton(onClick = { vm.doseOutcome(d, com.medinest.professional.core.model.DoseOutcome.TAKEN) }) { Text(stringResource(R.string.dose_take)) }
                         }
                         else -> Text(stringResource(if (due) R.string.dose_due else R.string.dose_later), style = MediNestTheme.typography.labelMedium, color = MediNestTheme.scheme.onSurfaceVariant)
                     }
@@ -230,8 +233,10 @@ fun ActivityRowCard(item: ActivityItem, zone: ZoneId, modifier: Modifier = Modif
 private fun pretty(raw: String) = raw.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
 
 private fun detail(i: ActivityItem): String? = when (i.kind) {
-    ActivityKind.FEED -> i.detail?.toDoubleOrNull()?.let { "%.0f ml".format(it) }
+    ActivityKind.FEED -> i.detail?.let { d -> d.toDoubleOrNull()?.let { "%.0f ml".format(it) } ?: pretty(d) }
     ActivityKind.SLEEP -> i.detail?.toLongOrNull()?.let { "${it / 60} h ${it % 60} min" }
+    ActivityKind.HYDRATION -> i.detail?.toDoubleOrNull()?.let { "%.0f ml".format(it) }
+    ActivityKind.PHYSICAL_ACTIVITY -> i.detail?.toIntOrNull()?.let { "$it min" }
     ActivityKind.VITAL, ActivityKind.GROWTH, ActivityKind.DIGESTION -> null
     else -> i.detail?.let(::pretty)
 }
@@ -259,6 +264,7 @@ private fun groupLabel(g: ActivityGroup) = when (g) {
 private fun kindLabel(k: ActivityKind) = when (k) {
     ActivityKind.CONSULT -> R.string.kind_consult
     ActivityKind.APPOINTMENT -> R.string.kind_appointment
+    ActivityKind.CARE_PLAN -> R.string.kind_care_plan
     ActivityKind.MEDICINE -> R.string.kind_medicine
     ActivityKind.DOSE -> R.string.kind_dose
     ActivityKind.LAB -> R.string.kind_lab
@@ -270,6 +276,12 @@ private fun kindLabel(k: ActivityKind) = when (k) {
     ActivityKind.DIGESTION -> R.string.kind_digestion
     ActivityKind.VACCINE -> R.string.kind_vaccine
     ActivityKind.GROWTH -> R.string.kind_growth
+    ActivityKind.NUTRITION -> R.string.kind_nutrition
+    ActivityKind.HYDRATION -> R.string.kind_hydration
+    ActivityKind.SYMPTOM -> R.string.kind_symptom
+    ActivityKind.PHYSICAL_ACTIVITY -> R.string.kind_physical_activity
+    ActivityKind.MATERNAL -> R.string.kind_maternal
+    ActivityKind.WELLNESS -> R.string.kind_wellness
 }
 
 @Composable
@@ -283,6 +295,7 @@ private fun AlertsDialog(initial: AlertPrefs, onSave: (AlertPrefs) -> Unit, onDi
             Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
                 SwitchRow(stringResource(R.string.alerts_all), !off) { off = !it }
                 SwitchRow(stringResource(R.string.alerts_meds), p.medications && !off, !off) { p = p.copy(medications = it) }
+                SwitchRow(stringResource(R.string.refill_alerts), p.refillAlerts && !off, !off) { p = p.copy(refillAlerts = it) }
                 SwitchRow(stringResource(R.string.alerts_reports), p.reports && !off, !off) { p = p.copy(reports = it) }
                 SwitchRow(stringResource(R.string.alerts_feed), p.feedIntervalMin != null && !off, !off) { p = p.copy(feedIntervalMin = if (it) 180 else null) }
                 if (p.feedIntervalMin != null && !off) Row(horizontalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.xs)) {

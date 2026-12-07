@@ -45,4 +45,55 @@ class ReminderScheduleTest {
         assertFalse("alerts off", ReminderSchedule.feedOverdue("f1", last, null, null, at(15)))
         assertFalse("no feeds yet", ReminderSchedule.feedOverdue(null, null, 180, null, Instant.EPOCH))
     }
+
+    @Test fun recurringSchedulesMatchWeekdaysAndIntervals() {
+        val mon = LocalDate.of(2026, 12, 7) // Monday
+        val tue = LocalDate.of(2026, 12, 8)
+        val wed = LocalDate.of(2026, 12, 9)
+        val weekdayReminder = MedicationReminder(
+            id = "r1", medicationId = "m1", medicine = "Aspirin",
+            times = listOf(LocalTime.of(9, 0)), active = true,
+            scheduleType = MedicationScheduleType.WEEKDAYS,
+            daysOfWeek = setOf(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.WEDNESDAY),
+        )
+        assertTrue(ReminderSchedule.matchesDay(weekdayReminder, mon))
+        assertFalse(ReminderSchedule.matchesDay(weekdayReminder, tue))
+        assertTrue(ReminderSchedule.matchesDay(weekdayReminder, wed))
+        assertEquals(listOf(at(9, day = 9)), ReminderSchedule.slots(weekdayReminder, wed, zone))
+        assertTrue(ReminderSchedule.slots(weekdayReminder, tue, zone).isEmpty())
+        assertEquals(at(9, day = 9), ReminderSchedule.next(weekdayReminder, at(10, day = 7), zone))
+
+        val everyOtherDay = MedicationReminder(
+            id = "r2", medicationId = "m2", medicine = "Vitamin D",
+            times = listOf(LocalTime.of(8, 0)), active = true,
+            scheduleType = MedicationScheduleType.INTERVAL_DAYS,
+            intervalDays = 2, anchorDate = mon,
+        )
+        assertTrue(ReminderSchedule.matchesDay(everyOtherDay, mon))
+        assertFalse(ReminderSchedule.matchesDay(everyOtherDay, tue))
+        assertTrue(ReminderSchedule.matchesDay(everyOtherDay, wed))
+    }
+
+    @Test fun snoozeAndAdherenceAreDeterministic() {
+        val snoozed = DoseSlot("r", "m", "Med", at(8), "SNOOZED", snoozedUntil = at(9, 15))
+        assertFalse(snoozed.isDue(at(9, 0)))
+        assertTrue(snoozed.isDue(at(9, 15)))
+        assertEquals(DoseOutcome.TAKEN, DoseOutcome.parse("GIVEN"))
+        assertEquals(DoseOutcome.TAKEN, DoseOutcome.parse("TAKEN"))
+        assertEquals(DoseOutcome.SNOOZED, DoseOutcome.parse("SNOOZED"))
+
+        val slots = listOf(
+            DoseSlot("r1", "m1", "Med A", at(8), "TAKEN"),
+            DoseSlot("r1", "m1", "Med A", at(12), "SKIPPED"),
+            DoseSlot("r1", "m1", "Med A", at(16), null),
+            DoseSlot("r1", "m1", "Med A", at(22), null),
+        )
+        val summary = MedicationAdherence.summarize(slots, at(18))
+        assertEquals(1, summary.taken)
+        assertEquals(1, summary.skipped)
+        assertEquals(1, summary.missed)
+        assertEquals(3, summary.totalDue)
+        assertEquals(33.333, summary.adherencePercent!!, 0.01)
+        assertNull(MedicationAdherence.summarize(emptyList(), at(18)).adherencePercent)
+    }
 }

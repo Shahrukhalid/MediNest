@@ -32,27 +32,37 @@ import com.medinest.professional.core.database.entity.PatientAlertPrefsEntity
 import com.medinest.professional.core.model.AccessDeniedException
 import com.medinest.professional.core.model.ActivityItem
 import com.medinest.professional.core.model.ActivityKind
+import com.medinest.professional.core.model.AdherenceSummary
 import com.medinest.professional.core.model.AlertPrefs
 import com.medinest.professional.core.model.ConflictException
+import com.medinest.professional.core.model.DailyAdherencePoint
+import com.medinest.professional.core.model.DoseOutcome
 import com.medinest.professional.core.model.DoseSlot
+import com.medinest.professional.core.model.EntrySource
+import com.medinest.professional.core.model.MealRelation
+import com.medinest.professional.core.model.MedForm
+import com.medinest.professional.core.model.MedicationAdherence
 import com.medinest.professional.core.model.MedicationReminder
+import com.medinest.professional.core.model.MedicationScheduleType
 import com.medinest.professional.core.model.Permission
 import com.medinest.professional.core.model.ReminderSchedule
 import com.medinest.professional.core.model.Session
 import com.medinest.professional.core.model.ValidationException
+import com.medinest.professional.core.model.Validators
 import com.medinest.professional.core.security.SessionManager
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -62,7 +72,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Patient activity feed, medication reminders and per-patient alerts (Phase I). */
+/** Patient activity feed, recurring medication reminders, snooze/adherence, and per-patient alerts. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class ActivityRepository @Inject constructor(
@@ -87,7 +97,8 @@ class ActivityRepository @Inject constructor(
     /** Kinds this user may see: reports need document access; visits, AI and medicines need clinical access. */
     private fun visible(s: Session, k: ActivityKind): Boolean = when (k) {
         ActivityKind.LAB, ActivityKind.DOCUMENT -> s.has(Permission.VIEW_DOCUMENTS)
-        ActivityKind.CONSULT, ActivityKind.AI -> s.has(Permission.VIEW_CLINICAL_NOTES)
+        ActivityKind.CONSULT, ActivityKind.AI, ActivityKind.CARE_PLAN -> s.has(Permission.VIEW_CLINICAL_NOTES)
+        ActivityKind.MATERNAL, ActivityKind.WELLNESS -> false // Handled through consent-gated CareExpansionRepository
         else -> s.has(Permission.VIEW_CLINICAL_NOTES) || s.has(Permission.RECORD_VITALS)
     }
 
@@ -121,55 +132,225 @@ class ActivityRepository @Inject constructor(
         emitAll(combine(dao.observeReminders(patientId), meds.observePatientMedications(patientId)) { rs, all ->
             val ms = all.filter { it.status == "ACTIVE" }
             val names = ms.associate { it.id to it.medicineName }
-            rs.mapNotNull { r -> names[r.patientMedicationId]?.let { MedicationReminder(r.id, r.patientMedicationId, it, ReminderSchedule.parse(r.times), r.active) } }
+            rs.mapNotNull { r -> names[r.patientMedicationId]?.let { r.toModel(it) } }
         })
     }
 
     /** Today's doses with what was recorded for each. */
-    fun today(patientId: String): Flow<List<DoseSlot>> = flow {
+    fun today(patientId: String): Flow<List<DoseSlot>> = slotsForDate(patientId, LocalDate.now(clock))
+
+    /** Scheduled doses for any local calendar day [day], respecting recurring schedules and snoozes. */
+    fun slotsForDate(patientId: String, day: LocalDate): Flow<List<DoseSlot>> = flow {
         requirePatient(patientId, Permission.VIEW_CLINICAL_NOTES, Permission.RECORD_VITALS)
-        val day = LocalDate.now(clock)
         val from = day.atStartOfDay(zone()).toInstant().toEpochMilli()
         emitAll(combine(reminders(patientId), dao.observeDoses(patientId, from)) { rs, logs ->
             rs.filter { it.active }.flatMap { r ->
-                ReminderSchedule.slots(r.times, day, zone()).map { at ->
-                    DoseSlot(r.id, r.medicationId, r.medicine, at, logs.firstOrNull { it.reminderId == r.id && it.scheduledAt == at.toEpochMilli() }?.outcome)
+                ReminderSchedule.slots(r, day, zone()).map { at ->
+                    val log = logs.firstOrNull { it.reminderId == r.id && it.scheduledAt == at.toEpochMilli() }
+                    DoseSlot(
+                        reminderId = r.id,
+                        medicationId = r.medicationId,
+                        medicine = r.medicine,
+                        at = at,
+                        outcome = log?.outcome,
+                        mealRelation = r.mealRelation,
+                        medForm = r.medForm,
+                        doseLabel = r.doseLabel,
+                        snoozedUntil = log?.snoozedUntil?.let(Instant::ofEpochMilli),
+                        snoozeMinutes = r.snoozeMinutes,
+                        source = log?.recordedSource?.let { runCatching { EntrySource.valueOf(it) }.getOrDefault(EntrySource.CLINICIAN) } ?: EntrySource.CLINICIAN,
+                    )
                 }
-            }.sortedBy { it.at }
+            }.sortedBy { it.effectiveAt }
+        })
+    }
+
+    /** Deterministic medication adherence summary over the last [days] days (including today). */
+    fun adherence(patientId: String, days: Int = 7): Flow<AdherenceSummary> = flow {
+        requirePatient(patientId, Permission.VIEW_CLINICAL_NOTES, Permission.RECORD_VITALS)
+        val today = LocalDate.now(clock)
+        val fromDay = today.minusDays((days - 1).coerceAtLeast(0).toLong())
+        val fromMillis = fromDay.atStartOfDay(zone()).toInstant().toEpochMilli()
+        emitAll(combine(reminders(patientId), dao.observeDoses(patientId, fromMillis)) { rs, logs ->
+            val now = clock.instant()
+            val allSlots = (0 until days).flatMap { offset ->
+                val day = fromDay.plusDays(offset.toLong())
+                rs.filter { it.active }.flatMap { r ->
+                    ReminderSchedule.slots(r, day, zone()).map { at ->
+                        val log = logs.firstOrNull { it.reminderId == r.id && it.scheduledAt == at.toEpochMilli() }
+                        DoseSlot(
+                            r.id, r.medicationId, r.medicine, at, log?.outcome,
+                            r.mealRelation, r.medForm, r.doseLabel,
+                            log?.snoozedUntil?.let(Instant::ofEpochMilli), r.snoozeMinutes,
+                        )
+                    }
+                }
+            }
+            MedicationAdherence.summarize(allSlots, now)
+        })
+    }
+
+    fun dailyAdherence(patientId: String, days: Int = 7): Flow<List<DailyAdherencePoint>> = flow {
+        requirePatient(patientId, Permission.VIEW_CLINICAL_NOTES, Permission.RECORD_VITALS)
+        val today = LocalDate.now(clock)
+        val fromDay = today.minusDays((days - 1).coerceAtLeast(0).toLong())
+        val fromMillis = fromDay.atStartOfDay(zone()).toInstant().toEpochMilli()
+        emitAll(combine(reminders(patientId), dao.observeDoses(patientId, fromMillis)) { rs, logs ->
+            val logMap = logs.mapNotNull { l ->
+                DoseOutcome.parse(l.outcome)?.let { (l.reminderId to l.scheduledAt) to it }
+            }.toMap()
+            MedicationAdherence.dailyBreakdown(rs, logMap, fromDay, today, zone(), clock.instant())
         })
     }
 
     /** Sets (or clears, with an empty list) the daily reminder times for one current medicine. */
     suspend fun setReminder(patientId: String, medicationId: String, times: List<LocalTime>) {
+        saveReminderSchedule(
+            patientId = patientId,
+            medicationId = medicationId,
+            times = times,
+            scheduleType = MedicationScheduleType.DAILY,
+            daysOfWeek = emptySet(),
+            intervalDays = null,
+            anchorDate = LocalDate.now(clock),
+            mealRelation = MealRelation.NONE,
+            medForm = MedForm.PILL,
+            doseLabel = null,
+            snoozeMinutes = 15,
+        )
+    }
+
+    /** Configures a full recurring reminder schedule (times, days/interval, meal relation, form, snooze). */
+    suspend fun saveReminderSchedule(
+        patientId: String,
+        medicationId: String,
+        times: List<LocalTime>,
+        scheduleType: MedicationScheduleType = MedicationScheduleType.DAILY,
+        daysOfWeek: Set<DayOfWeek> = emptySet(),
+        intervalDays: Int? = null,
+        anchorDate: LocalDate? = null,
+        mealRelation: MealRelation = MealRelation.NONE,
+        medForm: MedForm = MedForm.PILL,
+        doseLabel: String? = null,
+        snoozeMinutes: Int = 15,
+    ) {
         val s = requirePatient(patientId, Permission.PRESCRIBE, Permission.RECORD_VITALS)
         if (times.size > 8) throw ValidationException("times", "At most 8 times a day")
+        if (scheduleType == MedicationScheduleType.WEEKDAYS && times.isNotEmpty() && daysOfWeek.isEmpty()) {
+            throw ValidationException("daysOfWeek", "Select at least one day")
+        }
+        if (scheduleType == MedicationScheduleType.INTERVAL_DAYS && (intervalDays == null || intervalDays !in 1..90)) {
+            throw ValidationException("intervalDays", "Choose an interval between 1 and 90 days")
+        }
+        if (snoozeMinutes !in 5..120) throw ValidationException("snoozeMinutes", "Snooze must be 5–120 minutes")
         val existing = dao.observeReminders(patientId).first().firstOrNull { it.patientMedicationId == medicationId }
-        val r = MedicationReminderEntity(existing?.id ?: UUID.randomUUID().toString(), patientId, medicationId, ReminderSchedule.format(times),
-            times.isNotEmpty(), existing?.createdAt ?: clock.millis(), existing?.createdBy ?: s.staffId)
+        val r = MedicationReminderEntity(
+            id = existing?.id ?: UUID.randomUUID().toString(),
+            patientId = patientId,
+            patientMedicationId = medicationId,
+            times = ReminderSchedule.format(times),
+            active = times.isNotEmpty(),
+            createdAt = existing?.createdAt ?: clock.millis(),
+            createdBy = existing?.createdBy ?: s.staffId,
+            scheduleType = scheduleType.name,
+            daysOfWeek = if (scheduleType == MedicationScheduleType.WEEKDAYS) ReminderSchedule.formatDays(daysOfWeek) else null,
+            intervalDays = if (scheduleType == MedicationScheduleType.INTERVAL_DAYS) intervalDays else null,
+            anchorDate = if (scheduleType == MedicationScheduleType.INTERVAL_DAYS) (anchorDate ?: LocalDate.now(clock)).toEpochDay() else null,
+            mealRelation = mealRelation.name,
+            medForm = medForm.name,
+            doseLabel = Validators.optionalText(doseLabel, 40),
+            snoozeMinutes = snoozeMinutes,
+        )
         dao.upsertReminder(r)
         if (dao.prefs(patientId) == null) savePrefsInternal(patientId, AlertPrefs())
         audit.log(s.staffId, if (times.isEmpty()) "MED_REMINDER_OFF" else "MED_REMINDER_SET", "patient", patientId)
         schedule(r)
     }
 
-    /** Records a dose as given or skipped. Only signed-in staff can do this (never from a notification action). */
+    /** Records a dose as given/taken or skipped. Only signed-in staff can do this (never from a notification action). */
     suspend fun recordDose(slot: DoseSlot, patientId: String, given: Boolean) {
+        recordDoseOutcome(slot, patientId, if (given) DoseOutcome.TAKEN else DoseOutcome.SKIPPED)
+    }
+
+    /** Records TAKEN, SKIPPED, or SNOOZED for a scheduled dose; decrements remaining doses on TAKEN when tracked. */
+    suspend fun recordDoseOutcome(
+        slot: DoseSlot,
+        patientId: String,
+        outcome: DoseOutcome,
+        source: EntrySource = EntrySource.CLINICIAN,
+        notes: String = "",
+    ) {
         val s = requirePatient(patientId, Permission.PRESCRIBE, Permission.RECORD_VITALS)
-        if (dao.doseCount(slot.reminderId, slot.at.toEpochMilli()) > 0) throw ConflictException("This dose is already recorded")
-        if (slot.at.isAfter(clock.instant().plusSeconds(3600))) throw ValidationException("time", "This dose is not due yet")
-        dao.insertDose(MedicationDoseLogEntity(UUID.randomUUID().toString(), patientId, slot.reminderId, slot.medicationId, slot.at.toEpochMilli(),
-            if (given) "GIVEN" else "SKIPPED", clock.millis(), s.staffId))
-        audit.log(s.staffId, if (given) "DOSE_GIVEN" else "DOSE_SKIPPED", "patient", patientId)
+        val scheduledMs = slot.at.toEpochMilli()
+        val existing = dao.findDose(slot.reminderId, scheduledMs)
+        if (existing != null && DoseOutcome.parse(existing.outcome) != DoseOutcome.SNOOZED) {
+            throw ConflictException("This dose is already recorded")
+        }
+        if (slot.at.isAfter(clock.instant().plusSeconds(3600))) {
+            throw ValidationException("time", "This dose is not due yet")
+        }
+        val snoozedUntil = if (outcome == DoseOutcome.SNOOZED) clock.instant().plusSeconds(slot.snoozeMinutes * 60L) else null
+        val cleanNotes = Validators.optionalText(notes, 200)
+        val entity = MedicationDoseLogEntity(
+            id = existing?.id ?: UUID.randomUUID().toString(),
+            patientId = patientId,
+            reminderId = slot.reminderId,
+            patientMedicationId = slot.medicationId,
+            scheduledAt = scheduledMs,
+            outcome = outcome.name,
+            recordedAt = clock.millis(),
+            recordedBy = s.staffId,
+            snoozedUntil = snoozedUntil?.toEpochMilli(),
+            notes = cleanNotes,
+            recordedSource = source.name,
+        )
+        if (existing == null) dao.insertDose(entity) else dao.updateDose(entity)
+        if (outcome == DoseOutcome.TAKEN) {
+            meds.getPatientMedication(slot.medicationId)?.let { m ->
+                val rem = m.remainingDoses
+                if (rem != null && rem > 0) {
+                    meds.updatePatientMedication(m.copy(remainingDoses = rem - 1))
+                }
+            }
+        }
+        if (snoozedUntil != null) {
+            scheduleSnooze(slot.reminderId, scheduledMs, snoozedUntil)
+        } else {
+            WorkManager.getInstance(context).cancelUniqueWork("med-snooze-${slot.reminderId}-$scheduledMs")
+        }
+        val auditAction = when (outcome) {
+            DoseOutcome.TAKEN -> "DOSE_TAKEN"
+            DoseOutcome.SKIPPED -> "DOSE_SKIPPED"
+            DoseOutcome.SNOOZED -> "DOSE_SNOOZED"
+        }
+        audit.log(s.staffId, auditAction, "patient", patientId)
+    }
+
+    private fun scheduleSnooze(reminderId: String, scheduledMs: Long, fireAt: Instant) {
+        val delay = (fireAt.toEpochMilli() - clock.millis()).coerceAtLeast(0L)
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "med-snooze-$reminderId-$scheduledMs",
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<MedicationReminderWorker>()
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                .setInputData(workDataOf("id" to reminderId, "at" to scheduledMs, "snoozed" to true))
+                .build(),
+        )
     }
 
     private fun schedule(r: MedicationReminderEntity) {
         val wm = WorkManager.getInstance(context)
         val name = "med-reminder-${r.id}"
-        val next = if (r.active) ReminderSchedule.next(ReminderSchedule.parse(r.times), clock.instant(), zone()) else null
+        val next = if (r.active) ReminderSchedule.next(r.toModel(""), clock.instant(), zone()) else null
         if (next == null) { wm.cancelUniqueWork(name); return }
-        wm.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<MedicationReminderWorker>()
-            .setInitialDelay(next.toEpochMilli() - clock.millis(), TimeUnit.MILLISECONDS)
-            .setInputData(workDataOf("id" to r.id, "at" to next.toEpochMilli())).build())
+        wm.enqueueUniqueWork(
+            name,
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<MedicationReminderWorker>()
+                .setInitialDelay((next.toEpochMilli() - clock.millis()).coerceAtLeast(0L), TimeUnit.MILLISECONDS)
+                .setInputData(workDataOf("id" to r.id, "at" to next.toEpochMilli()))
+                .build(),
+        )
     }
 
     internal suspend fun rescheduleAll() = dao.activeReminders().forEach { schedule(it) }
@@ -180,29 +361,56 @@ class ActivityRepository @Inject constructor(
 
     fun prefs(patientId: String): Flow<AlertPrefs?> = flow {
         requirePatient(patientId, Permission.VIEW_CLINICAL_NOTES, Permission.RECORD_VITALS)
-        emitAll(dao.observePrefs(patientId).map { it?.let { p -> AlertPrefs(p.muted, p.medications, p.reports, p.feedIntervalMin) } })
+        emitAll(dao.observePrefs(patientId).map {
+            it?.let { p ->
+                AlertPrefs(
+                    muted = p.muted,
+                    medications = p.medications,
+                    reports = p.reports,
+                    feedIntervalMin = p.feedIntervalMin,
+                    refillAlerts = p.refillAlerts,
+                    feedingReminderTimes = ReminderSchedule.parse(p.feedingReminderTimes.orEmpty()),
+                )
+            }
+        })
     }
 
     suspend fun savePrefs(patientId: String, p: AlertPrefs) {
         val s = requirePatient(patientId, Permission.VIEW_CLINICAL_NOTES, Permission.RECORD_VITALS)
         if (p.feedIntervalMin != null && p.feedIntervalMin !in 30..720) throw ValidationException("feed", "Choose between 30 minutes and 12 hours")
+        if (p.feedingReminderTimes.size > 12) throw ValidationException("feedingReminderTimes", "At most 12 feeding reminder times")
         savePrefsInternal(patientId, p)
         audit.log(s.staffId, "PATIENT_ALERTS_UPDATED", "patient", patientId)
     }
 
     private suspend fun savePrefsInternal(patientId: String, p: AlertPrefs) {
         val old = dao.prefs(patientId)
-        dao.upsertPrefs(PatientAlertPrefsEntity(patientId, p.muted, p.medications, p.reports, p.feedIntervalMin,
-            old?.reportsSeenAt ?: clock.millis(), old?.feedAlertedFor, clock.millis()))
+        dao.upsertPrefs(
+            PatientAlertPrefsEntity(
+                patientId = patientId,
+                muted = p.muted,
+                medications = p.medications,
+                reports = p.reports,
+                feedIntervalMin = p.feedIntervalMin,
+                reportsSeenAt = old?.reportsSeenAt ?: clock.millis(),
+                feedAlertedFor = old?.feedAlertedFor,
+                updatedAt = clock.millis(),
+                refillAlerts = p.refillAlerts,
+                feedingReminderTimes = ReminderSchedule.format(p.feedingReminderTimes).ifEmpty { null },
+            ),
+        )
         ensureWatcher()
     }
 
     fun ensureWatcher() {
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork("activity-watcher", ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<ActivityWatcherWorker>(15, TimeUnit.MINUTES).build())
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            "activity-watcher",
+            ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<ActivityWatcherWorker>(15, TimeUnit.MINUTES).build(),
+        )
     }
 
-    /** Background check: new reports and overdue feeds for patients with alerts on. Updates its own bookmarks. */
+    /** Background check: new reports, overdue feeds, scheduled feeding times, and medication refill alerts. */
     internal suspend fun sweep(notify: (patientId: String, title: String, text: String, id: Int) -> Unit) {
         val now = clock.instant()
         for (p in dao.activePrefs()) {
@@ -219,20 +427,63 @@ class ActivityRepository @Inject constructor(
                 notify(p.patientId, context.getString(R.string.alert_feed_title, patient.fullName), context.getString(R.string.alert_feed_text, "%02d:%02d".format(at.hour, at.minute)), p.patientId.hashCode() + 1)
                 updated = updated.copy(feedAlertedFor = last.id)
             }
+            val scheduledFeeds = ReminderSchedule.parse(p.feedingReminderTimes.orEmpty())
+            if (scheduledFeeds.isNotEmpty()) {
+                val localNow = now.atZone(zone()).toLocalTime()
+                val match = scheduledFeeds.firstOrNull { kotlin.math.abs(java.time.Duration.between(it, localNow).toMinutes()) <= 10 }
+                if (match != null) {
+                    notify(
+                        p.patientId,
+                        context.getString(R.string.alert_feed_scheduled_title, patient.fullName),
+                        context.getString(R.string.alert_feed_scheduled_text, "%02d:%02d".format(match.hour, match.minute)),
+                        (p.patientId + "feed-sched-${match.hour}:${match.minute}").hashCode(),
+                    )
+                }
+            }
+            if (p.refillAlerts) {
+                val lowMeds = meds.lowRefillMedications(p.patientId)
+                if (lowMeds.isNotEmpty()) {
+                    notify(
+                        p.patientId,
+                        context.getString(R.string.alert_refill_title, patient.fullName),
+                        context.resources.getQuantityString(R.plurals.alert_refill_text, lowMeds.size, lowMeds.size, lowMeds.first().medicineName),
+                        p.patientId.hashCode() + 2,
+                    )
+                }
+            }
             if (updated != p) dao.upsertPrefs(updated)
         }
     }
 
-    internal suspend fun medicationAlert(id: String, at: Long, notify: (patientId: String, title: String, text: String, id: Int) -> Unit) {
+    internal suspend fun medicationAlert(id: String, at: Long, isSnooze: Boolean = false, notify: (patientId: String, title: String, text: String, id: Int) -> Unit) {
         val r = dao.reminder(id)?.takeIf { it.active } ?: return
         val prefs = dao.prefs(r.patientId)
         if (prefs != null && (prefs.muted || !prefs.medications)) return
-        if (dao.doseCount(r.id, at) > 0) return
+        val existing = dao.findDose(r.id, at)
+        val outcome = DoseOutcome.parse(existing?.outcome)
+        if (outcome == DoseOutcome.TAKEN || outcome == DoseOutcome.SKIPPED) return
+        if (!isSnooze && outcome == DoseOutcome.SNOOZED) return
         val patient = patients.getById(r.patientId) ?: return
         val med = meds.activeMedications(r.patientId).firstOrNull { it.id == r.patientMedicationId } ?: return
         notify(r.patientId, context.getString(R.string.alert_dose_title, patient.fullName), context.getString(R.string.alert_dose_text, med.medicineName), (r.id + at).hashCode())
     }
 }
+
+private fun MedicationReminderEntity.toModel(medicineName: String) = MedicationReminder(
+    id = id,
+    medicationId = patientMedicationId,
+    medicine = medicineName,
+    times = ReminderSchedule.parse(times),
+    active = active,
+    scheduleType = runCatching { MedicationScheduleType.valueOf(scheduleType) }.getOrDefault(MedicationScheduleType.DAILY),
+    daysOfWeek = ReminderSchedule.parseDays(daysOfWeek),
+    intervalDays = intervalDays,
+    anchorDate = anchorDate?.let(LocalDate::ofEpochDay),
+    mealRelation = runCatching { MealRelation.valueOf(mealRelation) }.getOrDefault(MealRelation.NONE),
+    medForm = runCatching { MedForm.valueOf(medForm) }.getOrDefault(MedForm.PILL),
+    doseLabel = doseLabel,
+    snoozeMinutes = snoozeMinutes,
+)
 
 /** Posts patient alerts. Names stay off the lock screen (private visibility with a generic public version). */
 internal object PatientAlerts {
@@ -267,8 +518,9 @@ class MedicationReminderWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val id = inputData.getString("id") ?: return Result.success()
-        repo.medicationAlert(id, inputData.getLong("at", 0)) { pid, t, x, n -> PatientAlerts.post(applicationContext, pid, t, x, n) }
-        repo.scheduleNext(id)
+        val isSnooze = inputData.getBoolean("snoozed", false)
+        repo.medicationAlert(id, inputData.getLong("at", 0), isSnooze) { pid, t, x, n -> PatientAlerts.post(applicationContext, pid, t, x, n) }
+        if (!isSnooze) repo.scheduleNext(id)
         return Result.success()
     }
 }

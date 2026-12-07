@@ -173,23 +173,24 @@ private fun Header(p: Patient, vm: PatientProfileViewModel) {
 
 @Composable
 private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit, openDailyReport: (String) -> Unit) {
+    val canCare = vm.canViewClinical || vm.canRecordAllergy
+    val isChild = PatientAge.isChild(p.dateOfBirth, vm.today())
     val tabs = buildList {
         add(R.string.tab_overview)
-        if (vm.canViewClinical || vm.canRecordAllergy) add(R.string.tab_activity)
-        if (vm.canViewClinical) add(R.string.tab_consultations)
-        if (vm.canViewClinical || vm.canRecordAllergy) add(R.string.tab_vitals)
-        if (vm.canViewClinical || vm.canRecordAllergy) add(R.string.tab_medications)
-        if (vm.canViewDocuments || vm.canUploadDocuments) add(R.string.tab_documents)
-        if ((vm.canViewClinical || vm.canRecordAllergy) && PatientAge.isChild(p.dateOfBirth, vm.today())) add(R.string.tab_pediatric)
-        if (vm.canViewClinical) add(R.string.tab_clinical)
-        add(R.string.tab_history)
-        add(R.string.tab_appointments)
+        if (canCare) add(R.string.tab_clinical)
+        if (canCare) add(R.string.tab_activity)
+        if (canCare && isChild) add(R.string.tab_pediatrics)
+        if (canCare) add(R.string.tab_medicines)
+        if (canCare) add(R.string.tab_trends)
+        if (vm.canViewDocuments || vm.canUploadDocuments || vm.canBook) add(R.string.tab_records)
+        add(R.string.tab_timeline)
     }
     var selected by rememberSaveable { mutableIntStateOf(0) }
-    com.medinest.professional.core.designsystem.component.GlassTabs(tabs.map { stringResource(it) }, selected.coerceAtMost(tabs.lastIndex), { selected = it })
+    val safeIndex = selected.coerceAtMost(tabs.lastIndex)
+    com.medinest.professional.core.designsystem.component.GlassTabs(tabs.map { stringResource(it) }, safeIndex, { selected = it })
     val reduced = MediNestTheme.reducedMotion
     androidx.compose.animation.AnimatedContent(
-        targetState = tabs.getOrNull(selected),
+        targetState = tabs.getOrNull(safeIndex),
         transitionSpec = {
             val dir = if (tabs.indexOf(targetState) >= tabs.indexOf(initialState)) 1 else -1
             if (reduced) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(0)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(0))
@@ -199,21 +200,117 @@ private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String
         label = "profileTab",
     ) { tab -> Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.md)) { when (tab) {
         R.string.tab_overview -> Overview(p, vm)
-        R.string.tab_activity -> ActivityTab(openDailyReport = { openDailyReport(p.id) })
-        R.string.tab_clinical -> Clinical(vm)
-        R.string.tab_consultations -> ConsultationsTab(openEncounter)
-        R.string.tab_medications -> MedicationsTab(openPrescription)
-        R.string.tab_documents -> DocumentsTab(openDocument, openLab)
-        R.string.tab_pediatric -> PediatricTab(p)
-        R.string.tab_vitals -> VitalsTab(PatientAge.years(p.dateOfBirth, vm.today()))
-        R.string.tab_history -> History(vm)
-        R.string.tab_appointments -> {
+        R.string.tab_clinical -> ClinicalHub(p, vm, openEncounter)
+        R.string.tab_activity -> ActivityHub(openDailyReport = { openDailyReport(p.id) })
+        R.string.tab_pediatrics -> PediatricTab(p)
+        R.string.tab_medicines -> MedicationsTab(openPrescription)
+        R.string.tab_trends -> com.medinest.professional.feature.analytics.PatientTrendsContent(embedded = true)
+        R.string.tab_records -> RecordsHub(p, vm, openDocument, openLab, bookAppointment, openAppointment)
+        R.string.tab_timeline -> {
+            val approved by vm.approvedAi.collectAsStateWithLifecycle()
+            com.medinest.professional.feature.care.UnifiedTimelineSection(approvedAi = approved)
+        }
+        else -> Unit
+    } } }
+}
+
+private enum class ClinicalSub(val labelRes: Int) {
+    CONDITIONS(R.string.tab_clinical),
+    CONSULTATIONS(R.string.tab_consultations),
+    VITALS(R.string.tab_vitals),
+    SYMPTOMS(R.string.care_symptoms),
+    CARE_PLANS(R.string.care_plans),
+    MATERNAL(R.string.care_maternal),
+    WELLNESS(R.string.care_wellness),
+}
+
+@Composable
+private fun ClinicalHub(p: Patient, vm: PatientProfileViewModel, openEncounter: (String) -> Unit) {
+    val ageYears = PatientAge.years(p.dateOfBirth, vm.today())
+    val showMaternal = (p.sex == com.medinest.professional.core.model.Sex.FEMALE || p.sex == com.medinest.professional.core.model.Sex.INTERSEX || p.sex == com.medinest.professional.core.model.Sex.UNKNOWN) && ageYears >= 12
+    val subs = buildList {
+        if (vm.canViewClinical) add(ClinicalSub.CONDITIONS)
+        if (vm.canViewClinical) add(ClinicalSub.CONSULTATIONS)
+        add(ClinicalSub.VITALS)
+        add(ClinicalSub.SYMPTOMS)
+        add(ClinicalSub.CARE_PLANS)
+        if (showMaternal) add(ClinicalSub.MATERNAL)
+        add(ClinicalSub.WELLNESS)
+    }
+    var sub by rememberSaveable { mutableStateOf(subs.first()) }
+    if (sub !in subs) sub = subs.first()
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        subs.forEach { s -> FilterChip(s == sub, { sub = s }, { Text(stringResource(s.labelRes)) }) }
+    }
+    when (sub) {
+        ClinicalSub.CONDITIONS -> Clinical(vm)
+        ClinicalSub.CONSULTATIONS -> ConsultationsTab(openEncounter)
+        ClinicalSub.VITALS -> VitalsTab(ageYears)
+        ClinicalSub.SYMPTOMS -> com.medinest.professional.feature.care.SymptomsSection()
+        ClinicalSub.CARE_PLANS -> com.medinest.professional.feature.care.CarePlansSection()
+        ClinicalSub.MATERNAL -> com.medinest.professional.feature.care.MaternalHealthSection()
+        ClinicalSub.WELLNESS -> com.medinest.professional.feature.care.MentalWellnessSection()
+    }
+}
+
+private enum class ActivitySub(val labelRes: Int) {
+    FEED(R.string.view_feed),
+    SLEEP(R.string.care_sleep),
+    NUTRITION(R.string.care_nutrition),
+    HYDRATION(R.string.care_hydration),
+    PHYSICAL(R.string.care_physical),
+}
+
+@Composable
+private fun ActivityHub(openDailyReport: () -> Unit) {
+    var sub by rememberSaveable { mutableStateOf(ActivitySub.FEED) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        ActivitySub.entries.forEach { s -> FilterChip(s == sub, { sub = s }, { Text(stringResource(s.labelRes)) }) }
+    }
+    when (sub) {
+        ActivitySub.FEED -> ActivityTab(openDailyReport = openDailyReport)
+        ActivitySub.SLEEP -> com.medinest.professional.feature.pediatric.SleepTrackingSection()
+        ActivitySub.NUTRITION -> com.medinest.professional.feature.care.NutritionSection()
+        ActivitySub.HYDRATION -> com.medinest.professional.feature.care.HydrationSection()
+        ActivitySub.PHYSICAL -> com.medinest.professional.feature.care.PhysicalActivitySection()
+    }
+}
+
+private enum class RecordsSub(val labelRes: Int) {
+    DOCUMENTS(R.string.tab_records),
+    APPOINTMENTS(R.string.tab_appointments),
+}
+
+@Composable
+private fun RecordsHub(
+    p: Patient,
+    vm: PatientProfileViewModel,
+    openDocument: (String) -> Unit,
+    openLab: (String) -> Unit,
+    bookAppointment: (String) -> Unit,
+    openAppointment: (String) -> Unit,
+) {
+    val canDocs = vm.canViewDocuments || vm.canUploadDocuments
+    val subs = buildList {
+        if (canDocs) add(RecordsSub.DOCUMENTS)
+        if (vm.canBook) add(RecordsSub.APPOINTMENTS)
+    }
+    if (subs.isEmpty()) return
+    var sub by rememberSaveable { mutableStateOf(subs.first()) }
+    if (sub !in subs) sub = subs.first()
+    if (subs.size > 1) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            subs.forEach { s -> FilterChip(s == sub, { sub = s }, { Text(stringResource(s.labelRes)) }) }
+        }
+    }
+    when (sub) {
+        RecordsSub.DOCUMENTS -> DocumentsTab(openDocument, openLab)
+        RecordsSub.APPOINTMENTS -> {
             val appts by vm.appointments.collectAsStateWithLifecycle()
             val zone by vm.zone.collectAsStateWithLifecycle()
             PatientAppointmentsTab(appts, zone, vm.canBook, { bookAppointment(p.id) }, openAppointment)
         }
-        else -> Unit
-    } } }
+    }
 }
 
 @Composable
@@ -367,51 +464,6 @@ private fun Clinical(vm: PatientProfileViewModel) {
         )
     }
 }
-
-@Composable
-private fun History(vm: PatientProfileViewModel) {
-    val t by vm.timeline.collectAsStateWithLifecycle()
-    val approved by vm.approvedAi.collectAsStateWithLifecycle()
-    if (approved.isNotEmpty()) {
-        SectionHeading(stringResource(R.string.ai_approved_summaries))
-        approved.forEach { a -> com.medinest.professional.feature.ai.AiAnalysisCard(a, canReview = false, onReview = {}) }
-        SectionHeading(stringResource(R.string.activity))
-    }
-    when (val x = t) {
-        LoadState.Loading -> SkeletonBlock()
-        is LoadState.Error -> ErrorState(x.message)
-        is LoadState.Ready -> x.value.forEach { e ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(actionLabel(e.action), style = MediNestTheme.typography.titleSmall)
-                    Text(e.actorName ?: "—", style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
-                }
-                Text(TIME.format(e.at), style = MediNestTheme.typography.bodySmall)
-            }
-        }
-    }
-}
-
-@Composable
-private fun actionLabel(a: String) = when (a) {
-    "CREATE" -> stringResource(R.string.act_registered)
-    "UPDATE" -> stringResource(R.string.act_updated)
-    "VIEW" -> stringResource(R.string.act_viewed)
-    "ALLERGY_ADDED" -> stringResource(R.string.act_allergy_added)
-    "ALLERGY_INACTIVATED" -> stringResource(R.string.act_allergy_inactivated)
-    "CONDITION_ADDED" -> stringResource(R.string.act_condition_added)
-    "CONDITION_RESOLVED" -> stringResource(R.string.act_condition_resolved)
-    "CONDITION_ACTIVE" -> stringResource(R.string.act_condition_reactivated)
-    "ACCESS_GRANTED" -> stringResource(R.string.act_access_granted)
-    "AI_DRAFT_APPROVED" -> stringResource(R.string.act_ai_approved)
-    "AI_DRAFT_REJECTED" -> stringResource(R.string.act_ai_rejected)
-    "AI_DRAFT_SAVED" -> stringResource(R.string.act_ai_draft)
-    "FHIR_EXPORTED" -> stringResource(R.string.act_fhir_exported)
-    else -> a.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
-}
-
-
-private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm").withZone(ZoneId.systemDefault())
 
 @Composable
 private fun AccessDialog(vm: PatientProfileViewModel, onDismiss: () -> Unit) {

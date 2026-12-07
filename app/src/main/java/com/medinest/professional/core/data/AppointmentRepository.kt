@@ -139,6 +139,7 @@ object Reminders {
 class TimeChangeReceiver : BroadcastReceiver() {
     @Inject lateinit var dao: AppointmentDao
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var activity: ActivityRepository
     @Inject lateinit var clock: Clock
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -148,6 +149,7 @@ class TimeChangeReceiver : BroadcastReceiver() {
                 dao.upcomingWithReminders(clock.millis()).forEach { a ->
                     scheduler.schedule(a.id, Instant.ofEpochMilli(a.startUtc).minus(Duration.ofMinutes((a.reminderMinutes ?: 0).toLong())))
                 }
+                activity.rescheduleAll()
             } finally {
                 pending.finish()
             }

@@ -5,6 +5,7 @@ import com.medinest.professional.core.database.dao.ClinicDao
 import com.medinest.professional.core.database.dao.PatientDao
 import com.medinest.professional.core.model.AccessDeniedException
 import com.medinest.professional.core.model.Analytics
+import com.medinest.professional.core.model.ConsentType
 import com.medinest.professional.core.model.CountBucket
 import com.medinest.professional.core.model.DataPoint
 import com.medinest.professional.core.model.Granularity
@@ -28,6 +29,8 @@ enum class TrendMetric(val label: String) {
     WEIGHT("Weight"), BLOOD_PRESSURE("Blood pressure"), HEART_RATE("Heart rate"), TEMPERATURE("Temperature"),
     OXYGEN_SATURATION("Oxygen saturation"), RESPIRATORY_RATE("Respiratory rate"), LAB("Laboratory test"),
     FEEDING("Feeding frequency"), SLEEP("Sleep duration"), VISITS("Consultations"),
+    HYDRATION("Hydration"), SYMPTOMS("Symptom severity"), PHYSICAL_ACTIVITY("Physical activity"),
+    WELLNESS("Mood & stress"),
 }
 
 /** Lab reference band taken from the most recent verified result that printed one; never synthesized. */
@@ -137,6 +140,29 @@ class AnalyticsRepository @Inject constructor(
             TrendMetric.VISITS -> {
                 val times = dao.patientVisitTimes(patientId).map { Instant.ofEpochMilli(it) }.filter { (from == null || !it.isBefore(from)) && (to == null || it.isBefore(to)) }
                 TrendResult(emptyList(), counts = countsFor(times, granularity, z, from, to))
+            }
+            TrendMetric.HYDRATION -> {
+                val rows = dao.hydrationSeries(patientId)
+                TrendResult(listOf(Series("Hydration", "ml", prep(pts(rows.map { it.t to it.v })), "Hydration logs")))
+            }
+            TrendMetric.SYMPTOMS -> {
+                val rows = dao.symptomSeveritySeries(patientId)
+                TrendResult(listOf(Series("Symptom severity", "/10", prep(pts(rows.map { it.t to it.v })), "Symptom logs")))
+            }
+            TrendMetric.PHYSICAL_ACTIVITY -> {
+                val rows = dao.physicalActivitySeries(patientId)
+                TrendResult(listOf(Series("Activity duration", "min", prep(pts(rows.map { it.t to it.v })), "Physical activity logs")))
+            }
+            TrendMetric.WELLNESS -> {
+                val consented = patients.latestConsent(patientId, ConsentType.MENTAL_WELLNESS_TRACKING.name) == true
+                if (!consented) throw AccessDeniedException(Permission.VIEW_CLINICAL_NOTES)
+                val rows = dao.wellnessSeries(patientId)
+                TrendResult(
+                    listOf(
+                        Series("Mood", "/5", prep(pts(rows.map { it.t to it.v })), "Mental wellness journal"),
+                        Series("Stress", "/5", prep(pts(rows.mapNotNull { r -> r.v2?.let { r.t to it } })), "Mental wellness journal"),
+                    ),
+                )
             }
         }
         audit.log(s.staffId, "ANALYTICS_VIEWED", "patient", patientId)
