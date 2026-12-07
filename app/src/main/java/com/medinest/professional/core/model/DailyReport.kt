@@ -54,7 +54,7 @@ object DailyReports {
             patientName = name, day = day,
             counts = items.groupingBy { it.kind.group }.eachCount(),
             vitals = vitals, doses = doses,
-            feeds = feeds.size, feedMl = feeds.sumOf { it.detail?.toDoubleOrNull() ?: 0.0 },
+            feeds = feeds.size, feedMl = feeds.filter { it.title != "SOLIDS" }.sumOf { it.detail?.toDoubleOrNull() ?: 0.0 },
             sleepMinutes = items.filter { it.kind == ActivityKind.SLEEP }.sumOf { it.detail?.toLongOrNull() ?: 0L },
             nappies = items.count { it.kind == ActivityKind.DIGESTION },
             visits = items.filter { it.kind == ActivityKind.CONSULT || it.kind == ActivityKind.APPOINTMENT },

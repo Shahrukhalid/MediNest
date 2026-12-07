@@ -66,12 +66,12 @@ import com.medinest.professional.feature.staff.StaffScreen
 import com.medinest.professional.core.model.Permission
 import com.medinest.professional.core.model.Session
 
-enum class TopLevelDestination(val route: String, @StringRes val label: Int, val icon: ImageVector, val plannedPhase: Int?) {
-    DASHBOARD("dashboard", R.string.nav_dashboard, Icons.Filled.Home, null),
-    PATIENTS("patients", R.string.nav_patients, Icons.Filled.Person, null),
-    CALENDAR("calendar", R.string.nav_calendar, Icons.Filled.DateRange, null),
-    ANALYTICS("analytics", R.string.nav_analytics, Icons.Filled.Star, null),
-    MORE("more", R.string.nav_more, Icons.Filled.Settings, null),
+enum class TopLevelDestination(val route: String, @StringRes val label: Int, val icon: ImageVector) {
+    DASHBOARD("dashboard", R.string.nav_dashboard, Icons.Filled.Home),
+    PATIENTS("patients", R.string.nav_patients, Icons.Filled.Person),
+    CALENDAR("calendar", R.string.nav_calendar, Icons.Filled.DateRange),
+    ANALYTICS("analytics", R.string.nav_analytics, Icons.Filled.Star),
+    MORE("more", R.string.nav_more, Icons.Filled.Settings),
 }
 
 private const val CLINIC_ROUTE = "clinic"
@@ -288,7 +288,7 @@ fun MediNestAppShell(session: Session) {
                     prompts = prompts,
                     expanded = assistOpen,
                     onExpandedChange = { assistOpen = it },
-                    bottomInset = if (topLevel >= 0) 74.dp else 0.dp,
+                    bottomInset = 74.dp,
                 )
             }
         }
@@ -297,8 +297,8 @@ fun MediNestAppShell(session: Session) {
         androidx.compose.animation.AnimatedVisibility(
             showDial,
             modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 84.dp),
-            enter = androidx.compose.animation.scaleIn() + fadeIn(),
-            exit = androidx.compose.animation.scaleOut() + fadeOut(),
+            enter = if (reduced) fadeIn(snapSpec()) else androidx.compose.animation.scaleIn() + fadeIn(),
+            exit = if (reduced) fadeOut(snapSpec()) else androidx.compose.animation.scaleOut() + fadeOut(),
         ) {
             com.medinest.professional.core.designsystem.component.SpeedDial(dialOpen, { assistOpen = false; dialOpen = !dialOpen }, createActions)
         }

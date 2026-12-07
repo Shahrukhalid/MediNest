@@ -82,8 +82,18 @@ class ActivityRepository @Inject constructor(
     private val meds: MedicationDao,
     private val sessions: SessionManager,
     private val audit: AuditLogger,
+    private val tx: TransactionRunner?,
     private val clock: Clock,
 ) {
+    constructor(
+        context: Context,
+        dao: ActivityDao,
+        patients: PatientDao,
+        meds: MedicationDao,
+        sessions: SessionManager,
+        audit: AuditLogger,
+        clock: Clock,
+    ) : this(context, dao, patients, meds, sessions, audit, null, clock)
     private fun zone(): ZoneId = clock.zone
 
     private suspend fun requirePatient(patientId: String, vararg anyOf: Permission): Session {
@@ -304,26 +314,29 @@ class ActivityRepository @Inject constructor(
             notes = cleanNotes,
             recordedSource = source.name,
         )
-        if (existing == null) dao.insertDose(entity) else dao.updateDose(entity)
-        if (outcome == DoseOutcome.TAKEN) {
-            meds.getPatientMedication(slot.medicationId)?.let { m ->
-                val rem = m.remainingDoses
-                if (rem != null && rem > 0) {
-                    meds.updatePatientMedication(m.copy(remainingDoses = rem - 1))
+        val write: suspend () -> Unit = {
+            if (existing == null) dao.insertDose(entity) else dao.updateDose(entity)
+            if (outcome == DoseOutcome.TAKEN) {
+                meds.getPatientMedication(slot.medicationId)?.let { m ->
+                    val rem = m.remainingDoses
+                    if (rem != null && rem > 0) {
+                        meds.updatePatientMedication(m.copy(remainingDoses = rem - 1))
+                    }
                 }
             }
+            val auditAction = when (outcome) {
+                DoseOutcome.TAKEN -> "DOSE_TAKEN"
+                DoseOutcome.SKIPPED -> "DOSE_SKIPPED"
+                DoseOutcome.SNOOZED -> "DOSE_SNOOZED"
+            }
+            audit.log(s.staffId, auditAction, "patient", patientId)
         }
+        if (tx != null) tx.run(write) else write()
         if (snoozedUntil != null) {
             scheduleSnooze(slot.reminderId, scheduledMs, snoozedUntil)
         } else {
             WorkManager.getInstance(context).cancelUniqueWork("med-snooze-${slot.reminderId}-$scheduledMs")
         }
-        val auditAction = when (outcome) {
-            DoseOutcome.TAKEN -> "DOSE_TAKEN"
-            DoseOutcome.SKIPPED -> "DOSE_SKIPPED"
-            DoseOutcome.SNOOZED -> "DOSE_SNOOZED"
-        }
-        audit.log(s.staffId, auditAction, "patient", patientId)
     }
 
     private fun scheduleSnooze(reminderId: String, scheduledMs: Long, fireAt: Instant) {
@@ -353,7 +366,18 @@ class ActivityRepository @Inject constructor(
         )
     }
 
-    internal suspend fun rescheduleAll() = dao.activeReminders().forEach { schedule(it) }
+    internal suspend fun rescheduleAll() {
+        dao.activeReminders().forEach { schedule(it) }
+        rescheduleSnoozes()
+        ensureWatcher()
+    }
+
+    internal suspend fun rescheduleSnoozes() {
+        dao.pendingSnoozes(clock.millis()).forEach { d ->
+            val until = d.snoozedUntil?.let(Instant::ofEpochMilli) ?: return@forEach
+            scheduleSnooze(d.reminderId, d.scheduledAt, until)
+        }
+    }
     internal suspend fun reminderInternal(id: String) = dao.reminder(id)
     internal suspend fun scheduleNext(id: String) { dao.reminder(id)?.let { schedule(it) } }
 
@@ -469,7 +493,7 @@ class ActivityRepository @Inject constructor(
     }
 }
 
-private fun MedicationReminderEntity.toModel(medicineName: String) = MedicationReminder(
+internal fun MedicationReminderEntity.toModel(medicineName: String) = MedicationReminder(
     id = id,
     medicationId = patientMedicationId,
     medicine = medicineName,
