@@ -1,5 +1,6 @@
 package com.medinest.professional.core.designsystem.theme
 
+import androidx.compose.ui.graphics.luminance
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -119,4 +120,6 @@ object MediNestTheme {
         @Composable @ReadOnlyComposable get() = LocalDepth.current
     val reducedMotion: Boolean
         @Composable @ReadOnlyComposable get() = LocalReducedMotion.current
+    val isDark: Boolean
+        @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 }

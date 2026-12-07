@@ -37,6 +37,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -87,7 +89,11 @@ fun MediNestAppShell(session: Session) {
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
-                NavigationBar(containerColor = MediNestTheme.colors.glassFill) {
+                NavigationBar(
+                    containerColor = MediNestTheme.colors.glassFill,
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.drawBehind { drawLine(Color.White.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx()) },
+                ) {
                     TopLevelDestination.entries.forEach { dest ->
                         val selected = current?.hierarchy?.any { it.route == dest.route } == true
                         NavigationBarItem(

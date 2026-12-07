@@ -55,6 +55,8 @@ data class MediNestExtendedColors(
     val brutalShadow: Color,
     val gradientStart: Color,
     val gradientEnd: Color,
+    /** Soft ambient shadow under glass sheets. */
+    val glassShadow: Color,
 )
 
 internal val LightExtendedColors = MediNestExtendedColors(
@@ -78,14 +80,15 @@ internal val LightExtendedColors = MediNestExtendedColors(
     iconChipOrange = Color(0xFFFF9F43),
     iconChipGreen = Color(0xFF17A89A),
     iconChipPurple = Color(0xFF8E6CF0),
-    glassFill = BrandPalette.White.copy(alpha = 0.62f),
+    glassFill = BrandPalette.White.copy(alpha = 0.40f),
     glassBorder = BrandPalette.White.copy(alpha = 0.85f),
     neuShadowDark = Color(0xFFA3B1C6).copy(alpha = 0.45f),
     neuShadowLight = BrandPalette.White,
     brutalBorder = BrandPalette.Navy,
     brutalShadow = BrandPalette.Navy,
-    gradientStart = Color(0xFFDDF3F4),
-    gradientEnd = BrandPalette.Background,
+    gradientStart = Color(0xFFE2EEF1),
+    gradientEnd = Color(0xFFDDE5EE),
+    glassShadow = BrandPalette.Navy.copy(alpha = 0.22f),
 )
 
 internal val DarkExtendedColors = MediNestExtendedColors(
@@ -109,7 +112,7 @@ internal val DarkExtendedColors = MediNestExtendedColors(
     iconChipOrange = Color(0xFFFFB36B),
     iconChipGreen = Color(0xFF4FD1C1),
     iconChipPurple = Color(0xFFB39BFF),
-    glassFill = BrandPalette.NavySurface.copy(alpha = 0.55f),
+    glassFill = BrandPalette.NavySurfaceHigh.copy(alpha = 0.36f),
     glassBorder = BrandPalette.White.copy(alpha = 0.12f),
     neuShadowDark = Color(0xFF050A11),
     neuShadowLight = Color(0xFF22354D).copy(alpha = 0.6f),
@@ -117,6 +120,7 @@ internal val DarkExtendedColors = MediNestExtendedColors(
     brutalShadow = Color(0xFF000000),
     gradientStart = BrandPalette.NavySurface,
     gradientEnd = BrandPalette.NavyDeep,
+    glassShadow = Color(0xFF000000).copy(alpha = 0.55f),
 )
 
 val LocalMediNestColors = staticCompositionLocalOf { LightExtendedColors }

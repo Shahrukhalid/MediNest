@@ -1,5 +1,7 @@
 package com.medinest.professional.core.designsystem.component
 
+import androidx.compose.ui.draw.shadow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -112,14 +114,18 @@ fun StatCard(label: String, value: String?, icon: ImageVector, tint: Color, modi
     }
 }
 
-/** Teal gradient hero card (e.g. "Today's Appointments"). */
+/** Accent-tinted glass sheet for the one headline block of a screen (e.g. "Today's appointments"). */
 @Composable
 fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = MediNestTheme.colors
+    val shape = MediNestTheme.shapes.large
     Column(
         modifier
-            .clip(MediNestTheme.shapes.large)
-            .background(Brush.linearGradient(listOf(c.heroStart, c.heroEnd)))
+            .shadow(16.dp, shape, ambientColor = c.heroEnd, spotColor = c.heroEnd)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(c.heroStart.copy(alpha = 0.92f), c.heroEnd.copy(alpha = 0.88f))))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.Transparent), endY = 260f))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.06f))), shape)
             .padding(20.dp),
         content = content,
     )
@@ -131,15 +137,17 @@ fun QuickAction(label: String, icon: ImageVector, tint: Color, onClick: () -> Un
     Column(
         modifier
             .pressScale(interaction)
-            .clip(MediNestTheme.shapes.medium)
-            .background(MediNestTheme.scheme.surface)
+            .glass(MediNestTheme.shapes.medium)
             .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(40.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Box(
+            Modifier.size(40.dp).background(tint.copy(alpha = 0.16f), CircleShape).border(1.dp, tint.copy(alpha = 0.28f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
         }
         Text(label, style = MediNestTheme.typography.labelSmall, textAlign = TextAlign.Center, color = MediNestTheme.scheme.onSurface)
     }
