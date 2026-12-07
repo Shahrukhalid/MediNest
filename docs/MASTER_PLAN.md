@@ -36,8 +36,8 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | H | On-device search in patient records: EmbeddingGemma 2 (meaning) with keyword fallback, passages cited as [P1]…, used only with the on-device model | ✅ | #26 |
 | Design | One glassmorphism language for the whole app: glass cards, panels, tiles and bars over a calm colour-lit backdrop; accent glass hero; tinted glass primary button; quiet AI indicator (no rainbow glow) | ✅ | #27 |
 | Motion | Floating tab bar, create menu, overflow menu, MediNest Assist, Ocean and Rose pink themes | ✅ | #28 |
-| I | Patient activity feed (all record types, filters, by day), medicine reminders with given/skipped log, per-patient alerts (medicines due, new reports/AI drafts, feed overdue), latest activity on the dashboard, open patient from an alert | ✅ awaiting merge | #29 |
-| J | Record history timeline, medication timeline and animated charts | ⏳ | — |
+| I | Patient activity feed (all record types, filters, by day), medicine reminders with given/skipped log, per-patient alerts (medicines due, new reports/AI drafts, feed overdue), latest activity on the dashboard, open patient from an alert | ✅ | #29 |
+| J | Record history timeline (draws itself in), medication timeline (animated bars per medicine), smoother animated charts with drag-to-read values and growing bars | ✅ awaiting merge | #30 |
 | K | Daily reports (patient and clinic) with PDF export | ⏳ | — |
 | L | Nearby hospitals with Google Places (clinic's own API key) | ⏳ | — |
 | M | Desktop app (Windows / Mac) | ⏳ | — |
