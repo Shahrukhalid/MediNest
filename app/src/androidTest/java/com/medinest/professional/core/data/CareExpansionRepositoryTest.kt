@@ -97,7 +97,7 @@ class CareExpansionRepositoryTest {
         fun s(m: StaffMember) = Session(m.id, doctor.clinicId, m.fullName, m.username, m.role, false)
         nurse = s(staff.createStaff(NewStaff("Nurse Amy", "nur", "pass1234", StaffRole.NURSE, false)))
         reception = s(staff.createStaff(NewStaff("Rec Bob", "rec", "pass1234", StaffRole.RECEPTIONIST, false)))
-        assistant = s(staff.createStaff(NewStaff("MA Kim", "ma", "pass1234", StaffRole.MEDICAL_ASSISTANT, false)))
+        assistant = s(staff.createStaff(NewStaff("MA Kim", "makim", "pass1234", StaffRole.MEDICAL_ASSISTANT, false)))
 
         sessions.start(doctor)
         patientId = (patients.register(PatientDraft(fullName = "Elena Stone", dateOfBirth = LocalDate.now().minusYears(28), sex = Sex.FEMALE), false) as RegistrationResult.Created).patient.id
