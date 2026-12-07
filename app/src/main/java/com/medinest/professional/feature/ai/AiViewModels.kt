@@ -93,7 +93,14 @@ class AssistantViewModel @Inject constructor(
     private val patients: PatientRepository,
     sessions: SessionManager,
     savedState: SavedStateHandle,
+    private val byok: com.medinest.professional.core.data.ByokRepository,
 ) : ViewModel() {
+    /** True when the active provider runs on this device, false when it sends data off device, null if unknown. */
+    val onDevice: StateFlow<Boolean?> = kotlinx.coroutines.flow.flow {
+        val id = byok.activeProviderId()
+        emit(byok.providers().firstOrNull { it.id == id }?.let { !it.sendsDataOffDevice })
+    }.catch { emit(null) }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
+
     val patientId: String? = savedState.get<String>("patientId")?.takeIf { it.isNotBlank() }
     val canUse = sessions.current()?.has(Permission.USE_AI) == true
     val canReview = sessions.current()?.has(Permission.WRITE_CLINICAL_NOTES) == true

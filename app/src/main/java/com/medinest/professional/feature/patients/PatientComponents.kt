@@ -1,5 +1,6 @@
 package com.medinest.professional.feature.patients
 
+import com.medinest.professional.core.designsystem.component.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,11 +33,22 @@ import java.time.LocalDate
 @Composable
 fun PatientAvatar(name: String, size: Dp = 48.dp) {
     val initials = name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
+    val palettes = listOf(
+        com.medinest.professional.core.designsystem.theme.BrandGradients.Primary,
+        com.medinest.professional.core.designsystem.theme.BrandGradients.Accent,
+        com.medinest.professional.core.designsystem.theme.BrandGradients.AiGlow,
+    )
+    val g = palettes[Math.floorMod(name.hashCode(), palettes.size)]
     Box(
-        Modifier.size(size).background(MediNestTheme.scheme.primaryContainer, CircleShape),
+        Modifier.size(size)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(g), CircleShape)
+            .padding(2.dp)
+            .background(MediNestTheme.scheme.surface, CircleShape)
+            .padding(2.dp)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(g.map { it.copy(alpha = 0.22f) }), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(initials, color = MediNestTheme.scheme.onPrimaryContainer, style = MediNestTheme.typography.titleMedium.copy(fontSize = (size.value * 0.36f).sp))
+        Text(initials, color = MediNestTheme.scheme.onSurface, style = MediNestTheme.typography.titleMedium.copy(fontSize = (size.value * 0.36f).sp))
     }
 }
 
@@ -86,7 +98,7 @@ fun PatientCard(summary: PatientSummary, today: LocalDate, onClick: () -> Unit, 
 fun InfoTile(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .background(MediNestTheme.scheme.surfaceVariant, MediNestTheme.shapes.medium)
+            .glass(MediNestTheme.shapes.medium)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(label, style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)

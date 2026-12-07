@@ -1,5 +1,6 @@
 package com.medinest.professional.feature.ai
 
+import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.layout.size
@@ -129,7 +130,7 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
     val sp = MediNestTheme.spacing
 
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
-        AssistantHeader(vm.doctorName, st.busy)
+        AssistantHeader(vm.doctorName, st.busy, vm.onDevice.collectAsStateWithLifecycle().value)
         if (!vm.canUse) ErrorState(stringResource(R.string.ai_no_permission))
         if (vm.canUse) {
         GlassPanel(Modifier.fillMaxWidth()) {
@@ -246,25 +247,32 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
     }
 }
 
-/** Assistant hero from the design system: a living orb and a greeting, on a deep indigo gradient. */
+/** Assistant hero: a living orb on Deep Navy lit by the AI Glow, with the real provider mode as a live pill. */
 @Composable
-private fun AssistantHeader(name: String?, working: Boolean) {
+private fun AssistantHeader(name: String?, working: Boolean, onDevice: Boolean?) {
     Column(
         Modifier.fillMaxWidth().clip(MediNestTheme.shapes.large)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF2B1F6B), androidx.compose.ui.graphics.Color(0xFF4C2FA8))))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Background))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.AiGlow.map { it.copy(alpha = 0.28f) }))
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (onDevice != null) com.medinest.professional.core.designsystem.component.LivePill(
+            stringResource(if (onDevice) R.string.ai_mode_offline else R.string.ai_mode_online),
+            if (onDevice) MediNestTheme.colors.success else MediNestTheme.colors.warning,
+            Modifier.align(Alignment.End).padding(bottom = 8.dp),
+        )
         com.medinest.professional.core.designsystem.component.AiOrb(
             if (working) com.medinest.professional.core.designsystem.component.OrbState.Working else com.medinest.professional.core.designsystem.component.OrbState.Idle, size = 88.dp,
         )
         Column(
             Modifier.padding(top = 14.dp).fillMaxWidth().clip(MediNestTheme.shapes.medium)
-                .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.92f)).padding(14.dp),
+                .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f))
+                .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f), MediNestTheme.shapes.medium).padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(stringResource(R.string.ai_hello, name?.substringBefore(' ')?.let { if (it.equals("Dr", true) || it.equals("Dr.", true)) name else it } ?: ""), style = MediNestTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFF101C2C))
-            Text(stringResource(R.string.ai_how_help), style = MediNestTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF55636F))
+            Text(stringResource(R.string.ai_hello, name?.substringBefore(' ')?.let { if (it.equals("Dr", true) || it.equals("Dr.", true)) name else it } ?: ""), style = MediNestTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color.White)
+            Text(stringResource(R.string.ai_how_help), style = MediNestTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.75f))
         }
     }
 }

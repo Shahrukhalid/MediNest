@@ -147,6 +147,7 @@ class PatientProfileViewModel @Inject constructor(
     private val ai: com.medinest.professional.core.data.AiRepository,
     private val interop: com.medinest.professional.core.data.InteropRepository,
     private val manage: com.medinest.professional.core.data.PatientManagementRepository,
+    private val clinicalRepo: com.medinest.professional.core.data.ClinicalRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     sessions: SessionManager,
     savedState: SavedStateHandle,
@@ -155,6 +156,13 @@ class PatientProfileViewModel @Inject constructor(
     private val session = sessions.current()
     val canEdit = session?.has(Permission.EDIT_PATIENT_DEMOGRAPHICS) == true
     val canViewClinical = session?.has(Permission.VIEW_CLINICAL_NOTES) == true
+
+    /** Latest recorded reading per vital type, straight from the patient's records (empty when none or not allowed). */
+    val latestVitals: StateFlow<Map<com.medinest.professional.core.model.VitalType, com.medinest.professional.core.model.VitalReading>> =
+        kotlinx.coroutines.flow.flow { emitAll(clinicalRepo.observeVitals(patientId)) }
+            .map { l -> l.groupBy { it.type }.mapValues { (_, v) -> v.maxBy { it.measuredAt } } }
+            .catch { emit(emptyMap()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     val canRecordAllergy = session?.let { it.has(Permission.WRITE_CLINICAL_NOTES) || it.has(Permission.RECORD_VITALS) } == true
     val canWriteClinical = session?.has(Permission.WRITE_CLINICAL_NOTES) == true
     val canViewDocuments = session?.has(Permission.VIEW_DOCUMENTS) == true

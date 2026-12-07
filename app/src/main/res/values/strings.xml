@@ -689,6 +689,8 @@
     <string name="ai_providers">Providers</string>
     <string name="ai_online">Online, data leaves the device</string>
     <string name="ai_on_device">On this device</string>
+    <string name="ai_mode_offline">Offline mode</string>
+    <string name="ai_mode_online">Online</string>
     <string name="ai_status_ready">Ready</string>
     <string name="ai_status_setup">Set up</string>
     <string name="ai_status_off">Off</string>
