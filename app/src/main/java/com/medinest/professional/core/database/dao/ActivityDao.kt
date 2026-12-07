@@ -33,6 +33,24 @@ interface ActivityDao {
     @Query("SELECT * FROM ($FEED) ORDER BY at DESC LIMIT :limit")
     fun observeFeed(ids: List<String>, limit: Int): Flow<List<ActivityRow>>
 
+    @Query("SELECT * FROM ($FEED) WHERE at >= :from AND at < :to ORDER BY at")
+    suspend fun feedBetween(ids: List<String>, from: Long, to: Long): List<ActivityRow>
+
+    @Query("SELECT type, `value`, value2, unit, measured_at FROM vital_signs WHERE patient_id = :p AND entered_in_error = 0 AND measured_at >= :from AND measured_at < :to ORDER BY measured_at")
+    suspend fun vitalsBetween(p: String, from: Long, to: Long): List<VitalReadingRow>
+
+    @Query("SELECT status, COUNT(*) AS n FROM appointments WHERE clinic_id = :clinicId AND start_utc >= :from AND start_utc < :to GROUP BY status")
+    suspend fun appointmentsByStatus(clinicId: String, from: Long, to: Long): List<StatusCount>
+
+    @Query("SELECT COUNT(*) FROM patients WHERE clinic_id = :clinicId AND registered_at >= :from AND registered_at < :to")
+    suspend fun newPatients(clinicId: String, from: Long, to: Long): Int
+
+    @Query("SELECT * FROM medication_reminders WHERE patient_id = :patientId AND active = 1")
+    suspend fun activeRemindersFor(patientId: String): List<MedicationReminderEntity>
+
+    @Query("SELECT * FROM medication_dose_logs WHERE patient_id = :patientId AND scheduled_at >= :from AND scheduled_at < :to")
+    suspend fun dosesBetween(patientId: String, from: Long, to: Long): List<MedicationDoseLogEntity>
+
     @Query("SELECT * FROM medication_reminders WHERE patient_id = :patientId")
     fun observeReminders(patientId: String): Flow<List<MedicationReminderEntity>>
 
@@ -62,4 +80,6 @@ interface ActivityDao {
     suspend fun lastFeed(p: String): LastFeed?
 }
 
+data class VitalReadingRow(val type: String, val value: Double, val value2: Double?, val unit: String, @androidx.room.ColumnInfo(name = "measured_at") val measuredAt: Long)
+data class StatusCount(val status: String, val n: Int)
 data class LastFeed(val id: String, @androidx.room.ColumnInfo(name = "fed_at") val fedAt: Long)

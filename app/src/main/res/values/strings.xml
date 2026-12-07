@@ -829,4 +829,22 @@
     <string name="view_feed">Feed</string>
     <string name="view_timeline">Timeline</string>
     <string name="medication_timeline">Medication timeline</string>
+    <!-- Phase K: daily reports -->
+    <string name="daily_report_short">Daily report</string>
+    <string name="daily_report_patient">Daily patient report</string>
+    <string name="daily_report_clinic">Daily clinic report</string>
+    <string name="previous_day">Previous day</string>
+    <string name="next_day">Next day</string>
+    <string name="daily_report_note">Built only from what was recorded in MediNest that day; no AI and no estimates. Viewing and exporting are recorded in the audit log.</string>
+    <string name="daily_report_empty_title">Nothing recorded this day</string>
+    <string name="daily_report_empty_body">Try the previous day, or record visits, vitals, medicines or care logs for this patient.</string>
+    <string name="doses_missed">Missed doses</string>
+    <string name="entries">Entries</string>
+    <string name="care_line">Feeds %1$d (%2$s ml recorded) · sleep %3$d h %4$d min · nappies %5$d</string>
+    <string name="everything_recorded">Everything recorded</string>
+    <string name="appointments">Appointments</string>
+    <string name="new_patients">New patients</string>
+    <string name="clinic_reports_line">Lab reports %1$d · documents %2$d · AI drafts %3$d</string>
+    <string name="doses_line">Given %1$d · skipped %2$d · missed %3$d · still due %4$d</string>
+    <string name="most_activity">Most activity</string>
 </resources>

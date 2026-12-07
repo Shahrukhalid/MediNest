@@ -59,7 +59,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit, openTrends: (String) -> Unit, openAssistant: (String) -> Unit, viewModel: PatientProfileViewModel = hiltViewModel()) {
+fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit, openTrends: (String) -> Unit, openAssistant: (String) -> Unit, openDailyReport: (String) -> Unit = {}, viewModel: PatientProfileViewModel = hiltViewModel()) {
     val patient by viewModel.patient.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val info by viewModel.info.collectAsStateWithLifecycle()
@@ -107,7 +107,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         }, kind = ButtonKind.Secondary)
                         if (viewModel.canExportFhir) MediNestButton(stringResource(R.string.export_fhir), { fhirLauncher.launch("patient-${pt.displayId}-fhir.json") }, kind = ButtonKind.Secondary)
                     }
-                    Tabs(pt, viewModel, openEncounter, openPrescription, openDocument, openLab, bookAppointment, openAppointment)
+                    Tabs(pt, viewModel, openEncounter, openPrescription, openDocument, openLab, bookAppointment, openAppointment, openDailyReport)
                 }
             }
         }
@@ -146,7 +146,7 @@ private fun Header(p: Patient, vm: PatientProfileViewModel) {
 }
 
 @Composable
-private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit) {
+private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit, openDailyReport: (String) -> Unit) {
     val tabs = buildList {
         add(R.string.tab_overview)
         if (vm.canViewClinical || vm.canRecordAllergy) add(R.string.tab_activity)
@@ -165,7 +165,7 @@ private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String
     }
     when (tabs.getOrNull(selected)) {
         R.string.tab_overview -> Overview(p, vm)
-        R.string.tab_activity -> ActivityTab()
+        R.string.tab_activity -> ActivityTab(openDailyReport = { openDailyReport(p.id) })
         R.string.tab_clinical -> Clinical(vm)
         R.string.tab_consultations -> ConsultationsTab(openEncounter)
         R.string.tab_medications -> MedicationsTab(openPrescription)
