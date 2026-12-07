@@ -16,7 +16,7 @@ import com.medinest.professional.core.model.PatientDailyReport
 import com.medinest.professional.core.model.ReminderSchedule
 import com.medinest.professional.core.model.Series
 import com.medinest.professional.core.model.Session
-import com.medinest.professional.core.model.VitalReading
+import com.medinest.professional.core.model.DayVital
 import com.medinest.professional.core.security.SessionManager
 import kotlinx.coroutines.flow.first
 import java.time.Clock
@@ -74,7 +74,7 @@ class DailyReportRepository @Inject constructor(
         val p = patients.getById(patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.VIEW_CLINICAL_NOTES)
         val (from, to) = bounds(day)
-        val vitals = dao.vitalsBetween(patientId, from, to).map { VitalReading(it.type, it.value, it.value2, it.unit, Instant.ofEpochMilli(it.measuredAt)) }
+        val vitals = dao.vitalsBetween(patientId, from, to).map { DayVital(it.type, it.value, it.value2, it.unit, Instant.ofEpochMilli(it.measuredAt)) }
         val r = DailyReports.patient(p.fullName, day, items(s, mapOf(p.id to p.fullName), day), vitals, DailyReports.doses(doseSlots(patientId, day), clock.instant()))
         audit.log(s.staffId, "DAILY_REPORT_VIEWED", "patient", patientId)
         return r

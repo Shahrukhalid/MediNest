@@ -24,7 +24,7 @@ class DailyReportsTest {
     @Test fun patientReportUsesRecordedValuesOnly() {
         val items = listOf(item(ActivityKind.FEED, "BOTTLE", "120.0"), item(ActivityKind.FEED, "BREAST", null), item(ActivityKind.SLEEP, "NAP", "95"),
             item(ActivityKind.DIGESTION, "WET"), item(ActivityKind.LAB, "CBC", "VERIFIED"), item(ActivityKind.CONSULT, "Cough", "FINALIZED"))
-        val r = DailyReports.patient("Sara", LocalDate.of(2026, 12, 7), items, listOf(VitalReading("BLOOD_PRESSURE", 120.0, 80.0, "mmHg", t0)), DoseSummary(0, 0, 0, 0))
+        val r = DailyReports.patient("Sara", LocalDate.of(2026, 12, 7), items, listOf(DayVital("BLOOD_PRESSURE", 120.0, 80.0, "mmHg", t0)), DoseSummary(0, 0, 0, 0))
         assertEquals(2, r.feeds); assertEquals(120.0, r.feedMl, 0.0); assertEquals(95L, r.sleepMinutes); assertEquals(1, r.nappies)
         assertEquals(1, r.reports.size); assertEquals(1, r.visits.size)
         assertEquals(3, r.counts[ActivityGroup.CARE].let { (it ?: 0) - 1 })   // feeds + sleep + digestion = 4 care items

@@ -3,7 +3,7 @@ package com.medinest.professional.core.model
 import java.time.Instant
 import java.time.LocalDate
 
-data class VitalReading(val type: String, val value: Double, val value2: Double?, val unit: String, val at: Instant)
+data class DayVital(val type: String, val value: Double, val value2: Double?, val unit: String, val at: Instant)
 
 data class DoseSummary(val given: Int, val skipped: Int, val missed: Int, val pending: Int)
 
@@ -12,7 +12,7 @@ data class PatientDailyReport(
     val patientName: String,
     val day: LocalDate,
     val counts: Map<ActivityGroup, Int>,
-    val vitals: List<VitalReading>,
+    val vitals: List<DayVital>,
     val doses: DoseSummary,
     val feeds: Int,
     val feedMl: Double,
@@ -48,7 +48,7 @@ object DailyReports {
         pending = slots.count { it.outcome == null && !it.at.isBefore(now) },
     )
 
-    fun patient(name: String, day: LocalDate, items: List<ActivityItem>, vitals: List<VitalReading>, doses: DoseSummary): PatientDailyReport {
+    fun patient(name: String, day: LocalDate, items: List<ActivityItem>, vitals: List<DayVital>, doses: DoseSummary): PatientDailyReport {
         val feeds = items.filter { it.kind == ActivityKind.FEED }
         return PatientDailyReport(
             patientName = name, day = day,
@@ -74,7 +74,7 @@ object DailyReports {
             busiest = items.groupBy { it.patientName ?: "—" }.map { it.key to it.value.size }.sortedByDescending { it.second }.take(10),
         )
 
-    fun vitalText(v: VitalReading): String {
+    fun vitalText(v: DayVital): String {
         fun n(x: Double) = if (x % 1.0 == 0.0) x.toLong().toString() else "%.1f".format(java.util.Locale.ROOT, x)
         return n(v.value) + (v.value2?.let { "/" + n(it) } ?: "") + " " + v.unit
     }
