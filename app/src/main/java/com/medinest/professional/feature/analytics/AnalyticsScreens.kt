@@ -72,6 +72,14 @@ private fun <T> ChipRow(options: List<T>, selected: T?, label: @Composable (T) -
 
 @Composable
 fun PatientTrendsScreen(vm: PatientTrendsViewModel = hiltViewModel()) {
+    val sp = MediNestTheme.spacing
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
+        PatientTrendsContent(embedded = false, vm = vm)
+    }
+}
+
+@Composable
+fun PatientTrendsContent(embedded: Boolean = true, vm: PatientTrendsViewModel = hiltViewModel()) {
     val q by vm.query.collectAsStateWithLifecycle()
     val result by vm.result.collectAsStateWithLifecycle()
     val labTests by vm.labTests.collectAsStateWithLifecycle()
@@ -81,9 +89,11 @@ fun PatientTrendsScreen(vm: PatientTrendsViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val sp = MediNestTheme.spacing
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
-        Text(stringResource(R.string.trends_title), style = MediNestTheme.clinicalType.pageTitle)
-        patient?.let { Text("${it.fullName} · ${it.displayId}", style = MediNestTheme.typography.titleSmall) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(sp.md)) {
+        if (!embedded) {
+            Text(stringResource(R.string.trends_title), style = MediNestTheme.clinicalType.pageTitle)
+            patient?.let { Text("${it.fullName} · ${it.displayId}", style = MediNestTheme.typography.titleSmall) }
+        }
         ChipRow(TrendMetric.entries, q.metric, { it.label }) { m -> vm.update { copy(metric = m, labTest = if (m == TrendMetric.LAB) labTest ?: labTests.firstOrNull() else labTest) } }
         if (q.metric == TrendMetric.LAB) {
             if (labTests.isEmpty()) Text(stringResource(R.string.no_verified_labs), color = MediNestTheme.scheme.onSurfaceVariant)

@@ -20,11 +20,16 @@ private const val FEED = """
     UNION ALL SELECT 'DOCUMENT', id, patient_id, title, category, uploaded_at FROM medical_documents WHERE patient_id IN (:ids) AND is_archived = 0
     UNION ALL SELECT 'AI', id, patient_id, kind, status, created_at FROM ai_analyses WHERE patient_id IN (:ids)
     UNION ALL SELECT 'APPOINTMENT', id, patient_id, title, status, start_utc FROM appointments WHERE patient_id IN (:ids)
-    UNION ALL SELECT 'FEED', id, patient_id, feed_type, CAST(quantity_ml AS TEXT), fed_at FROM feeding_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'FEED', id, patient_id, feed_type, COALESCE(food_item, CAST(quantity_ml AS TEXT)), fed_at FROM feeding_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
     UNION ALL SELECT 'SLEEP', id, patient_id, sleep_kind, CAST((end_at - start_at) / 60000 AS TEXT), start_at FROM sleep_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
     UNION ALL SELECT 'DIGESTION', id, patient_id, event_kind, NULL, occurred_at FROM digestion_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
     UNION ALL SELECT 'VACCINE', id, patient_id, vaccine_name, status, recorded_at FROM vaccinations WHERE patient_id IN (:ids)
     UNION ALL SELECT 'GROWTH', id, patient_id, 'growth', NULL, recorded_at FROM growth_measurements WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'NUTRITION', id, patient_id, meal_type, food_items, logged_at FROM nutrition_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'HYDRATION', id, patient_id, fluid_type, CAST(amount_ml AS TEXT), logged_at FROM hydration_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'SYMPTOM', id, patient_id, symptom_type, severity_label, occurred_at FROM symptom_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'PHYSICAL_ACTIVITY', id, patient_id, activity_name, CAST(duration_min AS TEXT), logged_at FROM physical_activity_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'CARE_PLAN', id, patient_id, title, status, updated_at FROM care_plans WHERE patient_id IN (:ids)
 """
 
 @Dao
@@ -60,9 +65,14 @@ interface ActivityDao {
 
     @Query("SELECT * FROM medication_dose_logs WHERE patient_id = :patientId AND scheduled_at >= :from")
     fun observeDoses(patientId: String, from: Long): Flow<List<MedicationDoseLogEntity>>
+    @Query("SELECT * FROM medication_dose_logs WHERE patient_id = :patientId ORDER BY scheduled_at DESC LIMIT 500")
+    fun observeAllDoses(patientId: String): Flow<List<MedicationDoseLogEntity>>
+    @Query("SELECT * FROM medication_dose_logs WHERE reminder_id = :reminderId AND scheduled_at = :at LIMIT 1")
+    suspend fun findDose(reminderId: String, at: Long): MedicationDoseLogEntity?
     @Query("SELECT COUNT(*) FROM medication_dose_logs WHERE reminder_id = :reminderId AND scheduled_at = :at")
     suspend fun doseCount(reminderId: String, at: Long): Int
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertDose(d: MedicationDoseLogEntity)
+    @androidx.room.Update suspend fun updateDose(d: MedicationDoseLogEntity)
 
     @Query("SELECT * FROM patient_alert_prefs WHERE patient_id = :patientId") fun observePrefs(patientId: String): Flow<PatientAlertPrefsEntity?>
     @Query("SELECT * FROM patient_alert_prefs WHERE patient_id = :patientId") suspend fun prefs(patientId: String): PatientAlertPrefsEntity?

@@ -4,7 +4,7 @@ Read this first, then `CONTRIBUTING.md` (owner rules, no AI attribution in commi
 
 ## State of `main`
 - All PRs up to **#35** are merged. CI (build, release, instrumented, backend, check) is green on main.
-- DB version **17** (migrations in `core/database/Migrations.kt`).
+- DB version **18** (migrations in `core/database/Migrations.kt`).
 - Toolchain: AGP 9.5 (built-in Kotlin), Gradle 9.6, Kotlin 2.4.0, KSP 2.3.4, Hilt 2.60.1, Room 2.7.2, LiteRT-LM 0.20.1.
 - No hosted database: the app is offline-first (Room + SQLCipher on the device); `backend/` is an optional self-hosted AI proxy (Docker). Nothing needs migrating when the repo moves.
 
