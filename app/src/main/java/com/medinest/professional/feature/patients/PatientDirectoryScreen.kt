@@ -1,5 +1,6 @@
 package com.medinest.professional.feature.patients
 
+import com.medinest.professional.core.designsystem.component.staggeredEnter
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -93,8 +95,11 @@ fun PatientDirectoryScreen(
                         stringResource(if (filter.query.isBlank()) R.string.patients_empty else R.string.patients_no_match),
                         stringResource(R.string.patients_empty_body),
                     )
-                } else items(r.value, key = { it.patient.id }) { p ->
-                    PatientCard(p, today, { openPatient(p.patient.id) }, showAllergyBadges)
+                } else itemsIndexed(r.value, key = { _, it -> it.patient.id }) { i, p ->
+                    // Rows glide into place when filters change and enter in a short stagger the first time.
+                    androidx.compose.foundation.layout.Box(Modifier.animateItem().staggeredEnter(minOf(i, 8))) {
+                        PatientCard(p, today, { openPatient(p.patient.id) }, showAllergyBadges)
+                    }
                 }
         }
         item { Spacer(Modifier.height(s.xl)) }

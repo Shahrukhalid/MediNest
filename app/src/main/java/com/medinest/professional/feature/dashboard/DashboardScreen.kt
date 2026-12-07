@@ -1,5 +1,9 @@
 package com.medinest.professional.feature.dashboard
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import com.medinest.professional.core.designsystem.component.shimmerSweep
+import com.medinest.professional.core.designsystem.component.pressScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
@@ -100,7 +104,18 @@ internal fun DashboardContent(
             com.medinest.professional.feature.patients.PatientAvatar(actions.doctorName.ifBlank { "M N" }, size = 52.dp)
         }
 
-        HeroCard(Modifier.fillMaxWidth().staggeredEnter(1)) {
+        com.medinest.professional.core.designsystem.component.GlassSearchBar(
+            stringResource(R.string.search_patients_hint), actions.openPatients, Modifier.staggeredEnter(0),
+        )
+
+        val heroPress = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        HeroCard(
+            Modifier.fillMaxWidth().staggeredEnter(1)
+                .then(Modifier.pressScale(heroPress))
+                .clip(MediNestTheme.shapes.large)
+                .then(Modifier.shimmerSweep())
+                .clickable(heroPress, androidx.compose.material3.ripple(), onClick = actions.openCalendar),
+        ) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.todays_appointments), style = MediNestTheme.typography.titleSmall, color = Color.White)
@@ -158,10 +173,21 @@ internal fun DashboardContent(
         }
         if (recent.isNotEmpty()) {
             SectionHeading(stringResource(R.string.dash_recent_patients))
-            recent.forEach { r ->
-                com.medinest.professional.core.designsystem.component.NeuCard(Modifier.fillMaxWidth(), onClick = { actions.openPatient(r.patient.id) }) {
-                    Text(r.patient.fullName, style = MediNestTheme.typography.titleSmall)
-                    Text(r.patient.displayId, style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+            recent.forEachIndexed { i, r ->
+                com.medinest.professional.core.designsystem.component.NeuCard(Modifier.fillMaxWidth().staggeredEnter(6 + i), onClick = { actions.openPatient(r.patient.id) }) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(s.md)) {
+                        com.medinest.professional.feature.patients.PatientAvatar(r.patient.fullName, size = 44.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(r.patient.fullName, style = MediNestTheme.typography.titleSmall, maxLines = 1)
+                            Text(r.patient.displayId, style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                        }
+                        com.medinest.professional.core.designsystem.component.TimeChip(
+                            android.text.format.DateUtils.getRelativeTimeSpanString(
+                                r.patient.registeredAt.toEpochMilli(), System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS,
+                                android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE,
+                            ).toString(),
+                        )
+                    }
                 }
             }
         }
