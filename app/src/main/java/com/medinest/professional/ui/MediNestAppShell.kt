@@ -95,7 +95,6 @@ fun MediNestAppShell(session: Session) {
         if (session.has(Permission.EDIT_PATIENT_DEMOGRAPHICS)) add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_new_patient), Icons.Filled.Person) { dialOpen = false; nav.navigate(PATIENT_NEW) })
         add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_new_consult), Icons.Filled.Edit) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.PATIENTS) })
         add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_book), Icons.Filled.DateRange) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.CALENDAR) })
-        add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_assistant), Icons.Filled.Star) { dialOpen = false; nav.navigate("assistant") })
     }
 
     GradientBackground {
@@ -232,6 +231,20 @@ fun MediNestAppShell(session: Session) {
                 }
                 composable(REFERENCE_ROUTE) { com.medinest.professional.feature.reference.ReferenceScreen() }
             }
+        }
+        val route = current?.route.orEmpty()
+        val onPatient = route.startsWith("patient/{patientId}")
+        val patientId = if (onPatient) backStack?.arguments?.getString("patientId") else null
+        androidx.compose.animation.AnimatedVisibility(
+            session.has(Permission.USE_AI) && !route.startsWith("assistant") && !dialOpen,
+            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).navigationBarsPadding()
+                .padding(start = 18.dp, bottom = if (topLevel >= 0) 88.dp else 20.dp),
+            enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(androidx.compose.animation.core.Spring.DampingRatioMediumBouncy)) + fadeIn(),
+            exit = androidx.compose.animation.scaleOut() + fadeOut(),
+        ) {
+            com.medinest.professional.core.designsystem.component.DoctorAiBubble(stringResource(R.string.doctor_ai), {
+                nav.navigate(if (patientId != null) "assistant?patientId=$patientId" else "assistant")
+            })
         }
         val showDial = topLevel in 0..2
         com.medinest.professional.core.designsystem.component.MenuScrim(dialOpen && showDial) { dialOpen = false }

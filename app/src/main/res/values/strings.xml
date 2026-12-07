@@ -758,7 +758,7 @@
     <string name="dial_new_patient">New patient</string>
     <string name="dial_new_consult">New consultation</string>
     <string name="dial_book">Book appointment</string>
-    <string name="dial_assistant">Ask the assistant</string>
+    <string name="doctor_ai">Doctor AI</string>
     <string name="menu_more_options">More options</string>
     <string name="menu_ai_settings">AI settings</string>
     <string name="menu_settings">Settings</string>

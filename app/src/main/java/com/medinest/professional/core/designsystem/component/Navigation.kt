@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -163,7 +165,7 @@ fun SpeedDial(open: Boolean, onToggle: () -> Unit, actions: List<SpeedDialAction
                 .semantics { contentDescription = if (open) "Close create menu" else "Create" },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(androidx.compose.material.icons.Icons.Filled.Add, null, tint = MediNestTheme.scheme.onPrimary, modifier = Modifier.size(28.dp).rotate(turn))
+            Icon(Icons.Filled.Add, null, tint = MediNestTheme.scheme.onPrimary, modifier = Modifier.size(28.dp).rotate(turn))
         }
     }
 }
@@ -202,4 +204,23 @@ fun Modifier.staggeredEnter(index: Int): Modifier {
     val p = remember { Animatable(0f) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(index * 60L); p.animateTo(1f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessLow)) }
     return this.graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 16.dp.toPx() }
+}
+
+/**
+ * "Doctor AI": a small floating glass pill available on every screen. Tapping it opens the assistant, about the
+ * patient on screen when there is one. The orb breathes slowly; still with reduced motion.
+ */
+@Composable
+fun DoctorAiBubble(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier.pressScale(interaction).glass(RoundedCornerShape(26.dp), elevated = true)
+            .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
+            .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AiOrb(OrbState.Working, size = 34.dp)
+        Text(label, style = MediNestTheme.typography.labelLarge, color = MediNestTheme.scheme.onSurface)
+    }
 }
