@@ -531,7 +531,9 @@ internal object PatientAlerts {
 /** Patient to open after a notification tap; the shell navigates once someone is signed in. */
 object DeepLinks {
     const val EXTRA_PATIENT = "open_patient"
+    const val EXTRA_APPOINTMENT = "open_appointment"
     val pendingPatient = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val pendingAppointment = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 
 @HiltWorker

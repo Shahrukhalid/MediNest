@@ -48,6 +48,7 @@ fun BackupScreen(vm: BackupViewModel = hiltViewModel()) {
     var pw by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var pwError by remember { mutableStateOf<String?>(null) }
+    var confirmRotate by remember { mutableStateOf(false) }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let(vm::createBackup) }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri -> uri?.let(vm::exportCsv) }
 
@@ -74,8 +75,20 @@ fun BackupScreen(vm: BackupViewModel = hiltViewModel()) {
                 Text(stringResource(R.string.export_explain), style = MediNestTheme.typography.bodySmall)
                 MediNestButton(stringResource(R.string.export_patients_csv), { csv.launch("medinest-patients-${LocalDate.now()}.csv") }, kind = ButtonKind.Secondary, enabled = ui.busy == null)
             }
+            NeuCard(Modifier.fillMaxWidth()) {
+                SectionHeading(stringResource(R.string.rotate_db_key_title))
+                Text(stringResource(R.string.rotate_db_key_body), style = MediNestTheme.typography.bodySmall)
+                MediNestButton(stringResource(R.string.rotate_db_key_action), { confirmRotate = true }, kind = ButtonKind.Secondary, enabled = ui.busy == null)
+            }
         }
     }
+    if (confirmRotate) GlassAlertDialog(
+        onDismissRequest = { confirmRotate = false },
+        title = { Text(stringResource(R.string.rotate_db_key_title)) },
+        text = { Text(stringResource(R.string.rotate_db_key_body)) },
+        confirmButton = { TextButton(onClick = { confirmRotate = false; vm.rotateDatabaseKey() }) { Text(stringResource(R.string.confirm)) } },
+        dismissButton = { TextButton(onClick = { confirmRotate = false }) { Text(stringResource(R.string.cancel)) } },
+    )
     RestartDialog(vm, ui)
 }
 

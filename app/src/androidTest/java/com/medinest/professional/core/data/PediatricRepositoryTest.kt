@@ -42,7 +42,9 @@ import kotlin.coroutines.EmptyCoroutineContext
 class PediatricRepositoryTest {
     private lateinit var db: MediNestDatabase
     private lateinit var sessions: SessionManager
+    private lateinit var patients: PatientRepository
     private lateinit var ped: PediatricRepository
+    private lateinit var doctor: Session
     private lateinit var nurse: Session
     private lateinit var reception: Session
     private lateinit var babyId: String
@@ -62,10 +64,10 @@ class PediatricRepositoryTest {
         val hasher = PasswordHasher(1_000)
         val auth = AuthRepository(db.clinicDao(), db.staffDao(), hasher, sessions, audit, tx, clock, EmptyCoroutineContext)
         val staff = StaffRepository(db.staffDao(), hasher, sessions, audit, tx, clock, EmptyCoroutineContext)
-        val patients = PatientRepository(db.patientDao(), sessions, audit, tx, clock, ZoneOffset.UTC)
+        patients = PatientRepository(db.patientDao(), sessions, audit, tx, clock, ZoneOffset.UTC)
         val who = WhoGrowth.load { ctx.assets.open(it) }
         ped = PediatricRepository(db.pediatricDao(), db.patientDao(), who, sessions, audit, tx, clock)
-        val doctor = auth.completeInitialSetup(Clinic("", "Clinic", null, null, null, null, "UTC", null), NewStaff("Dr", "doc", "pass1234", StaffRole.DOCTOR, true))
+        doctor = auth.completeInitialSetup(Clinic("", "Clinic", null, null, null, null, "UTC", null), NewStaff("Dr", "doc", "pass1234", StaffRole.DOCTOR, true))
         fun s(m: StaffMember) = Session(m.id, doctor.clinicId, m.fullName, m.username, m.role, false)
         nurse = s(staff.createStaff(NewStaff("Nurse", "nur", "pass1234", StaffRole.NURSE, false)))
         reception = s(staff.createStaff(NewStaff("Rec", "rec", "pass1234", StaffRole.RECEPTIONIST, false)))
@@ -82,7 +84,16 @@ class PediatricRepositoryTest {
         assertEquals(200L, g.ageDays)
         // Same value as the JVM test: boys, day 200, 7.0 kg → z −1.3777 (WHO daily tables).
         assertEquals(-1.3777, g.assessments.getValue(GrowthIndicator.WEIGHT_FOR_AGE).zScore, 1e-3)
-        assertEquals(3, g.assessments.size)
+        assertEquals(4, g.assessments.size)
+        assertTrue(g.assessments.containsKey(GrowthIndicator.BMI_FOR_AGE_0_5))
+        // Premature patient (<37w) gets corrected age below 24 months
+        sessions.start(doctor)
+        val premieId = (patients.register(PatientDraft(fullName = "Premie", dateOfBirth = dob, sex = Sex.FEMALE, gestationalAgeWeeks = 32), false) as RegistrationResult.Created).patient.id
+        sessions.start(nurse)
+        ped.addGrowth(premieId, GrowthInput(LocalDate.now(), weightKg = "5.8", lengthCm = "61", lengthMethod = LengthMethod.RECUMBENT))
+        val pg = ped.observeGrowth(premieId).first().single()
+        val wfa = pg.assessments.getValue(GrowthIndicator.WEIGHT_FOR_AGE)
+        assertTrue("Expected prematurity correction note", wfa.note?.contains("32 wk gestation") == true)
         fails<ValidationException> { ped.addGrowth(babyId, GrowthInput(LocalDate.now(), weightKg = "700")) }
         fails<ValidationException> { ped.addGrowth(babyId, GrowthInput(dob.minusDays(1), weightKg = "3")) }
     }

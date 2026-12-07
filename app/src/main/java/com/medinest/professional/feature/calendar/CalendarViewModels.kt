@@ -155,4 +155,11 @@ class AppointmentEditorViewModel @Inject constructor(
             catch (e: CancellationException) { throw e } catch (e: Exception) { _state.update { it.copy(error = e.toFormError()) } }
         }
     }
+
+    fun cancelSeries(seriesId: String, reason: String) {
+        viewModelScope.launch {
+            try { repo.cancelSeries(seriesId, reason); _state.update { it.copy(done = true) } }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { _state.update { it.copy(error = e.toFormError()) } }
+        }
+    }
 }

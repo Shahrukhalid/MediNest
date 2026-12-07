@@ -16,8 +16,9 @@ import androidx.room.PrimaryKey
     foreignKeys = [
         ForeignKey(entity = PatientEntity::class, parentColumns = ["id"], childColumns = ["patient_id"], onDelete = ForeignKey.RESTRICT),
         ForeignKey(entity = StaffUserEntity::class, parentColumns = ["id"], childColumns = ["uploaded_by"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = EncounterEntity::class, parentColumns = ["id"], childColumns = ["encounter_id"], onDelete = ForeignKey.RESTRICT),
     ],
-    indices = [Index("patient_id", "uploaded_at"), Index("uploaded_by"), Index("category")],
+    indices = [Index("patient_id", "uploaded_at"), Index("uploaded_by"), Index("category"), Index("encounter_id")],
 )
 data class MedicalDocumentEntity(
     @PrimaryKey val id: String,
@@ -36,6 +37,7 @@ data class MedicalDocumentEntity(
     @ColumnInfo(name = "is_archived") val isArchived: Boolean,
     @ColumnInfo(name = "uploaded_at") val uploadedAt: Long,
     @ColumnInfo(name = "uploaded_by") val uploadedBy: String?,
+    @ColumnInfo(name = "encounter_id") val encounterId: String? = null,
 )
 
 @Entity(
@@ -70,8 +72,9 @@ data class DocumentAnnotationEntity(
     foreignKeys = [
         ForeignKey(entity = PatientEntity::class, parentColumns = ["id"], childColumns = ["patient_id"], onDelete = ForeignKey.RESTRICT),
         ForeignKey(entity = MedicalDocumentEntity::class, parentColumns = ["id"], childColumns = ["document_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = EncounterEntity::class, parentColumns = ["id"], childColumns = ["encounter_id"], onDelete = ForeignKey.RESTRICT),
     ],
-    indices = [Index("patient_id", "report_date"), Index("document_id")],
+    indices = [Index("patient_id", "report_date"), Index("document_id"), Index("encounter_id")],
 )
 data class LabReportEntity(
     @PrimaryKey val id: String,
@@ -85,6 +88,7 @@ data class LabReportEntity(
     @ColumnInfo(name = "verified_by") val verifiedBy: String?,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "created_by") val createdBy: String?,
+    @ColumnInfo(name = "encounter_id") val encounterId: String? = null,
 )
 
 @Entity(

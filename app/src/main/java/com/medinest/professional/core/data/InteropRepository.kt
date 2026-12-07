@@ -39,7 +39,20 @@ class InteropRepository @Inject constructor(
     private val sessions: SessionManager,
     private val audit: AuditLogger,
     private val clock: Clock,
+    private val pediatrics: com.medinest.professional.core.database.dao.PediatricDao?,
+    private val tx: TransactionRunner?,
 ) {
+    constructor(
+        patients: PatientDao,
+        clinical: ClinicalDao,
+        meds: MedicationDao,
+        documents: DocumentDao,
+        ai: com.medinest.professional.core.database.dao.AiDao,
+        clinics: com.medinest.professional.core.database.dao.ClinicDao,
+        sessions: SessionManager,
+        audit: AuditLogger,
+        clock: Clock,
+    ) : this(patients, clinical, meds, documents, ai, clinics, sessions, audit, clock, null, null)
     private suspend fun authorized(patientId: String): Pair<com.medinest.professional.core.model.Session, com.medinest.professional.core.database.entity.PatientEntity> {
         val s = sessions.require(Permission.VIEW_CLINICAL_NOTES)
         if (!s.has(Permission.VIEW_PATIENT_DEMOGRAPHICS)) throw AccessDeniedException(Permission.VIEW_PATIENT_DEMOGRAPHICS)
@@ -86,7 +99,99 @@ class InteropRepository @Inject constructor(
         return sb.toString()
     }
 
+    fun previewFhirImport(rawJson: String): FhirR4.FhirImportPreview {
+        sessions.requireAny(Permission.WRITE_CLINICAL_NOTES, Permission.RECORD_VITALS)
+        return FhirR4.parseImportBundle(rawJson)
+    }
+
+    /** Imports clinician-reviewed FHIR R4 records into an existing accessible patient chart with explicit provenance. */
+    suspend fun importFhirIntoPatient(patientId: String, rawJson: String): FhirR4.FhirImportPreview {
+        val s = sessions.requireAny(Permission.WRITE_CLINICAL_NOTES, Permission.RECORD_VITALS)
+        val p = patients.getById(patientId) ?: throw ConflictException("Patient not found")
+        if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.WRITE_CLINICAL_NOTES)
+        if (p.isArchived) throw ConflictException("Unarchive the patient before importing records")
+        val preview = FhirR4.parseImportBundle(rawJson)
+        val now = clock.millis()
+        val writeBlock: suspend () -> Unit = {
+            preview.allergies.forEach { a ->
+                patients.insertAllergy(
+                    com.medinest.professional.core.database.entity.PatientAllergyEntity(
+                        java.util.UUID.randomUUID().toString(), p.id, a.substance.take(120),
+                        a.reaction?.take(200),
+                        runCatching { com.medinest.professional.core.model.AllergySeverity.valueOf(a.severity) }.getOrDefault(com.medinest.professional.core.model.AllergySeverity.UNKNOWN).name,
+                        true, now, s.staffId,
+                    ),
+                )
+            }
+            if (s.has(Permission.WRITE_CLINICAL_NOTES)) {
+                preview.conditions.forEach { c ->
+                    patients.insertCondition(
+                        com.medinest.professional.core.database.entity.MedicalConditionEntity(
+                            java.util.UUID.randomUUID().toString(), p.id, c.name.take(120),
+                            if (c.status.equals("RESOLVED", true)) "RESOLVED" else "ACTIVE",
+                            "Imported via HL7 FHIR R4", now, s.staffId,
+                        ),
+                    )
+                }
+            }
+            preview.vitals.forEach { v ->
+                val vt = runCatching { com.medinest.professional.core.model.VitalType.valueOf(v.type) }.getOrNull() ?: return@forEach
+                clinical.insertVital(
+                    com.medinest.professional.core.database.entity.VitalSignEntity(
+                        java.util.UUID.randomUUID().toString(), p.id, null, vt.name,
+                        v.value, v.value2, vt.unit, v.at.toEpochMilli(),
+                        com.medinest.professional.core.model.MeasurementSource.DEVICE.name,
+                        "Imported via HL7 FHIR R4", false, now, s.staffId,
+                    ),
+                )
+            }
+            if (preview.labs.isNotEmpty() && s.has(Permission.WRITE_CLINICAL_NOTES)) {
+                val repId = java.util.UUID.randomUUID().toString()
+                documents.insertReport(
+                    com.medinest.professional.core.database.entity.LabReportEntity(
+                        repId, p.id, null, preview.labs.first().date.toEpochDay(), "FHIR R4 Import",
+                        com.medinest.professional.core.model.DocumentCategory.LAB_BLOOD.name,
+                        com.medinest.professional.core.model.LabReportStatus.DRAFT.name,
+                        null, null, now, s.staffId,
+                    ),
+                )
+                preview.labs.forEachIndexed { idx, l ->
+                    documents.insertResult(
+                        com.medinest.professional.core.database.entity.LabResultEntity(
+                            java.util.UUID.randomUUID().toString(), repId, idx,
+                            l.testName.take(120), com.medinest.professional.core.model.NameMatching.normalize(l.testName),
+                            l.valueText.take(60), l.valueNum, l.unit.take(40),
+                            l.refLow, l.refHigh, "", "", com.medinest.professional.core.model.ResultSource.MANUAL.name,
+                            null, null,
+                        ),
+                    )
+                }
+            }
+            preview.medications.forEach { m ->
+                meds.insertPatientMedication(
+                    com.medinest.professional.core.database.entity.PatientMedicationEntity(
+                        java.util.UUID.randomUUID().toString(), p.id, null,
+                        m.name.take(120), m.ingredient.ifBlank { m.name }.take(120),
+                        null, m.dosageText.take(120).ifBlank { null }, null, null,
+                        if (m.active) com.medinest.professional.core.model.MedicationStatus.ACTIVE.name else com.medinest.professional.core.model.MedicationStatus.STOPPED.name,
+                        com.medinest.professional.core.model.MedicationSource.EXTERNAL.name,
+                        m.startedOn?.toEpochDay(), null, null, "Imported via HL7 FHIR R4", now, s.staffId, null, null,
+                    ),
+                )
+            }
+            audit.log(s.staffId, "FHIR_IMPORTED", "patient", p.id)
+        }
+        if (tx != null) tx.run(writeBlock) else writeBlock()
+        return preview
+    }
+
     private suspend fun collect(p: com.medinest.professional.core.database.entity.PatientEntity): FhirExportInput {
+        val encounters = clinical.observeEncountersForPatient(p.id).first()
+            .filter { it.e.status == com.medinest.professional.core.model.EncounterStatus.FINALIZED.name }
+            .map { com.medinest.professional.core.model.FhirEncounter(it.e.id, Instant.ofEpochMilli(it.e.encounterAt), it.e.chiefComplaint, it.doctorName) }
+        val immunizations = pediatrics?.observeVaccinations(p.id)?.first().orEmpty()
+            .filter { it.status == com.medinest.professional.core.model.VaccineStatus.GIVEN.name && it.givenOn != null }
+            .map { com.medinest.professional.core.model.FhirImmunization(it.id, it.vaccineName, LocalDate.ofEpochDay(it.givenOn!!), it.lotNumber, it.site) }
         return FhirExportInput(
             patientId = p.id,
             patientNumber = formatPatientNumber(p.patientNumber),
@@ -109,6 +214,8 @@ class InteropRepository @Inject constructor(
                     m.status == "ACTIVE", m.startedOn?.let { LocalDate.ofEpochDay(it) },
                 )
             },
+            encounters = encounters,
+            immunizations = immunizations,
         )
     }
 }

@@ -84,6 +84,9 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
     val fhirLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/fhir+json"),
     ) { uri -> uri?.let(viewModel::exportFhir) }
+    val fhirImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let(viewModel::importFhir) }
     val sp = MediNestTheme.spacing
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
@@ -122,6 +125,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                             viewModel.printHistory { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "MediNest history ${pt.displayId}", lines) }
                         }
                         if (viewModel.canExportFhir) SheetRow(stringResource(R.string.export_fhir)) { fhirLauncher.launch("patient-${pt.displayId}-fhir.json") }
+                        if (viewModel.canImportFhir) SheetRow(stringResource(R.string.import_fhir)) { fhirImportLauncher.launch(arrayOf("application/json", "application/fhir+json", "*/*")) }
                         if (viewModel.canArchive) SheetRow(stringResource(R.string.archive_patient), critical = true) { archiveDialog = true }
                     }
                     Tabs(pt, viewModel, openEncounter, openPrescription, openDocument, openLab, bookAppointment, openAppointment, openDailyReport)
@@ -333,14 +337,30 @@ private fun VitalTile(v: com.medinest.professional.core.model.VitalReading, modi
 @Composable
 private fun Overview(p: Patient, vm: PatientProfileViewModel) {
     val (contact, doctor) = vm.contactAndDoctor.collectAsStateWithLifecycle().value
+    val dataConsent by vm.dataProcessingConsent.collectAsStateWithLifecycle()
     NeuCard(Modifier.fillMaxWidth()) {
         Field(stringResource(R.string.field_dob), p.dateOfBirth.format(DATE))
+        p.gestationalAgeWeeks?.let { Field(stringResource(R.string.field_gestational_age_weeks), "$it w") }
         Field(stringResource(R.string.field_phone), p.phone)
         Field(stringResource(R.string.field_email), p.email)
         Field(stringResource(R.string.field_address), p.address)
         Field(stringResource(R.string.field_responsible), doctor ?: stringResource(R.string.unassigned))
         Field(stringResource(R.string.registered_on), p.registeredAt.atZone(ZoneId.systemDefault()).toLocalDate().format(DATE))
         Field(stringResource(R.string.field_notes), p.notes)
+    }
+    SectionHeading(stringResource(R.string.data_processing_consent_title))
+    NeuCard(Modifier.fillMaxWidth()) {
+        val statusLabel = when (dataConsent) {
+            true -> stringResource(R.string.consent_granted_label)
+            false -> stringResource(R.string.consent_revoked_label)
+            null -> stringResource(R.string.consent_not_recorded_label)
+        }
+        StatusChip(statusLabel, if (dataConsent == true) ClinicalStatus.Healthy else ClinicalStatus.Info)
+        Text(stringResource(R.string.data_processing_consent_body), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        if (vm.canRecordAllergy || vm.canWriteClinical) Row(horizontalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
+            if (dataConsent != true) MediNestButton(stringResource(R.string.grant_data_consent), { vm.setDataProcessingConsent(true) }, kind = ButtonKind.Secondary)
+            else TextButton(onClick = { vm.setDataProcessingConsent(false) }) { Text(stringResource(R.string.revoke_consent)) }
+        }
     }
     SectionHeading(stringResource(R.string.emergency_contact))
     NeuCard(Modifier.fillMaxWidth()) {

@@ -183,6 +183,14 @@ class BackupRepository(
         }
     }
 
+    /** Rotates the on-device SQLCipher database key via PRAGMA rekey; audited for administrators. */
+    suspend fun rotateDatabaseKey() = withContext(Dispatchers.IO) {
+        val s = sessions.require(Permission.MANAGE_BACKUP)
+        val db = database.openHelper.writableDatabase
+        keys.rotateDatabaseKey(db)
+        audit.log(s.staffId, "SECURITY_DB_KEY_ROTATED", "clinic", s.clinicId)
+    }
+
     /** Restore is allowed on a clean installation (no accounts yet) or for a user with backup rights. */
     suspend fun canRestore(): Boolean = staff.count() == 0 || sessions.current()?.has(Permission.MANAGE_BACKUP) == true
 

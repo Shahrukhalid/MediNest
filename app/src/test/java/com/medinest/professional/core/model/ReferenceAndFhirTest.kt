@@ -83,4 +83,28 @@ class ReferenceAndFhirTest {
         assertTrue(LocalDate.of(2026, 1, 31) in r); assertFalse(LocalDate.of(2026, 2, 1) in r)
         assertTrue(runCatching { DateRange(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 1)) }.isFailure)
     }
+
+    @Test fun fhirImportRoundTripsExportedBundleAndSkipsUnknownResources() {
+        val at = Instant.parse("2026-03-01T10:00:00Z")
+        val input = FhirExportInput(
+            "p1", "MN-000001", "Amina Khan", LocalDate.of(1992, 4, 15), Sex.FEMALE, "+923001234567", "amina@example.com",
+            listOf(FhirAllergy("a1", "Penicillin", "Hives", "SEVERE", at)),
+            listOf(FhirCondition("c1", "Type 2 Diabetes", "ACTIVE", at)),
+            listOf(FhirVital("v1", "BLOOD_PRESSURE", 128.0, 82.0, at), FhirVital("v2", "HEART_RATE", 76.0, null, at)),
+            listOf(FhirLab("l1", "HbA1c", "6.8", 6.8, "%", 4.0, 5.6, LocalDate.of(2026, 3, 1))),
+            listOf(FhirMedication("m1", "Metformin", "metformin", "500 mg BID", true, LocalDate.of(2026, 3, 1))),
+            encounters = listOf(FhirEncounter("e1", at, "Follow-up", "Dr. Khan")),
+            immunizations = listOf(FhirImmunization("im1", "Influenza", LocalDate.of(2026, 3, 1), "L123", "Left arm")),
+        )
+        val json = FhirR4.bundle(input, at).toString()
+        val parsed = FhirR4.parseImportBundle(json)
+        assertEquals("Amina Khan", parsed.patient?.fullName)
+        assertEquals(Sex.FEMALE, parsed.patient?.sex)
+        assertEquals(1, parsed.allergies.size)
+        assertEquals(1, parsed.conditions.size)
+        assertEquals(2, parsed.vitals.size)
+        assertEquals(1, parsed.labs.size)
+        assertEquals(1, parsed.medications.size)
+        assertTrue(parsed.warnings.any { it.contains("Encounter") })
+    }
 }

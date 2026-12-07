@@ -66,7 +66,9 @@ fun DashboardScreen(actions: DashboardActions, viewModel: DashboardViewModel = h
     val monthly by viewModel.monthlyRegistrations.collectAsStateWithLifecycle()
     val recent by viewModel.recentPatients.collectAsStateWithLifecycle()
     val activity by viewModel.latestActivity.collectAsStateWithLifecycle()
-    DashboardContent(state, actions, monthly, recent, activity)
+    val consults by viewModel.recentConsultations.collectAsStateWithLifecycle()
+    val reports by viewModel.recentReports.collectAsStateWithLifecycle()
+    DashboardContent(state, actions, monthly, recent, activity, consults, reports)
 }
 
 @Composable
@@ -76,6 +78,8 @@ internal fun DashboardContent(
     monthly: List<com.medinest.professional.core.model.CountBucket> = emptyList(),
     recent: List<com.medinest.professional.core.model.PatientSummary> = emptyList(),
     activity: List<com.medinest.professional.core.model.ActivityItem> = emptyList(),
+    recentConsultations: List<com.medinest.professional.core.model.ActivityItem> = emptyList(),
+    recentReports: List<com.medinest.professional.core.model.ActivityItem> = emptyList(),
 ) {
     val s = MediNestTheme.spacing
     val c = MediNestTheme.colors
@@ -169,6 +173,20 @@ internal fun DashboardContent(
             SectionHeading(stringResource(R.string.dash_monthly_registrations))
             com.medinest.professional.core.designsystem.component.NeuCard(Modifier.fillMaxWidth()) {
                 com.medinest.professional.core.designsystem.component.BarChart(monthly, java.time.format.DateTimeFormatter.ofPattern("MMM"), unitLabel = stringResource(R.string.patients_unit))
+            }
+        }
+        if (recentConsultations.isNotEmpty()) {
+            SectionHeading(stringResource(R.string.dash_recent_consultations))
+            val zone = java.time.ZoneId.systemDefault()
+            recentConsultations.forEachIndexed { i, cItem ->
+                com.medinest.professional.feature.patients.ActivityRowCard(cItem, zone, Modifier.staggeredEnter(6 + i), showPatient = true, onClick = { actions.openPatient(cItem.patientId) })
+            }
+        }
+        if (recentReports.isNotEmpty()) {
+            SectionHeading(stringResource(R.string.dash_recent_reports))
+            val zone = java.time.ZoneId.systemDefault()
+            recentReports.forEachIndexed { i, rItem ->
+                com.medinest.professional.feature.patients.ActivityRowCard(rItem, zone, Modifier.staggeredEnter(6 + i), showPatient = true, onClick = { actions.openPatient(rItem.patientId) })
             }
         }
         if (recent.isNotEmpty()) {

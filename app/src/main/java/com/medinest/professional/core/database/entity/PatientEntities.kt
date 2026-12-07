@@ -45,6 +45,8 @@ data class PatientEntity(
     @ColumnInfo(name = "updated_by") val updatedBy: String?,
     /** Encrypted photo in DocumentStore as "path|sha256"; null when none. */
     @ColumnInfo(name = "photo_ref") val photoRef: String? = null,
+    /** Gestational age at birth in completed weeks (22–42) when recorded; enables WHO/AAP prematurity correction (< 24 months). */
+    @ColumnInfo(name = "gestational_age_weeks") val gestationalAgeWeeks: Int? = null,
 )
 
 @Entity(

@@ -111,7 +111,11 @@ fun VitalsTab(ageYears: Int, vm: PatientClinicalViewModel = hiltViewModel()) {
                         Text(stringResource(R.string.bmi_basis), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
                     }
                 }
-                Text(VitalReference.SOURCE, style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                Text(
+                    if (ageYears < 18) com.medinest.professional.core.model.PediatricVitalReference.SOURCE else VitalReference.SOURCE,
+                    style = MediNestTheme.typography.labelSmall,
+                    color = MediNestTheme.scheme.onSurfaceVariant,
+                )
                 SectionHeading(stringResource(R.string.history))
                 v.value.forEach { r ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

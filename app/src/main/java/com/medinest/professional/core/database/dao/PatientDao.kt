@@ -97,10 +97,10 @@ interface PatientDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertConsent(c: ConsentRecordEntity)
 
-    @Query("SELECT granted FROM consent_records WHERE patient_id = :patientId AND consent_type = :type ORDER BY recorded_at DESC LIMIT 1")
+    @Query("SELECT granted FROM consent_records WHERE patient_id = :patientId AND consent_type = :type ORDER BY recorded_at DESC, rowid DESC LIMIT 1")
     suspend fun latestConsent(patientId: String, type: String): Boolean?
 
-    @Query("SELECT granted FROM consent_records WHERE patient_id = :patientId AND consent_type = :type ORDER BY recorded_at DESC LIMIT 1")
+    @Query("SELECT granted FROM consent_records WHERE patient_id = :patientId AND consent_type = :type ORDER BY recorded_at DESC, rowid DESC LIMIT 1")
     fun observeLatestConsent(patientId: String, type: String): Flow<Boolean?>
 
     @Query(

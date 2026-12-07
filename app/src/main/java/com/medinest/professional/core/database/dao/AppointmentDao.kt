@@ -46,4 +46,7 @@ interface AppointmentDao {
     /** Scheduled appointments whose reminder is still in the future, for rescheduling after clock/timezone changes. */
     @Query("SELECT * FROM appointments WHERE status = 'SCHEDULED' AND reminder_minutes IS NOT NULL AND start_utc > :now")
     suspend fun upcomingWithReminders(now: Long): List<AppointmentEntity>
+
+    @Query("SELECT * FROM appointments WHERE clinic_id = :clinicId AND series_id = :seriesId AND status = 'SCHEDULED' ORDER BY start_utc")
+    suspend fun scheduledInSeries(clinicId: String, seriesId: String): List<AppointmentEntity>
 }

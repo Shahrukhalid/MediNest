@@ -31,6 +31,15 @@ class ClinicalModelTest {
         assertEquals(RangeStatus.BELOW, VitalReference.assess(VitalType.OXYGEN_SATURATION, 91.0, null, 40))
     }
 
+    @Test fun pediatricVitalAgeBandsUsePediatricReferencesAndNeverAdultBp() {
+        assertEquals(RangeStatus.WITHIN, PediatricVitalReference.assess(VitalType.HEART_RATE, 140.0, ageMonths = 0).status)
+        assertEquals(RangeStatus.ABOVE, PediatricVitalReference.assess(VitalType.HEART_RATE, 150.0, ageMonths = 120).status)
+        assertEquals(RangeStatus.WITHIN, PediatricVitalReference.assess(VitalType.RESPIRATORY_RATE, 35.0, ageMonths = 6).status)
+        assertEquals(RangeStatus.BELOW, PediatricVitalReference.assess(VitalType.OXYGEN_SATURATION, 92.0, ageMonths = 48).status)
+        assertEquals(RangeStatus.NOT_ASSESSED, PediatricVitalReference.assess(VitalType.BLOOD_PRESSURE, 100.0, ageMonths = 48).status)
+        assertTrue(PediatricVitalReference.SOURCE.contains("PALS"))
+    }
+
     @Test fun bmiIsCalculatedAndOnlyCategorisedForAdults() {
         val bmi = Bmi.compute(70.0, 175.0)
         assertEquals(22.9, bmi, 0.001)

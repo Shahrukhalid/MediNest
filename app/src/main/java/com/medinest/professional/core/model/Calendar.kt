@@ -18,6 +18,13 @@ enum class AppointmentType(val label: String, val needsPatient: Boolean) {
 }
 
 enum class AppointmentStatus { SCHEDULED, COMPLETED, CANCELLED, NO_SHOW }
+enum class AppointmentRecurrence(val label: String) {
+    NONE("Does not repeat"),
+    DAILY("Every day"),
+    WEEKLY("Every week"),
+    BIWEEKLY("Every 2 weeks"),
+    MONTHLY("Every month"),
+}
 enum class CalendarView { DAY, WEEK, MONTH, AGENDA }
 
 /**
@@ -39,6 +46,9 @@ data class Appointment(
     val reminderMinutes: Int?,
     val notes: String?,
     val cancelReason: String?,
+    val seriesId: String? = null,
+    val recurrenceRule: AppointmentRecurrence = AppointmentRecurrence.NONE,
+    val recurrenceEndUtc: Instant? = null,
 )
 
 data class AppointmentDraft(
@@ -52,6 +62,8 @@ data class AppointmentDraft(
     val durationMinutes: Int = 20,
     val reminderMinutes: Int? = 60,
     val notes: String = "",
+    val recurrence: AppointmentRecurrence = AppointmentRecurrence.NONE,
+    val recurrenceCount: Int = 1,
 )
 
 sealed interface BookingResult {
