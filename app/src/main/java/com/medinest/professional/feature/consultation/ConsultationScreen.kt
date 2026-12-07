@@ -10,12 +10,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -199,7 +199,7 @@ private fun Body(e: Encounter, vm: ConsultationViewModel, openPrescription: (Str
         }
     }
 
-    if (confirmFinalize) AlertDialog(
+    if (confirmFinalize) GlassAlertDialog(
         onDismissRequest = { confirmFinalize = false },
         title = { Text(stringResource(R.string.finalize)) },
         text = { Text(stringResource(R.string.finalize_body)) },
@@ -211,7 +211,7 @@ private fun Body(e: Encounter, vm: ConsultationViewModel, openPrescription: (Str
     }
     dxError?.let { dx ->
         var reason by remember { mutableStateOf("") }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { dxError = null },
             title = { Text(stringResource(R.string.entered_in_error)) },
             text = {
@@ -305,7 +305,7 @@ private fun AddDiagnosisDialog(
     var cert by remember { mutableStateOf(DiagnosisCertainty.PROVISIONAL) }
     var primary by remember { mutableStateOf(false) }
     var reason by remember { mutableStateOf("") }
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_diagnosis)) },
         text = {

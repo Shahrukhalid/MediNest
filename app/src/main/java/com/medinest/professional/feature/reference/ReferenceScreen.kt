@@ -60,7 +60,7 @@ fun ReferenceScreen(vm: ReferenceViewModel = hiltViewModel()) {
             val selected = ui.selected
             if (selected == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
-                    OutlinedTextField(query, { query = it }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.reference_search_hint)) })
+                    com.medinest.professional.core.designsystem.component.GlassTextField(query, { query = it }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.reference_search_hint)) })
                     MediNestButton(stringResource(R.string.search), { vm.search(query) }, enabled = !ui.busy && query.trim().length >= 2)
                 }
                 if (ui.busy) SkeletonBlock()
@@ -122,7 +122,7 @@ private fun RegionCard(settings: RegionSettings, vm: ReferenceViewModel) {
     LaunchedEffect(settings) { country = settings.countryCode; enabled = settings.referencesEnabled }
     GlassPanel(Modifier.fillMaxWidth()) {
         SectionHeading(stringResource(R.string.region_settings))
-        OutlinedTextField(country, { country = it.take(2).uppercase() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.region_country)) })
+        com.medinest.professional.core.designsystem.component.GlassTextField(country, { country = it.take(2).uppercase() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.region_country)) })
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.reference_enable), Modifier.weight(1f))
             Switch(enabled, { enabled = it })

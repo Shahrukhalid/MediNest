@@ -12,7 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -103,7 +103,7 @@ fun LabReportScreen(openDocument: (String) -> Unit, vm: LabReportViewModel = hil
             }
         }
     }
-    if (confirmVerify) AlertDialog(
+    if (confirmVerify) GlassAlertDialog(
         onDismissRequest = { confirmVerify = false },
         title = { Text(stringResource(R.string.verify_and_save)) },
         text = { Text(stringResource(R.string.verify_body)) },
@@ -139,7 +139,7 @@ private fun EditableRow(i: Int, row: LabResult, vm: LabReportViewModel) {
 
 @Composable
 private fun Cell(label: String, value: String, modifier: Modifier, numeric: Boolean = false, onChange: (String) -> Unit) {
-    OutlinedTextField(
+    com.medinest.professional.core.designsystem.component.GlassTextField(
         value, onChange, modifier, label = { Text(label, style = MediNestTheme.typography.bodySmall) }, singleLine = true,
         keyboardOptions = if (numeric) KeyboardOptions(keyboardType = KeyboardType.Decimal) else KeyboardOptions.Default,
     )

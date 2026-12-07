@@ -1,5 +1,7 @@
 package com.medinest.professional.core.designsystem.component
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -45,13 +47,21 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.md),
     ) {
+        // Glass medallion with a gradient ring that floats gently (still with reduced motion).
+        val float = if (MediNestTheme.reducedMotion) 0f else {
+            val t = rememberInfiniteTransition(label = "emptyFloat")
+            val v by t.animateFloat(-4f, 4f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "y")
+            v
+        }
         Icon(
             icon, contentDescription = null,
             tint = MediNestTheme.scheme.primary,
             modifier = Modifier
-                .size(72.dp)
-                .background(MediNestTheme.scheme.primaryContainer, CircleShape)
-                .padding(18.dp),
+                .graphicsLayer { translationY = float * density }
+                .size(80.dp)
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary.map { it.copy(alpha = 0.22f) }), CircleShape)
+                .border(1.5.dp, androidx.compose.ui.graphics.Brush.linearGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary), CircleShape)
+                .padding(20.dp),
         )
         Text(title, style = MediNestTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(body, style = MediNestTheme.clinicalType.supporting, color = MediNestTheme.scheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -66,6 +76,7 @@ fun ErrorState(message: String, modifier: Modifier = Modifier, onRetry: (() -> U
         modifier
             .fillMaxWidth()
             .background(c.criticalContainer, MediNestTheme.shapes.medium)
+            .border(1.dp, c.critical.copy(alpha = 0.4f), MediNestTheme.shapes.medium)
             .padding(MediNestTheme.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm),
     ) {
@@ -90,7 +101,8 @@ fun SkeletonBlock(modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .height(56.dp)
             .alpha(a)
-            .background(MediNestTheme.scheme.surfaceVariant, MediNestTheme.shapes.medium)
+            .glass(MediNestTheme.shapes.medium)
+            .shimmerSweep()
             .semantics { contentDescription = "Loading" },
     )
 }

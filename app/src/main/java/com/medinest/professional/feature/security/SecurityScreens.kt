@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,7 +91,7 @@ fun RestorePanel(vm: BackupViewModel, ui: BackupUi) {
         PasswordField(stringResource(R.string.backup_password), pw, { pw = it })
         MediNestButton(stringResource(R.string.restore_choose), { confirmReplace = true }, kind = ButtonKind.Critical, enabled = ui.busy == null && pw.isNotEmpty())
     }
-    if (confirmReplace) AlertDialog(
+    if (confirmReplace) GlassAlertDialog(
         onDismissRequest = { confirmReplace = false },
         title = { Text(stringResource(R.string.restore_title)) },
         text = { Text(stringResource(R.string.restore_warning)) },
@@ -103,7 +103,7 @@ fun RestorePanel(vm: BackupViewModel, ui: BackupUi) {
 @Composable
 fun RestartDialog(vm: BackupViewModel, ui: BackupUi) {
     val s = ui.restored
-    if (s != null) AlertDialog(
+    if (s != null) GlassAlertDialog(
         onDismissRequest = {},
         title = { Text(stringResource(R.string.restore_done)) },
         text = { Text(stringResource(R.string.restore_done_body, DATE_TIME.format(s.createdAt), s.patients, s.documents)) },
