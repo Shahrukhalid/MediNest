@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,7 +107,7 @@ fun LineChart(
                 .semantics { contentDescription = series.joinToString { "${it.name}: ${it.points.size} values" } }
                 .pointerInput(series) { detectTapGestures { tap -> selected = nearest(tap.x, size.width.toFloat(), 44.dp.toPx()) } }
                 .pointerInput(series) {
-                    androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                    detectHorizontalDragGestures(
                         onDragStart = { o -> selected = nearest(o.x, size.width.toFloat(), 44.dp.toPx()) },
                     ) { change, _ -> change.consume(); selected = nearest(change.position.x, size.width.toFloat(), 44.dp.toPx()) }
                 },
