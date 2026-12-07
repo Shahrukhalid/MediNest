@@ -501,4 +501,108 @@ val MIGRATION_18_19 = object : Migration(18, 19) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
+/** v19 → v20: Chronic disease management targets & metric logs + preventive care schedules & family history. */
+val MIGRATION_19_20 = object : Migration(19, 20) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `chronic_care_targets` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `condition_type` TEXT NOT NULL, " +
+                "`target_label` TEXT NOT NULL, `target_min` REAL, `target_max` REAL, `unit` TEXT NOT NULL, `notes` TEXT, " +
+                "`approved_by_doctor_id` TEXT, `approved_at` INTEGER, `active` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, " +
+                "`created_by` TEXT NOT NULL, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ", " +
+                fk("approved_by_doctor_id", "staff_users") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_chronic_care_targets_patient_id_active` ON `chronic_care_targets` (`patient_id`, `active`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_chronic_care_targets_approved_by_doctor_id` ON `chronic_care_targets` (`approved_by_doctor_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `chronic_metric_logs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `target_id` TEXT, " +
+                "`condition_type` TEXT NOT NULL, `metric_name` TEXT NOT NULL, `value_num` REAL NOT NULL, `value2_num` REAL, `unit` TEXT NOT NULL, " +
+                "`recorded_at` INTEGER NOT NULL, `entry_source` TEXT NOT NULL, `notes` TEXT, `entered_in_error` INTEGER NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ", " +
+                fk("target_id", "chronic_care_targets") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_chronic_metric_logs_patient_id_recorded_at` ON `chronic_metric_logs` (`patient_id`, `recorded_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_chronic_metric_logs_target_id` ON `chronic_metric_logs` (`target_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `preventive_items` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `detail` TEXT NOT NULL, `due_on_epoch_day` INTEGER, `completed_on_epoch_day` INTEGER, " +
+                "`status` TEXT NOT NULL, `risk_level` TEXT, `family_relation` TEXT, `notes` TEXT, `entered_in_error` INTEGER NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_preventive_items_patient_id_due_on_epoch_day` ON `preventive_items` (`patient_id`, `due_on_epoch_day`)")
+    }
+}
+
+/** v20 → v21: Family & caregiver consent delegation + specialist referrals. */
+val MIGRATION_20_21 = object : Migration(20, 21) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `family_caregiver_links` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `related_patient_id` TEXT, " +
+                "`caregiver_name` TEXT NOT NULL, `relationship` TEXT NOT NULL, `phone` TEXT, `consent_granted` INTEGER NOT NULL, " +
+                "`consent_recorded_at` INTEGER, `can_log_care` INTEGER NOT NULL, `can_receive_reminders` INTEGER NOT NULL, " +
+                "`can_view_clinical_summary` INTEGER NOT NULL, `active` INTEGER NOT NULL, `notes` TEXT, `created_at` INTEGER NOT NULL, " +
+                "`created_by` TEXT NOT NULL, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ", " +
+                fk("related_patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_family_caregiver_links_patient_id_active` ON `family_caregiver_links` (`patient_id`, `active`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_family_caregiver_links_related_patient_id` ON `family_caregiver_links` (`related_patient_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `referrals` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `encounter_id` TEXT, `document_id` TEXT, " +
+                "`specialty` TEXT NOT NULL, `referred_to_name` TEXT NOT NULL, `referred_to_facility` TEXT, `priority` TEXT NOT NULL, " +
+                "`status` TEXT NOT NULL, `reason` TEXT NOT NULL, `clinical_summary` TEXT, `outcome_notes` TEXT, `outcome_at` INTEGER, " +
+                "`created_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ", " +
+                fk("encounter_id", "clinical_encounters") + ", " + fk("document_id", "medical_documents") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_referrals_patient_id_created_at` ON `referrals` (`patient_id`, `created_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_referrals_encounter_id` ON `referrals` (`encounter_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_referrals_document_id` ON `referrals` (`document_id`)")
+    }
+}
+
+/** v21 → v22: Clinic queue / triage workflow + physiotherapy / rehabilitation tracking. */
+val MIGRATION_21_22 = object : Migration(21, 22) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `clinic_visits` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `appointment_id` TEXT, " +
+                "`encounter_id` TEXT, `checked_in_at` INTEGER NOT NULL, `triage_acuity` TEXT NOT NULL, `triage_notes` TEXT, " +
+                "`chief_complaint` TEXT, `stage` TEXT NOT NULL, `assigned_doctor_id` TEXT, `discharge_summary` TEXT, " +
+                "`follow_up_instructions` TEXT, `discharged_at` INTEGER, `created_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, " +
+                "PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ", " + fk("appointment_id", "appointments") + ", " +
+                fk("encounter_id", "clinical_encounters") + ", " + fk("assigned_doctor_id", "staff_users") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinic_visits_stage_checked_in_at` ON `clinic_visits` (`stage`, `checked_in_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinic_visits_patient_id` ON `clinic_visits` (`patient_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinic_visits_appointment_id` ON `clinic_visits` (`appointment_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinic_visits_encounter_id` ON `clinic_visits` (`encounter_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinic_visits_assigned_doctor_id` ON `clinic_visits` (`assigned_doctor_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `rehab_plans` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`injury_or_condition` TEXT NOT NULL, `goals` TEXT NOT NULL, `frequency` TEXT NOT NULL, `approved_by_doctor_id` TEXT, " +
+                "`approved_at` INTEGER, `status` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, " +
+                "PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ", " + fk("approved_by_doctor_id", "staff_users") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_rehab_plans_patient_id_status` ON `rehab_plans` (`patient_id`, `status`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_rehab_plans_approved_by_doctor_id` ON `rehab_plans` (`approved_by_doctor_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `rehab_exercises` (`id` TEXT NOT NULL, `plan_id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`sets` INTEGER NOT NULL, `reps` INTEGER NOT NULL, `duration_min` INTEGER, `instructions` TEXT, `sort_order` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`), " + fk("plan_id", "rehab_plans") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_rehab_exercises_plan_id` ON `rehab_exercises` (`plan_id`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `rehab_sessions` (`id` TEXT NOT NULL, `plan_id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, " +
+                "`session_at` INTEGER NOT NULL, `mobility_score` INTEGER NOT NULL, `pain_score` INTEGER NOT NULL, `milestone_note` TEXT, " +
+                "`completed_exercises` INTEGER NOT NULL, `entered_in_error` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, " +
+                "PRIMARY KEY(`id`), " + fk("plan_id", "rehab_plans") + ", " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_rehab_sessions_patient_id_session_at` ON `rehab_sessions` (`patient_id`, `session_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_rehab_sessions_plan_id` ON `rehab_sessions` (`plan_id`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22)

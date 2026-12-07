@@ -2,11 +2,15 @@
 
 Read this first, then `CONTRIBUTING.md` (owner rules, no AI attribution in commits or PRs).
 
-## State of `main`
-- All PRs up to **#35** are merged. CI (build, release, instrumented, backend, check) is green on main.
-- DB version **18** (migrations in `core/database/Migrations.kt`).
+## State of the workspace
+- **`main` baseline**: PR #38 merged (`c8a1124`), `v1.3.0` pre-release published.
+- **Stacked expansion branches (`1.4.0`)**:
+  - `phase-a-audit-bugfixes`: PDF style/vararg fixes, solid-food query/adherence fixes, WorkManager dose/appointment cleanup, SQLCipher/photo backup & restore, WHO HCFA 1826d coverage clamp, reduced-motion guards.
+  - `phase-b-gap-closures` (**DB v19**): WHO 0–5y BMI & WHO 5–19y growth tables + prematurity correction (<37w & <24m), pediatric vital bands (AHA PALS / Fleming), consultation-linked documents & labs, recurring appointments + deep links, FHIR R4 Bundle import & extended export, SQLCipher DB key rotation (`PRAGMA rekey`), data-processing consent UI, regional formulary reference hook, Dashboard recent consultations/reports, Urdu (`values-ur`) RTL strings.
+  - `phase-c-clinical-expansion` (**DB v22**): Chronic disease management targets & logs (doctor-approved targets, HbA1c/glucose/home BP/peak flow/ACT/LDL/CV cues), Preventive healthcare (screenings, checkups, immunization reminders, family history, risk checks), Family & caregiver links with explicit consent revocation, Specialist referrals & shareable letters, Clinic queue / triage acuity / pending lab inbox / discharge workflow, Physiotherapy & rehabilitation plans with mobility/pain sessions, and Advanced Clinical AI v2 (Voice-to-SOAP draft, Coding suggestions, Prescription OCR draft parser, Grounded CDS).
+- **Deep Audit Report**: [docs/AUDIT_2026-12-07.md](AUDIT_2026-12-07.md).
+- DB version **22** (all additive migrations v1 → v22 in `core/database/Migrations.kt`).
 - Toolchain: AGP 9.5 (built-in Kotlin), Gradle 9.6, Kotlin 2.4.0, KSP 2.3.4, Hilt 2.60.1, Room 2.7.2, LiteRT-LM 0.20.1.
-- No hosted database: the app is offline-first (Room + SQLCipher on the device); `backend/` is an optional self-hosted AI proxy (Docker). Nothing needs migrating when the repo moves.
 
 ## Design system (use these, do not hand-roll styles)
 `core/designsystem/`:
@@ -20,15 +24,11 @@ Read this first, then `CONTRIBUTING.md` (owner rules, no AI attribution in commi
 - `component/Navigation.kt` / `Motion.kt` — `GlassTabBar`, `staggeredEnter`, `pressScale`, `AiOrb`, `AnimatedCount`.
 All motion must check `MediNestTheme.reducedMotion`.
 
-## Open items (in order)
-1. **Repo moved to `nexonic-technologies/MediNest`** (2026-12-07). Old links redirect. Everyone runs once:
-   `git remote set-url origin https://github.com/nexonic-technologies/MediNest.git`
-2. **README refresh** — local branch `readme-refresh` (push it and open a PR): animated screenshot preview, download link, release workflow (`.github/workflows/release.yml`, publishes an APK on tags `v*`).
-3. **Signed releases** — add repo secrets `MEDINEST_KEYSTORE_BASE64`, `MEDINEST_KEYSTORE_PASSWORD`, `MEDINEST_KEY_ALIAS`, `MEDINEST_KEY_PASSWORD`; without them the release workflow publishes a debug-signed *preview* APK. Then tag: `git tag v1.2.0 && git push origin v1.2.0`.
-4. **Not yet verified on real devices**: on-device model load and speed, record-search quality, Google Places with a real key, and screens that need patient data (recent patients, vitals tiles, profile tabs, sheets). The CI emulator has no patient data.
-5. Desktop app (Windows / Mac): **on hold** by owner decision.
+## Remaining verification on physical hardware
+- Physical Android device benchmarking for LiteRT-LM `.litertlm` model load/tokens-per-second, microphone speech recognizer latency, and real clinic Google Places API checks (verified locally on emulator `NexonicTraceTest` API 34/14).
+- Signed production releases require repository secrets (`MEDINEST_KEYSTORE_BASE64`, `MEDINEST_KEYSTORE_PASSWORD`, `MEDINEST_KEY_ALIAS`, `MEDINEST_KEY_PASSWORD`).
+- Desktop app (Windows / Mac): **on hold** by owner decision.
 
 ## How we work
-- One branch + PR per change; CI must be green; owner approves merges.
-- Screenshots: copy a commit's tree onto branch `preview-screenshots` (keep its `screenshots.yml` and `scripts/capture_screens.py`); results are force-pushed to branch `preview-screens`.
-- Never fabricate test results or claim production readiness.
+- One focused branch + PR per phase; CI (`android-build.yml`, `no-ai-attribution.yml`) must be green; owner approves merges.
+- Never fabricate test results or add AI attribution to commits or PRs.

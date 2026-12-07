@@ -57,6 +57,7 @@ data class DashboardActions(
     val openSettings: () -> Unit = {},
     val openClinicReport: () -> Unit = {},
     val openNearby: () -> Unit = {},
+    val openClinicQueue: () -> Unit = {},
     val doctorName: String = "",
 )
 
@@ -165,8 +166,8 @@ internal fun DashboardContent(
         Row(Modifier.staggeredEnter(4 + activity.size), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             QuickAction(stringResource(R.string.qa_add_patient), Icons.Filled.Person, c.iconChipBlue, actions.openPatients, Modifier.weight(1f))
             QuickAction(stringResource(R.string.qa_new_consult), Icons.Filled.Edit, c.iconChipGreen, actions.openConsultation, Modifier.weight(1f))
+            QuickAction(stringResource(R.string.qa_clinic_queue), Icons.Filled.List, c.iconChipOrange, actions.openClinicQueue, Modifier.weight(1f))
             QuickAction(stringResource(R.string.nav_assistant), Icons.Filled.Star, c.iconChipPurple, actions.openAssistant, Modifier.weight(1f))
-            QuickAction(stringResource(R.string.nav_calendar), Icons.Filled.DateRange, c.iconChipOrange, actions.openCalendar, Modifier.weight(1f))
         }
 
         if (monthly.any { it.count > 0 }) {

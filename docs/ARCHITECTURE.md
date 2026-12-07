@@ -193,3 +193,7 @@ Phases 1–13 as in the spec; each ends with a build-verified PR and a phase rep
 
 ## 16. Phase 10 — OpenRouter AI assistant (implemented)
 See [AI_INTEGRATION.md](AI_INTEGRATION.md) and [backend/README.md](../backend/README.md). Database v9 adds `ai_conversations`, `ai_messages` and `ai_analyses` (migration 8→9, additive). New dependencies: OkHttp 4.12.0 (plus MockWebServer and org.json for JVM tests only).
+
+## 17. v1.4.0 Clinical & Care Expansion (DB v19–v22)
+- **Pediatric & Vitals Extensions (v19):** WHO 0–19y growth tables (including `BMI_FOR_AGE_0_5`, `HEIGHT_FOR_AGE_5_19`, `BMI_FOR_AGE_5_19`, `WEIGHT_FOR_AGE_5_10`), prematurity age correction (`gestational_age_weeks`), and pediatric vital ranges (`PediatricVitalReference`).
+- **Clinical Programs (`core/data/ClinicalProgramsRepository`, v20–v22):** Chronic disease targets & metrics, preventive screenings & family history, family/caregiver consent delegation, specialist referrals, clinic queue / triage / pending lab review / discharge workflow, and physiotherapy rehabilitation plans/sessions. All target/rehab approvals and clinical mutations enforce `SessionManager` RBAC and audit logging.
