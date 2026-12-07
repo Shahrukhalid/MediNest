@@ -10,7 +10,6 @@
     <string name="greeting_afternoon">Good afternoon,</string>
     <string name="greeting_evening">Good evening,</string>
     <string name="todays_appointments">Today\'s Appointments</string>
-    <string name="appointments_pending_phase">Scheduled appointments today, from the clinic calendar.</string>
     <string name="stat_total_patients">Total Patients</string>
     <string name="stat_new_patients">New Patients</string>
     <string name="stat_new_patients_30d">New (30 days)</string>
@@ -27,9 +26,6 @@
     <string name="theme_light">Light glass</string>
     <string name="theme_dark">Premium dark glass</string>
     <string name="dashboard_empty_title">No clinical data yet</string>
-    <string name="dashboard_empty_body">Patient registration arrives in Phase 3. Statistics here are read from the local database only.</string>
-    <string name="feature_pending_title">Not available yet</string>
-    <string name="feature_pending_body">This module is scheduled for Phase %1$d of the roadmap.</string>
     <string name="audit_entries">Audit log entries</string>
     <string name="setup_clinic">Your clinic</string>
     <string name="setup_admin">Administrator account</string>
@@ -153,8 +149,6 @@
     <string name="act_condition_resolved">Condition resolved</string>
     <string name="act_condition_reactivated">Condition marked active</string>
     <string name="act_access_granted">Doctor access granted</string>
-    <string name="records_pending_title">Appointments</string>
-    <string name="records_pending_body">Appointments arrive in Phase 8 and will be listed here.</string>
     <string name="tab_consultations">Consultations</string>
     <string name="tab_vitals">Vitals</string>
     <string name="new_consultation">New consultation</string>

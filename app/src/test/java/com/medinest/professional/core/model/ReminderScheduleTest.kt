@@ -72,6 +72,14 @@ class ReminderScheduleTest {
         assertTrue(ReminderSchedule.matchesDay(everyOtherDay, mon))
         assertFalse(ReminderSchedule.matchesDay(everyOtherDay, tue))
         assertTrue(ReminderSchedule.matchesDay(everyOtherDay, wed))
+
+        val ninetyDay = MedicationReminder(
+            id = "r3", medicationId = "m3", medicine = "Vitamin B12",
+            times = listOf(LocalTime.of(9, 0)), active = true,
+            scheduleType = MedicationScheduleType.INTERVAL_DAYS,
+            intervalDays = 90, anchorDate = mon,
+        )
+        assertEquals(ZonedDateTime.of(mon.plusDays(90), LocalTime.of(9, 0), zone).toInstant(), ReminderSchedule.next(ninetyDay, at(10, day = 7), zone))
     }
 
     @Test fun snoozeAndAdherenceAreDeterministic() {

@@ -28,8 +28,20 @@ class DailyReportsTest {
         assertEquals(2, r.feeds); assertEquals(120.0, r.feedMl, 0.0); assertEquals(95L, r.sleepMinutes); assertEquals(1, r.nappies)
         assertEquals(1, r.reports.size); assertEquals(1, r.visits.size)
         assertEquals(3, r.counts[ActivityGroup.CARE].let { (it ?: 0) - 1 })   // feeds + sleep + digestion = 4 care items
-        val text = DailyReports.lines(r, "Dr Khan").joinToString("\n") { it.first }
+        val lines = DailyReports.lines(r, "Dr Khan")
+        val text = lines.joinToString("\n") { it.first }
+        assertTrue(lines.all { it.second in 0..3 })
         assertTrue(text.contains("120/80 mmHg")); assertTrue(text.contains("needs clinical review")); assertTrue(!text.contains("Nothing was recorded"))
+    }
+
+    @Test fun solidFoodNamedNumbersDoNotInflateLiquidMl() {
+        val items = listOf(
+            item(ActivityKind.FEED, "SOLIDS", "120"),
+            item(ActivityKind.FEED, "FORMULA", "90.0"),
+        )
+        val r = DailyReports.patient("Sara", LocalDate.of(2026, 12, 7), items, emptyList(), DoseSummary(0, 0, 0, 0))
+        assertEquals(2, r.feeds)
+        assertEquals(90.0, r.feedMl, 0.0)
     }
 
     @Test fun emptyDaySaysSo() {
