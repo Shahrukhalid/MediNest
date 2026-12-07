@@ -156,6 +156,7 @@ fun MediNestAppShell(session: Session) {
                             openSettings = { nav.navigateTopLevel(TopLevelDestination.MORE) },
                             openClinicReport = { nav.navigate("report/daily") },
                             openNearby = { nav.navigate("nearby") },
+                            openClinicQueue = { nav.navigate("clinic-queue") },
                             doctorName = session.displayName,
                         ),
                     )
@@ -264,6 +265,12 @@ fun MediNestAppShell(session: Session) {
                     com.medinest.professional.feature.reports.DailyReportScreen()
                 }
                 composable("nearby") { com.medinest.professional.feature.nearby.NearbyScreen() }
+                composable("clinic-queue") {
+                    com.medinest.professional.feature.care.ClinicQueueScreen(
+                        openPatient = { nav.navigate("patient/$it") },
+                        openLab = { nav.navigate("lab/$it") },
+                    )
+                }
                 composable(REFERENCE_ROUTE) { com.medinest.professional.feature.reference.ReferenceScreen() }
             }
         }

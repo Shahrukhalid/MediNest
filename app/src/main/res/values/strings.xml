@@ -1035,4 +1035,37 @@
     <string name="consent_revoked_label">Consent withdrawn</string>
     <string name="consent_not_recorded_label">Consent not recorded</string>
     <string name="close">Close</string>
+
+    <string name="qa_clinic_queue">Clinic queue</string>
+    <string name="clinic_queue_title">Clinic workflow &amp; queue</string>
+    <string name="clinic_queue_subtitle">Triage acuity order, live visit staging, pending lab review inbox, and discharge summaries.</string>
+    <string name="check_in_action">Check in patient</string>
+    <string name="waiting_queue_heading">Waiting &amp; active queue</string>
+    <string name="queue_empty">No active visits in queue</string>
+    <string name="pending_lab_reviews_heading">Pending lab report reviews</string>
+
+    <string name="chronic_care_title">Chronic disease management</string>
+    <string name="chronic_add_target">New target</string>
+    <string name="chronic_log_metric">Log chronic metric</string>
+    <string name="chronic_targets_heading">Clinician targets</string>
+    <string name="chronic_empty">No chronic readings recorded yet</string>
+    <string name="clinician_approved">Clinician approved</string>
+    <string name="all_items">All</string>
+
+    <string name="preventive_care_title">Preventive &amp; family history</string>
+    <string name="preventive_empty">No screenings, risk checks, or family history items</string>
+
+    <string name="family_caregivers_title">Family &amp; authorized caregivers</string>
+    <string name="caregivers_empty">No authorized family or caregiver links</string>
+    <string name="add_caregiver">Add caregiver link</string>
+
+    <string name="referrals_title">Specialist referrals</string>
+    <string name="referrals_empty">No specialist referrals recorded</string>
+
+    <string name="rehab_title">Physiotherapy &amp; rehabilitation</string>
+    <string name="rehab_empty">No rehabilitation plans yet</string>
+    <string name="care_rehab">Rehab</string>
+
+    <string name="ai_voice_soap">Dictate SOAP note</string>
+    <string name="ai_rx_ocr_parse">Parse Rx OCR (draft)</string>
 </resources>

@@ -77,8 +77,17 @@ import com.medinest.professional.core.database.entity.StaffPatientAccessEntity
         com.medinest.professional.core.database.entity.MentalWellnessEntity::class,
         com.medinest.professional.core.database.entity.CarePlanEntity::class,
         com.medinest.professional.core.database.entity.CarePlanTaskEntity::class,
+        com.medinest.professional.core.database.entity.ChronicCareTargetEntity::class,
+        com.medinest.professional.core.database.entity.ChronicMetricLogEntity::class,
+        com.medinest.professional.core.database.entity.PreventiveItemEntity::class,
+        com.medinest.professional.core.database.entity.FamilyCaregiverLinkEntity::class,
+        com.medinest.professional.core.database.entity.ReferralEntity::class,
+        com.medinest.professional.core.database.entity.ClinicVisitEntity::class,
+        com.medinest.professional.core.database.entity.RehabPlanEntity::class,
+        com.medinest.professional.core.database.entity.RehabExerciseEntity::class,
+        com.medinest.professional.core.database.entity.RehabSessionEntity::class,
     ],
-    version = 19,
+    version = 22,
     exportSchema = true,
 )
 abstract class MediNestDatabase : RoomDatabase() {
@@ -97,6 +106,7 @@ abstract class MediNestDatabase : RoomDatabase() {
     abstract fun analyticsDao(): AnalyticsDao
     abstract fun aiDao(): AiDao
     abstract fun referenceCacheDao(): com.medinest.professional.core.database.dao.ReferenceCacheDao
+    abstract fun clinicalProgramsDao(): com.medinest.professional.core.database.dao.ClinicalProgramsDao
 
     companion object {
         const val NAME = "medinest.db"
