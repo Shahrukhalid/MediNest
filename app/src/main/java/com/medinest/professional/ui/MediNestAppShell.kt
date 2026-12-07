@@ -35,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.filled.List
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.filled.Edit
@@ -92,6 +93,10 @@ fun MediNestAppShell(session: Session) {
     val current = backStack?.destination
     val reduced = MediNestTheme.reducedMotion
 
+    val linked by com.medinest.professional.core.data.DeepLinks.pendingPatient.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(linked) {
+        linked?.let { id -> com.medinest.professional.core.data.DeepLinks.pendingPatient.value = null; nav.navigate("patient/$id") }
+    }
     var dialOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var assistOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val topLevel = TopLevelDestination.entries.indexOfFirst { d -> current?.hierarchy?.any { it.route == d.route } == true }

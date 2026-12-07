@@ -1,0 +1,65 @@
+package com.medinest.professional.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+import com.medinest.professional.core.database.entity.ActivityRow
+import com.medinest.professional.core.database.entity.MedicationDoseLogEntity
+import com.medinest.professional.core.database.entity.MedicationReminderEntity
+import com.medinest.professional.core.database.entity.PatientAlertPrefsEntity
+import kotlinx.coroutines.flow.Flow
+
+private const val FEED = """
+    SELECT 'CONSULT' AS kind, id AS ref_id, patient_id, chief_complaint AS title, status AS detail, encounter_at AS at FROM clinical_encounters WHERE patient_id IN (:ids)
+    UNION ALL SELECT 'VITAL', id, patient_id, type, NULL, measured_at FROM vital_signs WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'MEDICINE', id, patient_id, medicine_name, status, recorded_at FROM patient_medications WHERE patient_id IN (:ids)
+    UNION ALL SELECT 'DOSE', d.id, d.patient_id, m.medicine_name, d.outcome, d.recorded_at FROM medication_dose_logs d JOIN patient_medications m ON m.id = d.patient_medication_id WHERE d.patient_id IN (:ids)
+    UNION ALL SELECT 'LAB', id, patient_id, category, status, created_at FROM lab_reports WHERE patient_id IN (:ids)
+    UNION ALL SELECT 'DOCUMENT', id, patient_id, title, category, uploaded_at FROM medical_documents WHERE patient_id IN (:ids) AND is_archived = 0
+    UNION ALL SELECT 'AI', id, patient_id, kind, status, created_at FROM ai_analyses WHERE patient_id IN (:ids)
+    UNION ALL SELECT 'APPOINTMENT', id, patient_id, title, status, start_utc FROM appointments WHERE patient_id IN (:ids)
+    UNION ALL SELECT 'FEED', id, patient_id, feed_type, CAST(quantity_ml AS TEXT), fed_at FROM feeding_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'SLEEP', id, patient_id, sleep_kind, CAST((end_at - start_at) / 60000 AS TEXT), start_at FROM sleep_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'DIGESTION', id, patient_id, event_kind, NULL, occurred_at FROM digestion_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'VACCINE', id, patient_id, vaccine_name, status, recorded_at FROM vaccinations WHERE patient_id IN (:ids)
+    UNION ALL SELECT 'GROWTH', id, patient_id, 'growth', NULL, recorded_at FROM growth_measurements WHERE patient_id IN (:ids) AND entered_in_error = 0
+"""
+
+@Dao
+interface ActivityDao {
+    /** Everything recorded for these patients, newest first. Callers pass only patients the user may open. */
+    @Query("SELECT * FROM ($FEED) ORDER BY at DESC LIMIT :limit")
+    fun observeFeed(ids: List<String>, limit: Int): Flow<List<ActivityRow>>
+
+    @Query("SELECT * FROM medication_reminders WHERE patient_id = :patientId")
+    fun observeReminders(patientId: String): Flow<List<MedicationReminderEntity>>
+
+    @Query("SELECT * FROM medication_reminders WHERE id = :id") suspend fun reminder(id: String): MedicationReminderEntity?
+    @Query("SELECT * FROM medication_reminders WHERE active = 1") suspend fun activeReminders(): List<MedicationReminderEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertReminder(r: MedicationReminderEntity)
+
+    @Query("SELECT * FROM medication_dose_logs WHERE patient_id = :patientId AND scheduled_at >= :from")
+    fun observeDoses(patientId: String, from: Long): Flow<List<MedicationDoseLogEntity>>
+    @Query("SELECT COUNT(*) FROM medication_dose_logs WHERE reminder_id = :reminderId AND scheduled_at = :at")
+    suspend fun doseCount(reminderId: String, at: Long): Int
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertDose(d: MedicationDoseLogEntity)
+
+    @Query("SELECT * FROM patient_alert_prefs WHERE patient_id = :patientId") fun observePrefs(patientId: String): Flow<PatientAlertPrefsEntity?>
+    @Query("SELECT * FROM patient_alert_prefs WHERE patient_id = :patientId") suspend fun prefs(patientId: String): PatientAlertPrefsEntity?
+    @Query("SELECT * FROM patient_alert_prefs WHERE muted = 0") suspend fun activePrefs(): List<PatientAlertPrefsEntity>
+    @Upsert suspend fun upsertPrefs(p: PatientAlertPrefsEntity)
+
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM lab_reports WHERE patient_id = :p AND created_at > :since) + " +
+            "(SELECT COUNT(*) FROM medical_documents WHERE patient_id = :p AND uploaded_at > :since AND is_archived = 0) + " +
+            "(SELECT COUNT(*) FROM ai_analyses WHERE patient_id = :p AND created_at > :since AND status = 'DRAFT')",
+    )
+    suspend fun newReportsSince(p: String, since: Long): Int
+
+    @Query("SELECT id, fed_at FROM feeding_logs WHERE patient_id = :p AND entered_in_error = 0 ORDER BY fed_at DESC LIMIT 1")
+    suspend fun lastFeed(p: String): LastFeed?
+}
+
+data class LastFeed(val id: String, @androidx.room.ColumnInfo(name = "fed_at") val fedAt: Long)
