@@ -34,5 +34,6 @@ fun InfoScreen(page: String) {
         }
         if (page != "about") Text(stringResource(R.string.template_notice), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.error)
         Text(stringResource(body), style = MediNestTheme.clinicalType.document)
+        if (page == "about") NexonicSection(Modifier.fillMaxWidth())
     }
 }
