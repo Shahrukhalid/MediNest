@@ -222,6 +222,8 @@ private enum class ClinicalSub(val labelRes: Int) {
     CONDITIONS(R.string.tab_clinical),
     CONSULTATIONS(R.string.tab_consultations),
     VITALS(R.string.tab_vitals),
+    CHRONIC(R.string.chronic_care_title),
+    PREVENTIVE(R.string.preventive_care_title),
     SYMPTOMS(R.string.care_symptoms),
     CARE_PLANS(R.string.care_plans),
     MATERNAL(R.string.care_maternal),
@@ -236,6 +238,8 @@ private fun ClinicalHub(p: Patient, vm: PatientProfileViewModel, openEncounter: 
         if (vm.canViewClinical) add(ClinicalSub.CONDITIONS)
         if (vm.canViewClinical) add(ClinicalSub.CONSULTATIONS)
         add(ClinicalSub.VITALS)
+        if (vm.canViewClinical) add(ClinicalSub.CHRONIC)
+        add(ClinicalSub.PREVENTIVE)
         add(ClinicalSub.SYMPTOMS)
         add(ClinicalSub.CARE_PLANS)
         if (showMaternal) add(ClinicalSub.MATERNAL)
@@ -250,6 +254,8 @@ private fun ClinicalHub(p: Patient, vm: PatientProfileViewModel, openEncounter: 
         ClinicalSub.CONDITIONS -> Clinical(vm)
         ClinicalSub.CONSULTATIONS -> ConsultationsTab(openEncounter)
         ClinicalSub.VITALS -> VitalsTab(ageYears)
+        ClinicalSub.CHRONIC -> com.medinest.professional.feature.care.ChronicCareSection(ageYears)
+        ClinicalSub.PREVENTIVE -> com.medinest.professional.feature.care.PreventiveCareSection()
         ClinicalSub.SYMPTOMS -> com.medinest.professional.feature.care.SymptomsSection()
         ClinicalSub.CARE_PLANS -> com.medinest.professional.feature.care.CarePlansSection()
         ClinicalSub.MATERNAL -> com.medinest.professional.feature.care.MaternalHealthSection()
@@ -263,6 +269,7 @@ private enum class ActivitySub(val labelRes: Int) {
     NUTRITION(R.string.care_nutrition),
     HYDRATION(R.string.care_hydration),
     PHYSICAL(R.string.care_physical),
+    REHAB(R.string.care_rehab),
 }
 
 @Composable
@@ -277,12 +284,14 @@ private fun ActivityHub(openDailyReport: () -> Unit) {
         ActivitySub.NUTRITION -> com.medinest.professional.feature.care.NutritionSection()
         ActivitySub.HYDRATION -> com.medinest.professional.feature.care.HydrationSection()
         ActivitySub.PHYSICAL -> com.medinest.professional.feature.care.PhysicalActivitySection()
+        ActivitySub.REHAB -> com.medinest.professional.feature.care.RehabilitationSection()
     }
 }
 
 private enum class RecordsSub(val labelRes: Int) {
     DOCUMENTS(R.string.tab_records),
     APPOINTMENTS(R.string.tab_appointments),
+    REFERRALS(R.string.referrals_title),
 }
 
 @Composable
@@ -298,6 +307,7 @@ private fun RecordsHub(
     val subs = buildList {
         if (canDocs) add(RecordsSub.DOCUMENTS)
         if (vm.canBook) add(RecordsSub.APPOINTMENTS)
+        if (vm.canViewClinical || vm.canBook) add(RecordsSub.REFERRALS)
     }
     if (subs.isEmpty()) return
     var sub by rememberSaveable { mutableStateOf(subs.first()) }
@@ -314,6 +324,7 @@ private fun RecordsHub(
             val zone by vm.zone.collectAsStateWithLifecycle()
             PatientAppointmentsTab(appts, zone, vm.canBook, { bookAppointment(p.id) }, openAppointment)
         }
+        RecordsSub.REFERRALS -> com.medinest.professional.feature.care.ReferralsSection()
     }
 }
 
@@ -370,6 +381,7 @@ private fun Overview(p: Patient, vm: PatientProfileViewModel) {
             Text(listOfNotNull(contact.relationship, contact.phone).joinToString(" · "), style = MediNestTheme.typography.bodySmall)
         }
     }
+    com.medinest.professional.feature.care.FamilyCaregiversSection()
 }
 
 @Composable

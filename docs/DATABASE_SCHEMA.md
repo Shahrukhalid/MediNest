@@ -17,6 +17,10 @@ Room is the source of truth. It runs over SQLCipher, so the whole file is encryp
 | 11 | 13 | `patients.photo_ref` (encrypted photo as `path\|sha256`) |
 | 12–17 | 14–I | AI document summaries, audit hash chain, provider-scoped consent, provider/cost per message, `record_chunks`, `medication_reminders`, `medication_dose_logs`, `patient_alert_prefs` |
 | 18 | Care expansion | Additive columns on `feeding_logs`, `sleep_logs`, `patient_medications`, `medication_reminders`, `medication_dose_logs`, `patient_alert_prefs`; new tables `active_sleep_timers`, `nutrition_logs`, `dietary_restrictions`, `hydration_logs`, `symptom_logs`, `physical_activity_logs`, `maternal_health_records`, `mental_wellness_logs`, `care_plans`, `care_plan_tasks` |
+| 19 | Gap closures | `patients.gestational_age_weeks`, `medical_documents.encounter_id`, `lab_reports.encounter_id`, `appointments.series_id` / `recurrence_rule` / `recurrence_end_utc` |
+| 20 | Chronic & preventive | `chronic_care_targets`, `chronic_metric_logs`, `preventive_items` |
+| 21 | Caregivers & referrals | `family_caregiver_links`, `referrals` |
+| 22 | Queue & rehabilitation | `clinic_visits`, `rehab_plans`, `rehab_exercises`, `rehab_sessions` |
 
 ## Key relationships
 - `patients.clinic_id` → `clinics`. `patients.responsible_staff_id` → `staff_users`. Extra doctors are granted access through `staff_patient_access`.

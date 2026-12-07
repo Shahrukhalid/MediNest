@@ -50,4 +50,11 @@
     <string name="consent_granted_label">رضامندی حاصل ہے</string>
     <string name="consent_revoked_label">رضامندی واپس لے لی گئی</string>
     <string name="consent_not_recorded_label">رضامندی درج نہیں</string>
+    <string name="qa_clinic_queue">کلینک قطار</string>
+    <string name="clinic_queue_title">کلینک ورک فلو اور قطار</string>
+    <string name="chronic_care_title">دائمی امراض کی دیکھ بھال</string>
+    <string name="preventive_care_title">احتیاطی صحت</string>
+    <string name="family_caregivers_title">خاندان اور نگہداشت کنندگان</string>
+    <string name="referrals_title">ماہرین کے حوالہ جات</string>
+    <string name="rehab_title">بحالی اور فزیوتھراپی</string>
 </resources>

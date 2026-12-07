@@ -168,3 +168,8 @@ The model is **not bundled** in the APK. MedGemma 2 E4B is about 4.7 GB, larger 
 - **Installing the embedding model:** it has its own storage slot next to the chat model, from the public `litert-community/embeddinggemma-2-740m-litert-lm` link. The checksum comes from Hugging Face and the download is resumable, as for the chat model. Size is about 1 GB, an estimate not yet confirmed.
 - **Privacy rule:** passages contain raw record text, which may include names or other identifiers. They are therefore only added when the active provider keeps data on the phone (`sendsDataOffDevice = false`). They are never sent to online providers, which still receive only the pseudonymized, clinician-selected context.
 - **Not yet measured:** retrieval quality on real clinical records, and how long embedding takes on phones.
+
+## Advanced Clinical AI Tools (v1.4.0)
+- **Voice-to-SOAP & Dictation Drafts:** Android `RecognizerIntent` dictation (with offline text dictation dialog fallback) pre-fills a structured Subjective/Objective/Assessment/Plan draft prompt. Saved outputs remain `DRAFT` rows in `ai_analyses`.
+- **Medical Coding & Grounded CDS Checks:** Dedicated `QuickAction` prompts generate non-authoritative candidate ICD-10 / SNOMED CT code lists and source-grounded monitoring cues bounded strictly to clinician-selected patient context.
+- **Prescription OCR Draft Parsing:** `PrescriptionOcrParser` extracts candidate medication names, strengths, and frequency cues locally from OCR text with explicit `"OCR-extracted draft — verify against original prescription before prescribing"` provenance; nothing is written into `prescriptions` or `patient_medications` without clinician review.
