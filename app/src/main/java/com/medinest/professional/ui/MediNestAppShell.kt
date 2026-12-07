@@ -40,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -113,7 +115,17 @@ fun MediNestAppShell(session: Session) {
                 navController = nav,
                 startDestination = TopLevelDestination.DASHBOARD.route,
                 // Leaves a dock above the tab bar for the floating Doctor AI and create buttons, so they never cover content.
-                modifier = Modifier.padding(padding).padding(bottom = if (session.has(Permission.USE_AI) || topLevel in 0..2) 72.dp else 0.dp),
+                modifier = Modifier.padding(padding).padding(bottom = if (session.has(Permission.USE_AI) || topLevel in 0..2) 72.dp else 0.dp)
+                    // Content fades out over its last 28 dp instead of ending at a hard edge above the dock.
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        val fade = 28.dp.toPx()
+                        drawRect(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                        )
+                    },
                 enterTransition = { if (reduced) fadeIn(snapSpec()) else fadeIn(androidx.compose.animation.core.tween(260, 60)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(320), initialScale = 0.98f) },
                 exitTransition = { if (reduced) fadeOut(snapSpec()) else fadeOut(androidx.compose.animation.core.tween(160)) },
             ) {
