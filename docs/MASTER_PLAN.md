@@ -249,6 +249,9 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 4. Compose UI, navigation, theme and screen-size tests; accessibility pass.
 5. Release preparation: signing setup (secrets outside the repo), R8 verification, versioning, release notes; optional module split.
 
+### Phases G–L and the premium redesign ✅ (PRs #21–#35, merged)
+On-device AI, record search, activity feed and reminders, charts and timelines, daily reports, nearby hospitals, MediNest Professional glass redesign. Current status and next steps: [HANDOFF.md](HANDOFF.md).
+
 ### Known gaps to decide on
 - Drug-interaction and dose checking needs a licensed database (not in the original spec).
 - WHO 5–19 references and BMI-for-age (needs the same verification process as the 0–5 tables).

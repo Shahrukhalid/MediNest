@@ -15,6 +15,17 @@ First complete release candidate. It covers all 13 phases of the specification.
 - Design refresh from the MediNest design showcase: personal dashboard header, hero card with "View schedule", three stat cards, AI Copilot card with a living AI orb, and a redesigned AI assistant (orb, greeting, suggestion pills, round send button).
 - Colour themes: Emerald, Medical blue, Royal purple, Sunset orange, each in light and dark.
 - Interactive motion: spring press on cards and quick actions, counting statistics, AI orb that swirls while working. All of it respects reduced motion.
-- Plus Jakarta Sans everywhere: every Material text style, chart labels and printed PDFs.
+- Plus Jakarta Sans everywhere (replaced by Manrope in 1.2.0).
 - Fix: dark-theme titles and headings were dark-on-dark.
 - New app icon.
+
+## 1.2.0 (unreleased, on main)
+- On-device AI (LiteRT-LM): MedGemma / Gemma offline models, benchmark, device tier detection (PRs #22, #24, toolchain #23, #25).
+- On-device record search with EmbeddingGemma; passages are only added for on-device providers (PR #26).
+- Glassmorphism UI, motion, "MediNest Assist" floating assistant everywhere (PRs #27, #28).
+- Patient activity feed, medication reminders and dose logs, per-patient alerts, DB v17 (PR #29).
+- Animated charts and medication / record timelines (PR #30). Daily patient and clinic reports (PR #31).
+- Nearby hospitals and pharmacies via Google Places with the clinic's own key (PR #32).
+- MediNest Professional redesign: Manrope, Ocean Blue / Green Mint / Rose Pink on Deep Navy, brand gradients, gradient pills, glass edges, 0.97 press, 280 ms screen transitions (PR #33).
+- Screen layouts: dashboard search and recent patients, sliding profile tabs, vitals tiles, live Offline mode pill, animated lists (PR #34).
+- Glass dialogs (31), bottom sheet, filter chips (39), text fields, calendar polish, empty / loading / error states (PR #35).
