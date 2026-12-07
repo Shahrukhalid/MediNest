@@ -35,6 +35,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -85,37 +88,34 @@ fun MediNestAppShell(session: Session) {
     val current = backStack?.destination
     val reduced = MediNestTheme.reducedMotion
 
+    var dialOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val topLevel = TopLevelDestination.entries.indexOfFirst { d -> current?.hierarchy?.any { it.route == d.route } == true }
+    val tabs = TopLevelDestination.entries.map { com.medinest.professional.core.designsystem.component.TabItem(stringResource(it.label), it.icon) }
+    val createActions = buildList {
+        if (session.has(Permission.EDIT_PATIENT_DEMOGRAPHICS)) add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_new_patient), Icons.Filled.Person) { dialOpen = false; nav.navigate(PATIENT_NEW) })
+        add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_new_consult), Icons.Filled.Edit) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.PATIENTS) })
+        add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_book), Icons.Filled.DateRange) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.CALENDAR) })
+        add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_assistant), Icons.Filled.Star) { dialOpen = false; nav.navigate("assistant") })
+    }
+
     GradientBackground {
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
-                NavigationBar(
-                    containerColor = MediNestTheme.colors.glassFill,
-                    tonalElevation = 0.dp,
-                    modifier = Modifier.drawBehind { drawLine(Color.White.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx()) },
-                ) {
-                    TopLevelDestination.entries.forEach { dest ->
-                        val selected = current?.hierarchy?.any { it.route == dest.route } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { nav.navigateTopLevel(dest) },
-                            icon = { Icon(dest.icon, contentDescription = null) },
-                            label = { Text(stringResource(dest.label)) },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MediNestTheme.scheme.primaryContainer,
-                                selectedIconColor = MediNestTheme.scheme.onPrimaryContainer,
-                            ),
-                        )
-                    }
-                }
+                com.medinest.professional.core.designsystem.component.GlassTabBar(
+                    items = tabs,
+                    selected = topLevel,
+                    onSelect = { i -> dialOpen = false; nav.navigateTopLevel(TopLevelDestination.entries[i]) },
+                    modifier = Modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+                )
             },
         ) { padding ->
             NavHost(
                 navController = nav,
                 startDestination = TopLevelDestination.DASHBOARD.route,
                 modifier = Modifier.padding(padding),
-                enterTransition = { if (reduced) fadeIn(snapSpec()) else fadeIn() },
-                exitTransition = { if (reduced) fadeOut(snapSpec()) else fadeOut() },
+                enterTransition = { if (reduced) fadeIn(snapSpec()) else fadeIn(androidx.compose.animation.core.tween(260, 60)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(320), initialScale = 0.98f) },
+                exitTransition = { if (reduced) fadeOut(snapSpec()) else fadeOut(androidx.compose.animation.core.tween(160)) },
             ) {
                 composable(TopLevelDestination.DASHBOARD.route) {
                     DashboardScreen(
@@ -129,6 +129,7 @@ fun MediNestAppShell(session: Session) {
                             openAssistant = { nav.navigate("assistant") },
                             openPatient = { id -> nav.navigate("patient/$id") },
                             openAiSettings = { nav.navigate(AI_SETTINGS_ROUTE) },
+                            openSettings = { nav.navigateTopLevel(TopLevelDestination.MORE) },
                             doctorName = session.displayName,
                         ),
                     )
@@ -231,6 +232,16 @@ fun MediNestAppShell(session: Session) {
                 }
                 composable(REFERENCE_ROUTE) { com.medinest.professional.feature.reference.ReferenceScreen() }
             }
+        }
+        val showDial = topLevel in 0..2
+        com.medinest.professional.core.designsystem.component.MenuScrim(dialOpen && showDial) { dialOpen = false }
+        androidx.compose.animation.AnimatedVisibility(
+            showDial,
+            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 88.dp),
+            enter = androidx.compose.animation.scaleIn() + fadeIn(),
+            exit = androidx.compose.animation.scaleOut() + fadeOut(),
+        ) {
+            com.medinest.professional.core.designsystem.component.SpeedDial(dialOpen, { dialOpen = !dialOpen }, createActions)
         }
     }
 }

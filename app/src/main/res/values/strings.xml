@@ -639,6 +639,8 @@
     <string name="ai_how_help">How can I help you today?</string>
     <string name="accent_title">Color theme</string>
     <string name="accent_emerald">Emerald</string>
+    <string name="accent_ocean">Ocean</string>
+    <string name="accent_pink">Rose pink</string>
     <string name="accent_blue">Medical blue</string>
     <string name="accent_purple">Royal purple</string>
     <string name="accent_orange">Sunset orange</string>
@@ -753,4 +755,12 @@
     <string name="search_model_on">Meaning-based search on (EmbeddingGemma 2)</string>
     <string name="search_model_off">Keyword search (install EmbeddingGemma 2 for meaning-based search)</string>
     <string name="search_model_download">Download EmbeddingGemma 2 (about 1 GB, Gemma terms of use)</string>
+    <string name="dial_new_patient">New patient</string>
+    <string name="dial_new_consult">New consultation</string>
+    <string name="dial_book">Book appointment</string>
+    <string name="dial_assistant">Ask the assistant</string>
+    <string name="menu_more_options">More options</string>
+    <string name="menu_ai_settings">AI settings</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_calendar">Today\'s schedule</string>
 </resources>
