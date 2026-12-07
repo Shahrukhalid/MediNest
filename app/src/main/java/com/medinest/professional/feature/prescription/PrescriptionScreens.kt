@@ -11,9 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -132,7 +132,7 @@ fun MedicationsTab(openPrescription: (String) -> Unit, vm: PatientMedicationsVie
         var reason by remember { mutableStateOf("") }
         var completed by remember { mutableStateOf(false) }
         var err by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { stopTarget = null },
             title = { Text(stringResource(R.string.stop_medication, med.medicineName)) },
             text = {
@@ -154,7 +154,7 @@ fun MedicationsTab(openPrescription: (String) -> Unit, vm: PatientMedicationsVie
         val active = (meds as? LoadState.Ready)?.value.orEmpty().filter { it.status == MedicationStatus.ACTIVE }
         val stopReasons = remember { mutableStateMapOf<String, String>() }
         var err by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { reconcile = false },
             title = { Text(stringResource(R.string.reconcile_title)) },
             text = {
@@ -299,7 +299,7 @@ fun PrescriptionScreen(vm: PrescriptionViewModel = hiltViewModel()) {
     ack?.let { item ->
         var reason by remember(item.id) { mutableStateOf(item.overrideReason.orEmpty()) }
         var err by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { ack = null },
             title = { Text(stringResource(R.string.review_warnings)) },
             text = {
@@ -317,7 +317,7 @@ fun PrescriptionScreen(vm: PrescriptionViewModel = hiltViewModel()) {
             dismissButton = { TextButton(onClick = { ack = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    if (confirmIssue) AlertDialog(
+    if (confirmIssue) GlassAlertDialog(
         onDismissRequest = { confirmIssue = false },
         title = { Text(stringResource(R.string.issue_prescription)) },
         text = { Text(stringResource(R.string.issue_body)) },
@@ -327,7 +327,7 @@ fun PrescriptionScreen(vm: PrescriptionViewModel = hiltViewModel()) {
     if (cancelling) {
         var reason by remember { mutableStateOf("") }
         var err by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { cancelling = false },
             title = { Text(stringResource(R.string.cancel_prescription)) },
             text = {

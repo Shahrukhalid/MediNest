@@ -1,5 +1,9 @@
 package com.medinest.professional.feature.calendar
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.togetherWith
+import com.medinest.professional.core.designsystem.component.staggeredEnter
+import com.medinest.professional.core.designsystem.component.glass
 import com.medinest.professional.core.designsystem.component.TimeField
 import com.medinest.professional.core.designsystem.component.DateField
 import android.Manifest
@@ -23,8 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -78,9 +82,19 @@ fun statusChip(s: AppointmentStatus) = when (s) {
 }
 
 @Composable
-fun AppointmentCard(a: Appointment, zone: ZoneId, showDate: Boolean, onClick: () -> Unit) {
-    NeuCard(Modifier.fillMaxWidth(), onClick = onClick) {
+fun AppointmentCard(a: Appointment, zone: ZoneId, showDate: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    NeuCard(modifier.fillMaxWidth(), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // Brand gradient time rail: scheduled visits glow, past or cancelled ones fade.
+            Box(
+                Modifier.padding(end = 10.dp).width(4.dp).height(40.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            com.medinest.professional.core.designsystem.theme.BrandGradients.Primary.map { it.copy(alpha = if (a.status == AppointmentStatus.SCHEDULED) 1f else 0.3f) },
+                        ),
+                        androidx.compose.foundation.shape.CircleShape,
+                    ),
+            )
             Column(Modifier.width(64.dp)) {
                 Text(HM.withZone(zone).format(a.start), style = MediNestTheme.clinicalType.medicalUnit.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                 Text(HM.withZone(zone).format(a.end), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
@@ -124,14 +138,27 @@ fun CalendarScreen(openAppointment: (String) -> Unit, newAppointment: (LocalDate
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { vm.move(false) }) { Text("‹") }
-            Text(
-                when (st.view) {
-                    CalendarView.MONTH -> st.anchor.format(MONTH_TITLE)
-                    CalendarView.WEEK -> stringResource(R.string.week_of, st.anchor.format(DAY_TITLE))
-                    else -> st.anchor.format(DAY_TITLE)
+            val reducedMotion = MediNestTheme.reducedMotion
+            androidx.compose.animation.AnimatedContent(
+                targetState = st.anchor to st.view,
+                transitionSpec = {
+                    val dir = if (targetState.first >= initialState.first) 1 else -1
+                    if (reducedMotion) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(0)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(0))
+                    else (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(220)) { it / 3 * dir } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220))) togetherWith
+                        (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(180)) { -it / 3 * dir } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)))
                 },
-                style = MediNestTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-            )
+                modifier = Modifier.weight(1f),
+                label = "period",
+            ) { (anchor, view) ->
+                Text(
+                    when (view) {
+                        CalendarView.MONTH -> anchor.format(MONTH_TITLE)
+                        CalendarView.WEEK -> stringResource(R.string.week_of, anchor.format(DAY_TITLE))
+                        else -> anchor.format(DAY_TITLE)
+                    },
+                    style = MediNestTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                )
+            }
             TextButton(onClick = { vm.move(true) }) { Text("›") }
             TextButton(onClick = vm::today) { Text(stringResource(R.string.today)) }
         }
@@ -142,7 +169,7 @@ fun CalendarScreen(openAppointment: (String) -> Unit, newAppointment: (LocalDate
             is LoadState.Error -> ErrorState(l.message)
             is LoadState.Ready -> when (st.view) {
                 CalendarView.DAY -> if (l.value.isEmpty()) EmptyState(stringResource(R.string.no_appointments_day), "")
-                else l.value.forEach { AppointmentCard(it, zone, false) { openAppointment(it.id) } }
+                else l.value.forEachIndexed { i, it -> AppointmentCard(it, zone, false, Modifier.staggeredEnter(i)) { openAppointment(it.id) } }
                 CalendarView.WEEK -> {
                     val (from, _) = CalendarMath.range(CalendarView.WEEK, st.anchor, zone)
                     val first = from.atZone(zone).toLocalDate()
@@ -157,7 +184,7 @@ fun CalendarScreen(openAppointment: (String) -> Unit, newAppointment: (LocalDate
                 CalendarView.AGENDA -> if (l.value.isEmpty()) EmptyState(stringResource(R.string.no_upcoming), "")
                 else l.value.groupBy { it.start.atZone(zone).toLocalDate() }.forEach { (day, items) ->
                     SectionHeading(day.format(DAY_TITLE))
-                    items.forEach { AppointmentCard(it, zone, false) { openAppointment(it.id) } }
+                    items.forEachIndexed { i, it -> AppointmentCard(it, zone, false, Modifier.staggeredEnter(i)) { openAppointment(it.id) } }
                 }
             }
         }
@@ -184,14 +211,18 @@ private fun MonthGrid(anchor: LocalDate, zone: ZoneId, items: List<Appointment>,
                     if (n in 1..days) {
                         val date = first.withDayOfMonth(n)
                         val c = counts[date] ?: 0
+                        val isToday = date == today
                         Column(
                             Modifier.fillMaxSize()
-                                .background(if (date == today) MediNestTheme.scheme.primaryContainer else MediNestTheme.scheme.surface, MediNestTheme.shapes.small)
+                                .then(
+                                    if (isToday) Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary), MediNestTheme.shapes.small)
+                                    else Modifier.glass(MediNestTheme.shapes.small),
+                                )
                                 .clickable { onDay(date) },
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                         ) {
-                            Text("$n", style = MediNestTheme.typography.bodySmall)
-                            if (c > 0) Text("•$c", style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.primary)
+                            Text("$n", style = MediNestTheme.typography.bodySmall, color = if (isToday) androidx.compose.ui.graphics.Color.White else MediNestTheme.scheme.onSurface)
+                            if (c > 0) Text("•$c", style = MediNestTheme.typography.labelSmall, color = if (isToday) androidx.compose.ui.graphics.Color.White else MediNestTheme.scheme.primary)
                         }
                     }
                 }
@@ -264,7 +295,7 @@ fun AppointmentEditorScreen(onDone: () -> Unit, vm: AppointmentEditorViewModel =
             MediNestButton(stringResource(R.string.cancel), { cancelling = true }, kind = ButtonKind.Critical)
         }
     }
-    if (st.conflicts.isNotEmpty()) AlertDialog(
+    if (st.conflicts.isNotEmpty()) GlassAlertDialog(
         onDismissRequest = vm::dismissConflicts,
         title = { Text(stringResource(R.string.double_booking)) },
         text = {
@@ -278,7 +309,7 @@ fun AppointmentEditorScreen(onDone: () -> Unit, vm: AppointmentEditorViewModel =
     )
     if (cancelling) {
         var reason by remember { mutableStateOf("") }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { cancelling = false },
             title = { Text(stringResource(R.string.cancel_appointment)) },
             text = { FormField(stringResource(R.string.reason), reason, { reason = it }) },

@@ -16,7 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -57,7 +57,7 @@ fun PatientDirectoryScreen(
             }
         }
         item {
-            OutlinedTextField(
+            com.medinest.professional.core.designsystem.component.GlassTextField(
                 value = filter.query,
                 onValueChange = { v -> viewModel.update { copy(query = v) } },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },

@@ -44,7 +44,8 @@ fun FormField(
         singleLine = singleLine,
         enabled = enabled,
         keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboardType, imeAction = ImeAction.Next),
-        shape = MediNestTheme.shapes.small,
+        shape = MediNestTheme.shapes.medium,
+        colors = glassFieldColors(),
         modifier = modifier.fillMaxWidth(),
     )
 }
@@ -68,7 +69,8 @@ fun PasswordField(
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         trailingIcon = { TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") } },
-        shape = MediNestTheme.shapes.small,
+        shape = MediNestTheme.shapes.medium,
+        colors = glassFieldColors(),
         modifier = modifier.fillMaxWidth(),
     )
 }
@@ -82,3 +84,37 @@ fun Throwable.toFormError(): FormError = when (this) {
     is AccessDeniedException -> FormError(null, "You do not have permission for this action.")
     else -> FormError(null, "Something went wrong. Nothing was saved.")
 }
+
+/** Colours for glass text fields: a frosted fill, a hairline edge and an Ocean focus ring. */
+@Composable
+fun glassFieldColors() = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MediNestTheme.colors.glassFill,
+    unfocusedContainerColor = MediNestTheme.colors.glassFill,
+    disabledContainerColor = MediNestTheme.colors.glassFill.copy(alpha = 0.3f),
+    focusedBorderColor = MediNestTheme.scheme.primary,
+    unfocusedBorderColor = MediNestTheme.scheme.outlineVariant,
+)
+
+/** Material's OutlinedTextField with the glass look; same leading parameters, so call sites only swap the import. */
+@Composable
+fun GlassTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    label: (@Composable () -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    isError: Boolean = false,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    singleLine: Boolean = false,
+    shape: androidx.compose.ui.graphics.Shape = MediNestTheme.shapes.medium,
+) = OutlinedTextField(
+    value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled, label = label, placeholder = placeholder,
+    leadingIcon = leadingIcon, trailingIcon = trailingIcon, supportingText = supportingText, isError = isError,
+    visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, singleLine = singleLine, shape = shape,
+    colors = glassFieldColors(),
+)
