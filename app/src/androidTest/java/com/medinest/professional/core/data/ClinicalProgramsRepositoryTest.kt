@@ -101,6 +101,10 @@ class ClinicalProgramsRepositoryTest {
 
         sessions.start(doctor)
         programs.approveChronicTarget(draftTargetId)
+        fails<com.medinest.professional.core.model.ConflictException> { programs.approveChronicTarget(draftTargetId) }
+        fails<ValidationException> {
+            programs.logChronicMetric(urgentPatientId, ChronicMetricInput(ChronicMetricName.FASTING_GLUCOSE, "120", unit = "mg/dL", targetId = draftTargetId))
+        }
         assertTrue(programs.observeTargets(patientId).first().single().isApproved)
 
         programs.logChronicMetric(patientId, ChronicMetricInput(ChronicMetricName.FASTING_GLUCOSE, "148", unit = "mg/dL", targetId = draftTargetId))
@@ -143,7 +147,9 @@ class ClinicalProgramsRepositoryTest {
         assertEquals(routineVisit, queue[1].id)
 
         programs.advanceVisitStage(emergentVisit, ClinicVisitStage.IN_CONSULTATION)
+        fails<ValidationException> { programs.advanceVisitStage(emergentVisit, ClinicVisitStage.DISCHARGED) }
         programs.dischargeVisit(emergentVisit, "Stabilized and referred", "Return in 48h")
+        fails<com.medinest.professional.core.model.ConflictException> { programs.advanceVisitStage(emergentVisit, ClinicVisitStage.TRIAGED) }
         assertEquals(1, programs.observeActiveQueue().first().size)
 
         // Preventive & Rehab workflow
@@ -162,6 +168,7 @@ class ClinicalProgramsRepositoryTest {
         assertEquals(RehabPlanStatus.ACTIVE, plan.status)
         assertEquals(1, plan.exercises.size)
 
+        fails<ValidationException> { programs.logRehabSession(urgentPatientId, RehabSessionInput(planId, mobilityScore = 7, painScore = 2)) }
         programs.logRehabSession(patientId, RehabSessionInput(planId, mobilityScore = 7, painScore = 2, milestoneNote = "Full extension", completedExercises = "1"))
         assertEquals(1, programs.observeRehabSessions(patientId).first().size)
     }
