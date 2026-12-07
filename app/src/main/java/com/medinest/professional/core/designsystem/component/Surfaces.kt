@@ -42,9 +42,10 @@ fun Modifier.glass(shape: Shape, elevated: Boolean = false): Modifier {
     val edge = Brush.linearGradient(
         listOf(Color.White.copy(alpha = if (dark) 0.22f else 0.95f), Color.White.copy(alpha = if (dark) 0.04f else 0.35f)),
     )
-    val sheen = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.08f else 0.38f), Color.Transparent), endY = 220f)
+    val sheen = Brush.verticalGradient(listOf(Color.White.copy(alpha = (if (dark) 0.08f else 0.38f) + (if (elevated) 0.06f else 0f)), Color.Transparent), endY = 220f)
     return this
-        .shadow(if (elevated) 18.dp else 8.dp, shape, ambientColor = c.glassShadow, spotColor = c.glassShadow)
+        // No elevation shadow: on a translucent sheet Android draws it through the fill as a dark inner box.
+        // Depth comes from the edge light and the sheen instead; [elevated] sheets get a slightly stronger sheen.
         .clip(shape)
         .background(c.glassFill)
         .background(sheen)
