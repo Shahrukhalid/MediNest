@@ -847,4 +847,28 @@
     <string name="clinic_reports_line">Lab reports %1$d · documents %2$d · AI drafts %3$d</string>
     <string name="doses_line">Given %1$d · skipped %2$d · missed %3$d · still due %4$d</string>
     <string name="most_activity">Most activity</string>
+    <!-- Phase L: nearby hospitals -->
+    <string name="nearby_title">Nearby hospitals</string>
+    <string name="nearby_explain">Searches Google for places around this phone. Only the phone\'s location, the distance and the kind of place are sent to Google: never patient information. Results are shown, not saved.</string>
+    <string name="nearby_key_needed">Google Maps key needed</string>
+    <string name="nearby_key_how">Create a Google Maps Platform API key for your clinic with Places API (New) enabled and billing on, then add it below under Manage Google key. Restrict the key to this Android app in the Google Cloud console.</string>
+    <string name="nearby_key_ask_admin">Ask your clinic administrator to add the clinic\'s Google Maps API key.</string>
+    <string name="nearby_search">Search near me</string>
+    <string name="nearby_locating">Finding your location…</string>
+    <string name="nearby_searching">Searching nearby…</string>
+    <string name="nearby_none_title">Nothing found nearby</string>
+    <string name="nearby_none_body">Try a larger distance or another kind of place.</string>
+    <string name="nearby_open">Open now</string>
+    <string name="nearby_closed">Closed now</string>
+    <string name="nearby_call">Call</string>
+    <string name="nearby_directions">Directions</string>
+    <string name="nearby_manage_key">Manage Google key</string>
+    <string name="nearby_key_saved">Saved key: %1$s</string>
+    <string name="nearby_key_label">Google Maps API key</string>
+    <string name="nearby_key_billing">Each search is billed to your Google Cloud account (Places Nearby Search; opening hours and phone numbers use the Enterprise rate). The key is stored encrypted on this device and checked with Google before saving.</string>
+    <string name="nearby_hospitals">Hospitals</string>
+    <string name="nearby_pharmacies">Pharmacies</string>
+    <string name="nearby_doctors">Doctors</string>
+    <string name="nearby_labs">Labs</string>
+    <string name="assist_nearby">Find a nearby hospital</string>
 </resources>

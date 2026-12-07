@@ -151,6 +151,7 @@ fun MediNestAppShell(session: Session) {
                             openAiSettings = { nav.navigate(AI_SETTINGS_ROUTE) },
                             openSettings = { nav.navigateTopLevel(TopLevelDestination.MORE) },
                             openClinicReport = { nav.navigate("report/daily") },
+                            openNearby = { nav.navigate("nearby") },
                             doctorName = session.displayName,
                         ),
                     )
@@ -258,6 +259,7 @@ fun MediNestAppShell(session: Session) {
                 composable("report/daily?patientId={patientId}", arguments = listOf(navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null })) {
                     com.medinest.professional.feature.reports.DailyReportScreen()
                 }
+                composable("nearby") { com.medinest.professional.feature.nearby.NearbyScreen() }
                 composable(REFERENCE_ROUTE) { com.medinest.professional.feature.reference.ReferenceScreen() }
             }
         }
@@ -277,6 +279,7 @@ fun MediNestAppShell(session: Session) {
                 com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_new_chat), Icons.Filled.Star) { ask(null) },
                 com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_find_patient), Icons.Filled.Person) { nav.navigateTopLevel(TopLevelDestination.PATIENTS) },
                 com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_today), Icons.Filled.DateRange) { nav.navigateTopLevel(TopLevelDestination.CALENDAR) },
+                com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_nearby), Icons.Filled.Home) { nav.navigate("nearby") },
             )
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().navigationBarsPadding()) {
                 com.medinest.professional.core.designsystem.component.AssistBubble(
