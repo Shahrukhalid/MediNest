@@ -884,4 +884,135 @@
     <string name="nearby_doctors">Doctors</string>
     <string name="nearby_labs">Labs</string>
     <string name="assist_nearby">Find a nearby hospital</string>
+
+    <!-- Patient Care Expansion (v18) -->
+    <string name="tab_pediatrics">Pediatrics</string>
+    <string name="tab_medicines">Medicines</string>
+    <string name="tab_trends">Trends</string>
+    <string name="tab_timeline">Timeline</string>
+
+    <string name="alert_feed_scheduled_title">Feeding reminder: %1$s</string>
+    <string name="alert_feed_scheduled_text">Scheduled feeding reminder at %1$s</string>
+    <string name="alert_refill_title">Refill alert: %1$s</string>
+    <plurals name="alert_refill_text">
+        <item quantity="one">%1$d medicine low on supply (%2$s)</item>
+        <item quantity="other">%1$d medicines low on supply (starting with %2$s)</item>
+    </plurals>
+
+    <string name="kind_care_plan">Care plan</string>
+    <string name="kind_nutrition">Nutrition</string>
+    <string name="kind_hydration">Hydration</string>
+    <string name="kind_symptom">Symptom</string>
+    <string name="kind_physical_activity">Physical activity</string>
+    <string name="kind_maternal">Maternal health</string>
+    <string name="kind_wellness">Mental wellness</string>
+
+    <string name="dose_taken">Taken</string>
+    <string name="dose_snoozed">Snoozed</string>
+    <string name="dose_take">Take</string>
+    <string name="dose_snooze">Snooze</string>
+    <string name="todays_pills">Today\'s schedule</string>
+    <string name="adherence_7d">7-day adherence</string>
+    <string name="adherence_30d">30-day adherence</string>
+    <string name="refill_alerts">Refill alerts</string>
+    <string name="log_refill">Log refill</string>
+    <string name="configure_refill">Refill alert</string>
+    <string name="remaining_doses_label">Remaining doses</string>
+    <string name="refill_threshold_label">Alert when doses ≤</string>
+    <string name="added_doses_label">Added doses</string>
+    <string name="low_supply_badge">Low supply: %1$d left</string>
+    <string name="schedule_reminder">Schedule reminder</string>
+    <string name="meal_relation">Meal timing</string>
+    <string name="med_form">Form</string>
+    <string name="dose_label_hint">Dose unit (e.g. 1 Pill, 5 ml)</string>
+    <string name="snooze_minutes_label">Snooze duration</string>
+    <string name="interval_days_label">Every N days</string>
+    <string name="add_time">Add time</string>
+    <string name="morning">Morning</string>
+    <string name="afternoon">Afternoon</string>
+    <string name="evening">Evening</string>
+    <string name="night">Night</string>
+
+    <string name="baby_breast_min_24h">Breastfeeding (24h)</string>
+    <string name="baby_solids_24h">Solids (24h)</string>
+    <string name="food_item_label">Food item (for solids)</string>
+    <string name="quantity_unit_label">Unit (ml, g, tbsp, oz)</string>
+    <string name="caregiver_reminders">Caregiver reminders</string>
+    <string name="last_feed_ago">Last feed: %1$s</string>
+    <string name="feed_safety_note">Caregiver-logged quantities are records only, never feeding prescriptions or recommendations.</string>
+
+    <string name="sleep_timer_title">Sleep tracker</string>
+    <string name="start_nap">Start nap</string>
+    <string name="start_night_sleep">Start night sleep</string>
+    <string name="stop_and_save">Stop &amp; save</string>
+    <string name="day_sleep_24h">Day sleep</string>
+    <string name="night_sleep_24h">Night sleep</string>
+    <string name="wake_periods_24h">Wake periods</string>
+    <string name="wake_count_label">Night wake count</string>
+    <string name="sleep_quality_label">Sleep quality</string>
+    <string name="sleep_trend_7d">7-day sleep trend (hours)</string>
+
+    <string name="care_nutrition">Nutrition</string>
+    <string name="care_hydration">Hydration</string>
+    <string name="care_symptoms">Symptoms</string>
+    <string name="care_physical">Activity</string>
+    <string name="care_plans">Care plans</string>
+    <string name="care_maternal">Maternal</string>
+    <string name="care_wellness">Wellness</string>
+    <string name="care_sleep">Sleep</string>
+
+    <string name="log_meal">Log meal</string>
+    <string name="add_restriction">Add dietary restriction</string>
+    <string name="dietary_restrictions">Dietary restrictions</string>
+    <string name="meals_24h">Meals (24h)</string>
+    <string name="calories_24h">Calories (24h)</string>
+    <string name="food_items_label">Food items</string>
+    <string name="portion_label">Portion</string>
+    <string name="calories_label">Calories (kcal, optional)</string>
+
+    <string name="log_hydration">Log fluid intake</string>
+    <string name="hydration_24h">Fluid intake (24h)</string>
+    <string name="fluid_amount_ml">Amount (ml)</string>
+
+    <string name="log_symptom">Log symptom</string>
+    <string name="symptom_type_label">Symptom</string>
+    <string name="severity_score_label">Severity (%1$d/10)</string>
+    <string name="duration_opt_min">Duration (minutes, optional)</string>
+
+    <string name="log_physical_activity">Log physical activity</string>
+    <string name="activity_name_label">Activity / exercise</string>
+    <string name="activity_7d_min">Active min (7d)</string>
+    <string name="activity_7d_sessions">Sessions (7d)</string>
+    <string name="mobility_aid_label">Mobility aid (optional)</string>
+    <string name="pain_during_label">Pain experienced during activity</string>
+
+    <string name="maternal_consent_title">Maternal health consent required</string>
+    <string name="maternal_consent_body">Pregnancy and postpartum records contain sensitive health information. Record explicit patient consent before viewing or logging maternal health data.</string>
+    <string name="grant_maternal_consent">Record maternal consent</string>
+    <string name="revoke_consent">Revoke consent</string>
+    <string name="log_maternal_record">Log maternal check-in</string>
+
+    <string name="wellness_consent_title">Mental wellness consent required</string>
+    <string name="wellness_consent_body">Mood and stress journals are optional and strictly private. Explicit patient consent is required before enabling mental wellness tracking.</string>
+    <string name="grant_wellness_consent">Record wellness consent</string>
+    <string name="log_wellness_entry">Log mood &amp; stress</string>
+    <string name="reveal_private_notes">Reveal private notes</string>
+    <string name="hide_private_notes">Hide private notes</string>
+    <string name="private_entry_masked">Private journal note hidden. Tap Reveal private notes above to view.</string>
+    <string name="keep_note_private">Keep journal note private</string>
+
+    <string name="new_care_plan">New care plan</string>
+    <string name="approve_care_plan">Approve plan</string>
+    <string name="pending_clinician_approval">Pending clinician approval</string>
+    <string name="care_plan_approval_note">Clinical care plans require approval by a doctor before care tasks can be completed.</string>
+    <string name="add_task">Add task</string>
+    <string name="care_plan_goals">Goals</string>
+    <string name="care_plan_instructions">Instructions (optional)</string>
+    <string name="follow_up_date_label">Follow-up date (optional)</string>
+    <string name="target_end_date_label">Target end date (optional)</string>
+
+    <string name="include_audit_log">Include audit events</string>
+    <string name="entry_source_label">Recorded by</string>
+    <string name="notification_permission_note">Enable notifications in system settings to receive local care and medication reminders.</string>
+    <string name="allow_notifications">Enable notifications</string>
 </resources>

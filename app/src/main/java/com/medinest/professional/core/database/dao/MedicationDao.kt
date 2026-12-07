@@ -75,4 +75,7 @@ interface MedicationDao {
 
     @Query("SELECT `value` FROM vital_signs WHERE patient_id = :patientId AND type = 'WEIGHT' AND entered_in_error = 0 ORDER BY measured_at DESC LIMIT 1")
     suspend fun latestWeightKg(patientId: String): Double?
+
+    @Query("SELECT * FROM patient_medications WHERE patient_id = :patientId AND status = 'ACTIVE' AND refill_alert_enabled = 1 AND remaining_doses IS NOT NULL AND refill_threshold IS NOT NULL AND remaining_doses <= refill_threshold")
+    suspend fun lowRefillMedications(patientId: String): List<PatientMedicationEntity>
 }

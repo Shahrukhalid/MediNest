@@ -26,6 +26,9 @@ data class FeedingLogEntity(
     @ColumnInfo(name = "entered_in_error") val enteredInError: Boolean,
     @ColumnInfo(name = "recorded_at") val recordedAt: Long,
     @ColumnInfo(name = "recorded_by") val recordedBy: String?,
+    @ColumnInfo(name = "food_item") val foodItem: String? = null,
+    @ColumnInfo(name = "quantity_unit") val quantityUnit: String? = null,
+    @ColumnInfo(name = "recorded_source", defaultValue = "'CLINICIAN'") val recordedSource: String = "CLINICIAN",
 )
 
 @Entity(
@@ -43,6 +46,9 @@ data class SleepLogEntity(
     @ColumnInfo(name = "entered_in_error") val enteredInError: Boolean,
     @ColumnInfo(name = "recorded_at") val recordedAt: Long,
     @ColumnInfo(name = "recorded_by") val recordedBy: String?,
+    @ColumnInfo(name = "wake_count") val wakeCount: Int? = null,
+    val quality: String? = null,
+    @ColumnInfo(name = "recorded_source", defaultValue = "'CLINICIAN'") val recordedSource: String = "CLINICIAN",
 )
 
 @Entity(

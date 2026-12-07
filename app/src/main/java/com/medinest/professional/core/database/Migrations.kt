@@ -370,4 +370,120 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+/** v17 → v18: patient care expansion (nutrition, hydration, symptoms, physical activity, maternal, mental wellness, care plans, enhanced reminders & baby/sleep tracking). Additive only. */
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `feeding_logs` ADD COLUMN `food_item` TEXT")
+        db.execSQL("ALTER TABLE `feeding_logs` ADD COLUMN `quantity_unit` TEXT")
+        db.execSQL("ALTER TABLE `feeding_logs` ADD COLUMN `recorded_source` TEXT NOT NULL DEFAULT 'CLINICIAN'")
+
+        db.execSQL("ALTER TABLE `sleep_logs` ADD COLUMN `wake_count` INTEGER")
+        db.execSQL("ALTER TABLE `sleep_logs` ADD COLUMN `quality` TEXT")
+        db.execSQL("ALTER TABLE `sleep_logs` ADD COLUMN `recorded_source` TEXT NOT NULL DEFAULT 'CLINICIAN'")
+
+        db.execSQL("ALTER TABLE `patient_medications` ADD COLUMN `remaining_doses` INTEGER")
+        db.execSQL("ALTER TABLE `patient_medications` ADD COLUMN `refill_threshold` INTEGER")
+        db.execSQL("ALTER TABLE `patient_medications` ADD COLUMN `refill_alert_enabled` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `patient_medications` ADD COLUMN `last_refilled_at` INTEGER")
+
+        db.execSQL("ALTER TABLE `medication_reminders` ADD COLUMN `schedule_type` TEXT NOT NULL DEFAULT 'DAILY'")
+        db.execSQL("ALTER TABLE `medication_reminders` ADD COLUMN `days_of_week` TEXT")
+        db.execSQL("ALTER TABLE `medication_reminders` ADD COLUMN `interval_days` INTEGER")
+        db.execSQL("ALTER TABLE `medication_reminders` ADD COLUMN `anchor_date` INTEGER")
+        db.execSQL("ALTER TABLE `medication_reminders` ADD COLUMN `meal_relation` TEXT NOT NULL DEFAULT 'NONE'")
+        db.execSQL("ALTER TABLE `medication_reminders` ADD COLUMN `med_form` TEXT NOT NULL DEFAULT 'PILL'")
+        db.execSQL("ALTER TABLE `medication_reminders` ADD COLUMN `dose_label` TEXT")
+        db.execSQL("ALTER TABLE `medication_reminders` ADD COLUMN `snooze_minutes` INTEGER NOT NULL DEFAULT 15")
+
+        db.execSQL("ALTER TABLE `medication_dose_logs` ADD COLUMN `snoozed_until` INTEGER")
+        db.execSQL("ALTER TABLE `medication_dose_logs` ADD COLUMN `notes` TEXT")
+        db.execSQL("ALTER TABLE `medication_dose_logs` ADD COLUMN `recorded_source` TEXT NOT NULL DEFAULT 'CLINICIAN'")
+
+        db.execSQL("ALTER TABLE `patient_alert_prefs` ADD COLUMN `refill_alerts` INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE `patient_alert_prefs` ADD COLUMN `feeding_reminder_times` TEXT")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `active_sleep_timers` (`patient_id` TEXT NOT NULL, `sleep_kind` TEXT NOT NULL, " +
+                "`started_at` INTEGER NOT NULL, `recorded_source` TEXT NOT NULL, `notes` TEXT, `started_by` TEXT, " +
+                "PRIMARY KEY(`patient_id`), " + fk("patient_id", "patients") + ")",
+        )
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `nutrition_logs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `logged_at` INTEGER NOT NULL, " +
+                "`meal_type` TEXT NOT NULL, `food_items` TEXT NOT NULL, `portion` TEXT, `calories_kcal` INTEGER, `notes` TEXT, " +
+                "`recorded_source` TEXT NOT NULL, `entered_in_error` INTEGER NOT NULL, `recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, " +
+                "PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_nutrition_logs_patient_id_logged_at` ON `nutrition_logs` (`patient_id`, `logged_at`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `dietary_restrictions` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `restriction` TEXT NOT NULL, " +
+                "`category` TEXT NOT NULL, `notes` TEXT, `is_active` INTEGER NOT NULL, `recorded_source` TEXT NOT NULL, " +
+                "`recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_dietary_restrictions_patient_id_is_active` ON `dietary_restrictions` (`patient_id`, `is_active`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `hydration_logs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `logged_at` INTEGER NOT NULL, " +
+                "`fluid_type` TEXT NOT NULL, `amount_ml` REAL NOT NULL, `notes` TEXT, `recorded_source` TEXT NOT NULL, " +
+                "`entered_in_error` INTEGER NOT NULL, `recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, " +
+                "PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_hydration_logs_patient_id_logged_at` ON `hydration_logs` (`patient_id`, `logged_at`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `symptom_logs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `occurred_at` INTEGER NOT NULL, " +
+                "`symptom_type` TEXT NOT NULL, `severity` INTEGER NOT NULL, `severity_label` TEXT NOT NULL, `duration_min` INTEGER, " +
+                "`status` TEXT NOT NULL, `notes` TEXT, `recorded_source` TEXT NOT NULL, `entered_in_error` INTEGER NOT NULL, " +
+                "`recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_symptom_logs_patient_id_occurred_at` ON `symptom_logs` (`patient_id`, `occurred_at`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `physical_activity_logs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `logged_at` INTEGER NOT NULL, " +
+                "`category` TEXT NOT NULL, `activity_name` TEXT NOT NULL, `duration_min` INTEGER NOT NULL, `intensity` TEXT NOT NULL, " +
+                "`mobility_aid` TEXT, `pain_during` INTEGER, `notes` TEXT, `recorded_source` TEXT NOT NULL, `entered_in_error` INTEGER NOT NULL, " +
+                "`recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_physical_activity_logs_patient_id_logged_at` ON `physical_activity_logs` (`patient_id`, `logged_at`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `maternal_health_records` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `recorded_date` INTEGER NOT NULL, " +
+                "`phase` TEXT NOT NULL, `gestational_weeks` INTEGER, `gestational_days` INTEGER, `postpartum_days` INTEGER, " +
+                "`fundal_height_cm` REAL, `fetal_heart_rate_bpm` INTEGER, `fetal_movements` TEXT, `bleeding_level` TEXT, " +
+                "`blood_pressure_note` TEXT, `lactation_status` TEXT, `incision_status` TEXT, `notes` TEXT, " +
+                "`recorded_source` TEXT NOT NULL, `entered_in_error` INTEGER NOT NULL, `recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, " +
+                "PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_maternal_health_records_patient_id_recorded_date` ON `maternal_health_records` (`patient_id`, `recorded_date`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `mental_wellness_logs` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `logged_at` INTEGER NOT NULL, " +
+                "`mood_score` INTEGER NOT NULL, `mood_label` TEXT NOT NULL, `stress_level` INTEGER NOT NULL, `sleep_quality_rating` INTEGER, " +
+                "`triggers` TEXT, `coping_notes` TEXT, `journal_note` TEXT, `is_private` INTEGER NOT NULL, `recorded_source` TEXT NOT NULL, " +
+                "`entered_in_error` INTEGER NOT NULL, `recorded_at` INTEGER NOT NULL, `recorded_by` TEXT, " +
+                "PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_mental_wellness_logs_patient_id_logged_at` ON `mental_wellness_logs` (`patient_id`, `logged_at`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `care_plans` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`category` TEXT NOT NULL, `goals` TEXT NOT NULL, `instructions` TEXT, `status` TEXT NOT NULL, `authored_by` TEXT NOT NULL, " +
+                "`approved_by` TEXT, `approved_at` INTEGER, `start_date` INTEGER NOT NULL, `target_end_date` INTEGER, " +
+                "`follow_up_date` INTEGER, `review_notes` TEXT, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_care_plans_patient_id_status` ON `care_plans` (`patient_id`, `status`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `care_plan_tasks` (`id` TEXT NOT NULL, `care_plan_id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `frequency` TEXT, `due_date` INTEGER, `status` TEXT NOT NULL, `completed_at` INTEGER, " +
+                "`completed_by` TEXT, `notes` TEXT, `position` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                fk("care_plan_id", "care_plans") + ", " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_care_plan_tasks_care_plan_id` ON `care_plan_tasks` (`care_plan_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_care_plan_tasks_patient_id_due_date` ON `care_plan_tasks` (`patient_id`, `due_date`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)

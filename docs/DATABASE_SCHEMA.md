@@ -15,6 +15,8 @@ Room is the source of truth. It runs over SQLCipher, so the whole file is encryp
 | 9 | 10 | `ai_conversations`, `ai_messages`, `ai_analyses` |
 | 10 | 11 | `ai_analyses.lab_report_id`, `ai_analyses.sources`, `reference_cache` (public reference data, no patient data) |
 | 11 | 13 | `patients.photo_ref` (encrypted photo as `path\|sha256`) |
+| 12–17 | 14–I | AI document summaries, audit hash chain, provider-scoped consent, provider/cost per message, `record_chunks`, `medication_reminders`, `medication_dose_logs`, `patient_alert_prefs` |
+| 18 | Care expansion | Additive columns on `feeding_logs`, `sleep_logs`, `patient_medications`, `medication_reminders`, `medication_dose_logs`, `patient_alert_prefs`; new tables `active_sleep_timers`, `nutrition_logs`, `dietary_restrictions`, `hydration_logs`, `symptom_logs`, `physical_activity_logs`, `maternal_health_records`, `mental_wellness_logs`, `care_plans`, `care_plan_tasks` |
 
 ## Key relationships
 - `patients.clinic_id` → `clinics`. `patients.responsible_staff_id` → `staff_users`. Extra doctors are granted access through `staff_patient_access`.

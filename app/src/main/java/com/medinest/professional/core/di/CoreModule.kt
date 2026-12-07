@@ -66,6 +66,9 @@ object CoreModule {
     fun provideActivityDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.ActivityDao = db.activityDao()
 
     @Provides
+    fun provideCareExpansionDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.CareExpansionDao = db.careExpansionDao()
+
+    @Provides
     fun provideRecordChunkDao(db: MediNestDatabase): com.medinest.professional.core.database.dao.RecordChunkDao = db.recordChunkDao()
 
     @Provides

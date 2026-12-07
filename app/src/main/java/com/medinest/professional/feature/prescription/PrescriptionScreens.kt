@@ -71,11 +71,13 @@ fun MedicationsTab(openPrescription: (String) -> Unit, vm: PatientMedicationsVie
     val message by vm.message.collectAsStateWithLifecycle()
     var addExternal by remember { mutableStateOf(false) }
     var stopTarget by remember { mutableStateOf<PatientMedication?>(null) }
+    var refillConfigTarget by remember { mutableStateOf<PatientMedication?>(null) }
     var reconcile by remember { mutableStateOf(false) }
     LaunchedEffect(opened) { opened?.let { openPrescription(it); vm.consumeOpened() } }
     val sp = MediNestTheme.spacing
 
     message?.let { ErrorState(it) }
+    MedicationScheduleAndAdherenceSection(vm)
     Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
         if (vm.canPrescribe) MediNestButton(stringResource(R.string.new_prescription), { vm.newPrescription() }, icon = Icons.Filled.Add)
         if (vm.canRecordExternal) MediNestButton(stringResource(R.string.add_external_med), { addExternal = true }, kind = ButtonKind.Secondary)
@@ -99,7 +101,15 @@ fun MedicationsTab(openPrescription: (String) -> Unit, vm: PatientMedicationsVie
         LoadState.Loading -> SkeletonBlock()
         is LoadState.Error -> ErrorState(m.message)
         is LoadState.Ready -> if (m.value.isEmpty()) Text(stringResource(R.string.no_medications_recorded), color = MediNestTheme.scheme.onSurfaceVariant)
-        else m.value.forEach { med -> MedicationRow(med, canStop = vm.canPrescribe && med.status == MedicationStatus.ACTIVE) { stopTarget = med } }
+        else m.value.forEach { med ->
+            MedicationRow(
+                m = med,
+                canStop = vm.canPrescribe && med.status == MedicationStatus.ACTIVE,
+                canConfigureRefill = vm.canLogDose && med.status == MedicationStatus.ACTIVE,
+                onStop = { stopTarget = med },
+                onConfigureRefill = { refillConfigTarget = med },
+            )
+        }
     }
 
     if (vm.canViewPrescriptions) {
@@ -150,6 +160,13 @@ fun MedicationsTab(openPrescription: (String) -> Unit, vm: PatientMedicationsVie
             dismissButton = { TextButton(onClick = { stopTarget = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    refillConfigTarget?.let { med ->
+        ConfigureRefillDialog(
+            medication = med,
+            onDismiss = { refillConfigTarget = null },
+            onSubmit = { rem, thr, en -> vm.configureRefill(med.id, rem, thr, en) },
+        )
+    }
     if (reconcile) {
         val active = (meds as? LoadState.Ready)?.value.orEmpty().filter { it.status == MedicationStatus.ACTIVE }
         val stopReasons = remember { mutableStateMapOf<String, String>() }
@@ -184,7 +201,13 @@ fun MedicationsTab(openPrescription: (String) -> Unit, vm: PatientMedicationsVie
 }
 
 @Composable
-private fun MedicationRow(m: PatientMedication, canStop: Boolean, onStop: () -> Unit) {
+private fun MedicationRow(
+    m: PatientMedication,
+    canStop: Boolean,
+    canConfigureRefill: Boolean = false,
+    onStop: () -> Unit,
+    onConfigureRefill: () -> Unit = {},
+) {
     NeuCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -200,6 +223,13 @@ private fun MedicationRow(m: PatientMedication, canStop: Boolean, onStop: () -> 
                     ) + (m.lastReviewedAt?.let { " · " + stringResource(R.string.reviewed_on, DATE_TIME.format(it)) } ?: ""),
                     style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant,
                 )
+                if (m.refillAlertEnabled && m.remainingDoses != null) {
+                    Text(
+                        "${stringResource(R.string.remaining_doses_label)}: ${m.remainingDoses}",
+                        style = MediNestTheme.typography.labelSmall,
+                        color = if (m.needsRefill) MediNestTheme.colors.warning else MediNestTheme.scheme.onSurfaceVariant,
+                    )
+                }
                 m.stopReason?.let { Text(stringResource(R.string.stop_reason_label, it), style = MediNestTheme.typography.labelSmall) }
             }
             StatusChip(
@@ -207,7 +237,10 @@ private fun MedicationRow(m: PatientMedication, canStop: Boolean, onStop: () -> 
                 if (m.status == MedicationStatus.ACTIVE) ClinicalStatus.Healthy else ClinicalStatus.Info,
             )
         }
-        if (canStop) TextButton(onClick = onStop) { Text(stringResource(R.string.stop)) }
+        Row {
+            if (canConfigureRefill) TextButton(onClick = onConfigureRefill) { Text(stringResource(R.string.configure_refill)) }
+            if (canStop) TextButton(onClick = onStop) { Text(stringResource(R.string.stop)) }
+        }
     }
 }
 

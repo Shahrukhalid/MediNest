@@ -110,6 +110,10 @@ data class PatientMedicationEntity(
     @ColumnInfo(name = "recorded_by") val recordedBy: String?,
     @ColumnInfo(name = "last_reviewed_at") val lastReviewedAt: Long?,
     @ColumnInfo(name = "last_reviewed_by") val lastReviewedBy: String?,
+    @ColumnInfo(name = "remaining_doses") val remainingDoses: Int? = null,
+    @ColumnInfo(name = "refill_threshold") val refillThreshold: Int? = null,
+    @ColumnInfo(name = "refill_alert_enabled", defaultValue = "0") val refillAlertEnabled: Boolean = false,
+    @ColumnInfo(name = "last_refilled_at") val lastRefilledAt: Long? = null,
 )
 
 data class PrescriptionRow(

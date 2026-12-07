@@ -3,12 +3,16 @@ package com.medinest.professional.feature.pediatric
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.medinest.professional.core.data.ActivityRepository
 import com.medinest.professional.core.data.PediatricRepository
 import com.medinest.professional.core.designsystem.component.FormError
 import com.medinest.professional.core.designsystem.component.toFormError
+import com.medinest.professional.core.model.ActiveSleepTimer
+import com.medinest.professional.core.model.AlertPrefs
 import com.medinest.professional.core.model.BreastSide
 import com.medinest.professional.core.model.DigestionEvent
 import com.medinest.professional.core.model.DigestionLog
+import com.medinest.professional.core.model.EntrySource
 import com.medinest.professional.core.model.FeedType
 import com.medinest.professional.core.model.FeedingLog
 import com.medinest.professional.core.model.GrowthInput
@@ -18,6 +22,7 @@ import com.medinest.professional.core.model.MilestoneDomain
 import com.medinest.professional.core.model.Permission
 import com.medinest.professional.core.model.SleepKind
 import com.medinest.professional.core.model.SleepLog
+import com.medinest.professional.core.model.SleepQuality
 import com.medinest.professional.core.model.StoolConsistency
 import com.medinest.professional.core.model.Vaccination
 import com.medinest.professional.core.model.VaccineStatus
@@ -56,6 +61,7 @@ fun nowInput(): String = LocalDateTime.now().format(DATE_TIME_INPUT)
 @HiltViewModel
 class PediatricViewModel @Inject constructor(
     private val repo: PediatricRepository,
+    private val activityRepo: ActivityRepository,
     sessions: SessionManager,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -71,6 +77,10 @@ class PediatricViewModel @Inject constructor(
     val growth: StateFlow<LoadState<List<GrowthPoint>>> = repo.observeGrowth(patientId).load()
     val feeding: StateFlow<LoadState<List<FeedingLog>>> = repo.observeFeeding(patientId).load()
     val sleep: StateFlow<LoadState<List<SleepLog>>> = repo.observeSleep(patientId).load()
+    val sleepTimer: StateFlow<ActiveSleepTimer?> = repo.observeActiveSleepTimer(patientId)
+        .catch { emit(null) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val alertPrefs: StateFlow<AlertPrefs?> = activityRepo.prefs(patientId)
+        .catch { emit(null) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val digestion: StateFlow<LoadState<List<DigestionLog>>> = repo.observeDigestion(patientId).load()
     val vaccinations: StateFlow<LoadState<List<Vaccination>>> = repo.observeVaccinations(patientId).load()
     val milestones: StateFlow<LoadState<List<Milestone>>> = repo.observeMilestones(patientId).load()
@@ -81,11 +91,42 @@ class PediatricViewModel @Inject constructor(
 
     suspend fun addGrowth(input: GrowthInput) = attempt { repo.addGrowth(patientId, input) }
 
-    suspend fun addFeeding(at: String, type: FeedType, side: BreastSide?, duration: String, qty: String, notes: String) =
-        attempt { repo.addFeeding(patientId, parseDateTime("time", at), type, side, duration, qty, notes) }
+    suspend fun addFeeding(
+        at: String,
+        type: FeedType,
+        side: BreastSide?,
+        duration: String,
+        qty: String,
+        notes: String,
+        foodItem: String = "",
+        quantityUnit: String = "",
+        source: EntrySource = EntrySource.CAREGIVER,
+    ) = attempt { repo.addFeeding(patientId, parseDateTime("time", at), type, side, duration, qty, notes, foodItem, quantityUnit, source) }
 
-    suspend fun addSleep(start: String, end: String, kind: SleepKind, notes: String) =
-        attempt { repo.addSleep(patientId, parseDateTime("start", start), parseDateTime("end", end), kind, notes) }
+    suspend fun saveFeedingReminders(intervalMin: Int?, times: List<java.time.LocalTime>) = attempt {
+        val current = alertPrefs.value ?: AlertPrefs()
+        activityRepo.savePrefs(patientId, current.copy(muted = false, feedIntervalMin = intervalMin, feedingReminderTimes = times))
+    }
+
+    suspend fun addSleep(
+        start: String,
+        end: String,
+        kind: SleepKind,
+        notes: String,
+        wakeCount: Int? = null,
+        quality: SleepQuality? = null,
+        source: EntrySource = EntrySource.CAREGIVER,
+    ) = attempt { repo.addSleep(patientId, parseDateTime("start", start), parseDateTime("end", end), kind, notes, wakeCount, quality, source) }
+
+    fun startSleepTimer(kind: SleepKind, source: EntrySource = EntrySource.CAREGIVER) = viewModelScope.launch {
+        attempt { repo.startSleepTimer(patientId, kind, source) }
+    }
+
+    suspend fun stopSleepTimer(wakeCount: Int? = null, quality: SleepQuality? = null) = attempt {
+        repo.stopSleepTimer(patientId, wakeCount, quality)
+    }
+
+    fun cancelSleepTimer() = viewModelScope.launch { attempt { repo.cancelSleepTimer(patientId) } }
 
     suspend fun addDigestion(at: String, event: DigestionEvent, consistency: StoolConsistency?, color: String, notes: String) =
         attempt { repo.addDigestion(patientId, parseDateTime("time", at), event, consistency, color, notes) }

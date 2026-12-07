@@ -1,7 +1,9 @@
 package com.medinest.professional.core.data
 
+import com.medinest.professional.core.database.dao.CareExpansionDao
 import com.medinest.professional.core.database.dao.PatientDao
 import com.medinest.professional.core.database.dao.PediatricDao
+import com.medinest.professional.core.database.entity.ActiveSleepTimerEntity
 import com.medinest.professional.core.database.entity.DigestionLogEntity
 import com.medinest.professional.core.database.entity.FeedingLogEntity
 import com.medinest.professional.core.database.entity.GrowthMeasurementEntity
@@ -10,10 +12,12 @@ import com.medinest.professional.core.database.entity.PatientEntity
 import com.medinest.professional.core.database.entity.SleepLogEntity
 import com.medinest.professional.core.database.entity.VaccinationEntity
 import com.medinest.professional.core.model.AccessDeniedException
+import com.medinest.professional.core.model.ActiveSleepTimer
 import com.medinest.professional.core.model.BreastSide
 import com.medinest.professional.core.model.ConflictException
 import com.medinest.professional.core.model.DigestionEvent
 import com.medinest.professional.core.model.DigestionLog
+import com.medinest.professional.core.model.EntrySource
 import com.medinest.professional.core.model.FeedType
 import com.medinest.professional.core.model.FeedingLog
 import com.medinest.professional.core.model.GrowthIndicator
@@ -27,6 +31,7 @@ import com.medinest.professional.core.model.Session
 import com.medinest.professional.core.model.Sex
 import com.medinest.professional.core.model.SleepKind
 import com.medinest.professional.core.model.SleepLog
+import com.medinest.professional.core.model.SleepQuality
 import com.medinest.professional.core.model.StoolConsistency
 import com.medinest.professional.core.model.Vaccination
 import com.medinest.professional.core.model.VaccineStatus
@@ -60,6 +65,7 @@ class PediatricRepository @Inject constructor(
     private val audit: AuditLogger,
     private val tx: TransactionRunner,
     private val clock: Clock,
+    private val careDao: CareExpansionDao? = null,
 ) {
     private suspend fun requirePatient(patientId: String, vararg anyOf: Permission): Pair<Session, PatientEntity> {
         val s = sessions.current() ?: throw AccessDeniedException(anyOf.first())
@@ -132,35 +138,149 @@ class PediatricRepository @Inject constructor(
 
     fun observeFeeding(patientId: String): Flow<List<FeedingLog>> = flow {
         requireView(patientId)
-        emitAll(dao.observeFeeding(patientId).map { l -> l.map { FeedingLog(it.id, Instant.ofEpochMilli(it.fedAt), FeedType.valueOf(it.feedType), it.side?.let { s -> BreastSide.valueOf(s) }, it.durationMin, it.quantityMl, it.notes) } })
+        emitAll(dao.observeFeeding(patientId).map { l ->
+            l.map {
+                FeedingLog(
+                    it.id, Instant.ofEpochMilli(it.fedAt), FeedType.valueOf(it.feedType),
+                    it.side?.let { s -> BreastSide.valueOf(s) }, it.durationMin, it.quantityMl, it.notes,
+                    it.foodItem, it.quantityUnit,
+                    runCatching { EntrySource.valueOf(it.recordedSource) }.getOrDefault(EntrySource.CLINICIAN),
+                )
+            }
+        })
     }
 
-    suspend fun addFeeding(patientId: String, at: Instant, type: FeedType, side: BreastSide?, durationMin: String, quantityMl: String, notes: String) {
+    suspend fun addFeeding(
+        patientId: String,
+        at: Instant,
+        type: FeedType,
+        side: BreastSide?,
+        durationMin: String,
+        quantityMl: String,
+        notes: String,
+        foodItem: String = "",
+        quantityUnit: String = "",
+        source: EntrySource = EntrySource.CLINICIAN,
+    ) {
         val (s, _) = requireRecord(patientId)
         checkTime(at)
         val d = num(durationMin, "durationMin", 0.0..240.0)?.toInt()
-        val q = num(quantityMl, "quantityMl", 0.0..1000.0)
+        val q = num(quantityMl, "quantityMl", 0.0..2000.0)
+        val cleanFood = Validators.optionalText(foodItem, 120)
+        val cleanUnit = Validators.optionalText(quantityUnit, 24)
+        val cleanNotes = Validators.optionalText(notes, 300)
         if (type == FeedType.BREAST && d == null) throw ValidationException("durationMin", "Enter the feeding duration")
         if (type in setOf(FeedType.FORMULA, FeedType.EXPRESSED_BREAST_MILK, FeedType.WATER) && q == null) throw ValidationException("quantityMl", "Enter the quantity")
+        if (type == FeedType.SOLIDS && cleanFood == null && q == null && cleanNotes == null) {
+            throw ValidationException("foodItem", "Enter the food item or portion")
+        }
         tx.run {
-            dao.insertFeeding(FeedingLogEntity(UUID.randomUUID().toString(), patientId, at.toEpochMilli(), type.name, side?.takeIf { type == FeedType.BREAST }?.name, d, q, Validators.optionalText(notes, 300), false, clock.millis(), s.staffId))
+            dao.insertFeeding(
+                FeedingLogEntity(
+                    UUID.randomUUID().toString(), patientId, at.toEpochMilli(), type.name,
+                    side?.takeIf { type == FeedType.BREAST }?.name, d, q, cleanNotes, false,
+                    clock.millis(), s.staffId, cleanFood, cleanUnit, source.name,
+                ),
+            )
             log(s, "FEEDING_RECORDED", patientId)
         }
     }
 
     fun observeSleep(patientId: String): Flow<List<SleepLog>> = flow {
         requireView(patientId)
-        emitAll(dao.observeSleep(patientId).map { l -> l.map { SleepLog(it.id, Instant.ofEpochMilli(it.startAt), Instant.ofEpochMilli(it.endAt), SleepKind.valueOf(it.sleepKind), it.notes) } })
+        emitAll(dao.observeSleep(patientId).map { l ->
+            l.map {
+                SleepLog(
+                    it.id, Instant.ofEpochMilli(it.startAt), Instant.ofEpochMilli(it.endAt),
+                    SleepKind.valueOf(it.sleepKind), it.notes, it.wakeCount,
+                    it.quality?.let { q -> runCatching { SleepQuality.valueOf(q) }.getOrNull() },
+                    runCatching { EntrySource.valueOf(it.recordedSource) }.getOrDefault(EntrySource.CLINICIAN),
+                )
+            }
+        })
     }
 
-    suspend fun addSleep(patientId: String, start: Instant, end: Instant, kind: SleepKind, notes: String) {
+    suspend fun addSleep(
+        patientId: String,
+        start: Instant,
+        end: Instant,
+        kind: SleepKind,
+        notes: String,
+        wakeCount: Int? = null,
+        quality: SleepQuality? = null,
+        source: EntrySource = EntrySource.CLINICIAN,
+    ) {
         val (s, _) = requireRecord(patientId)
         checkTime(end, "end")
-        if (!end.isAfter(start)) throw ValidationException("end", "Wake-up must be after sleep start")
-        if (Duration.between(start, end).toHours() >= 24) throw ValidationException("end", "A single sleep cannot exceed 24 hours")
+        if (kind == SleepKind.WAKE_PERIOD) {
+            if (end.isBefore(start)) throw ValidationException("end", "End time cannot be before start")
+            if (Duration.between(start, end).toHours() >= 12) throw ValidationException("end", "Wake period cannot exceed 12 hours")
+        } else {
+            if (!end.isAfter(start)) throw ValidationException("end", "Wake-up must be after sleep start")
+            if (Duration.between(start, end).toHours() >= 24) throw ValidationException("end", "A single sleep cannot exceed 24 hours")
+        }
+        if (wakeCount != null && wakeCount !in 0..30) throw ValidationException("wakeCount", "Wake count must be 0–30")
         tx.run {
-            dao.insertSleep(SleepLogEntity(UUID.randomUUID().toString(), patientId, start.toEpochMilli(), end.toEpochMilli(), kind.name, Validators.optionalText(notes, 300), false, clock.millis(), s.staffId))
+            dao.insertSleep(
+                SleepLogEntity(
+                    UUID.randomUUID().toString(), patientId, start.toEpochMilli(), end.toEpochMilli(),
+                    kind.name, Validators.optionalText(notes, 300), false, clock.millis(), s.staffId,
+                    wakeCount, quality?.name, source.name,
+                ),
+            )
             log(s, "SLEEP_RECORDED", patientId)
+        }
+    }
+
+    fun observeActiveSleepTimer(patientId: String): Flow<ActiveSleepTimer?> = flow {
+        requireView(patientId)
+        val c = careDao ?: return@flow emit(null)
+        emitAll(c.observeSleepTimer(patientId).map { t ->
+            t?.let {
+                ActiveSleepTimer(
+                    it.patientId, SleepKind.valueOf(it.sleepKind), Instant.ofEpochMilli(it.startedAt),
+                    runCatching { EntrySource.valueOf(it.recordedSource) }.getOrDefault(EntrySource.CLINICIAN), it.notes,
+                )
+            }
+        })
+    }
+
+    suspend fun startSleepTimer(patientId: String, kind: SleepKind, source: EntrySource = EntrySource.CAREGIVER, notes: String = "") {
+        val (s, _) = requireRecord(patientId)
+        if (kind == SleepKind.WAKE_PERIOD) throw ValidationException("sleepKind", "Timer tracks nap or night sleep")
+        val c = careDao ?: throw ConflictException("Sleep timer unavailable")
+        tx.run {
+            c.upsertSleepTimer(ActiveSleepTimerEntity(patientId, kind.name, clock.millis(), source.name, Validators.optionalText(notes, 300), s.staffId))
+            log(s, "SLEEP_TIMER_STARTED", patientId)
+        }
+    }
+
+    suspend fun stopSleepTimer(patientId: String, wakeCount: Int? = null, quality: SleepQuality? = null) {
+        val (s, _) = requireRecord(patientId)
+        val c = careDao ?: throw ConflictException("Sleep timer unavailable")
+        val timer = c.getSleepTimer(patientId) ?: throw ConflictException("No active sleep timer")
+        val now = clock.millis()
+        val end = if (now > timer.startedAt) now else timer.startedAt + 60_000L
+        if (wakeCount != null && wakeCount !in 0..30) throw ValidationException("wakeCount", "Wake count must be 0–30")
+        tx.run {
+            dao.insertSleep(
+                SleepLogEntity(
+                    UUID.randomUUID().toString(), patientId, timer.startedAt, end,
+                    timer.sleepKind, timer.notes, false, now, s.staffId,
+                    wakeCount, quality?.name, timer.recordedSource,
+                ),
+            )
+            c.clearSleepTimer(patientId)
+            log(s, "SLEEP_RECORDED", patientId)
+        }
+    }
+
+    suspend fun cancelSleepTimer(patientId: String) {
+        val (s, _) = requireRecord(patientId)
+        val c = careDao ?: return
+        tx.run {
+            c.clearSleepTimer(patientId)
+            log(s, "SLEEP_TIMER_CANCELLED", patientId)
         }
     }
 

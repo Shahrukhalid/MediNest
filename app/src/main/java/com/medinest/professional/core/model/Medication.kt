@@ -60,7 +60,15 @@ data class PatientMedication(
     val stoppedOn: LocalDate?,
     val stopReason: String?,
     val lastReviewedAt: Instant?,
-)
+    val remainingDoses: Int? = null,
+    val refillThreshold: Int? = null,
+    val refillAlertEnabled: Boolean = false,
+    val lastRefilledAt: Instant? = null,
+) {
+    val needsRefill: Boolean
+        get() = status == MedicationStatus.ACTIVE && refillAlertEnabled && remainingDoses != null &&
+            refillThreshold != null && remainingDoses <= refillThreshold
+}
 
 enum class WarningKind { ALLERGY_DIRECT, ALLERGY_CLASS, ALLERGY_CROSS_REACTIVITY, DUPLICATE_THERAPY }
 
