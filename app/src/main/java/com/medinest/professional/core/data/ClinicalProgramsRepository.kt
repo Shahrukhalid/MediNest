@@ -156,6 +156,7 @@ class ClinicalProgramsRepository @Inject constructor(
         val p = patients.getById(existing.patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.WRITE_CLINICAL_NOTES)
         checkActive(p)
+        if (existing.approvedByDoctorId != null) throw ConflictException("Target is already approved")
         tx.run {
             dao.updateTarget(existing.copy(approvedByDoctorId = s.staffId, approvedAt = clock.millis()))
             audit.log(s.staffId, "CHRONIC_TARGET_APPROVED", "patient", existing.patientId)
@@ -184,6 +185,10 @@ class ClinicalProgramsRepository @Inject constructor(
     suspend fun logChronicMetric(patientId: String, input: ChronicMetricInput): String {
         val (s, p) = requirePatient(patientId, Permission.RECORD_VITALS, Permission.WRITE_CLINICAL_NOTES)
         checkActive(p)
+        input.targetId?.let { tid ->
+            val t = dao.getTarget(tid)
+            if (t == null || t.patientId != patientId || !t.active) throw ValidationException("targetId", "Target does not belong to this patient")
+        }
         val v1 = input.valueNum.trim().replace(',', '.').toDoubleOrNull()
             ?: throw ValidationException("valueNum", "Enter a valid number")
         if (v1 <= 0.0 || v1 > 2000.0) throw ValidationException("valueNum", "Value outside plausible clinical bounds")
@@ -372,6 +377,7 @@ class ClinicalProgramsRepository @Inject constructor(
         val e = dao.getReferral(referralId) ?: throw ConflictException("Referral not found")
         val p = patients.getById(e.patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.WRITE_CLINICAL_NOTES)
+        checkActive(p)
         tx.run {
             dao.updateReferral(
                 e.copy(
@@ -464,18 +470,20 @@ class ClinicalProgramsRepository @Inject constructor(
     }
 
     suspend fun advanceVisitStage(visitId: String, stage: ClinicVisitStage, triageAcuity: TriageAcuity? = null, triageNotes: String? = null) {
-        val minPerm = if (stage == ClinicVisitStage.DISCHARGED) Permission.WRITE_CLINICAL_NOTES else Permission.RECORD_VITALS
+        // Discharge needs a summary, so it only goes through dischargeVisit().
+        if (stage == ClinicVisitStage.DISCHARGED) throw ValidationException("stage", "Use discharge to close a visit")
+        val minPerm = Permission.RECORD_VITALS
         val s = sessions.require(minPerm)
         val v = dao.getVisit(visitId) ?: throw ConflictException("Visit not found")
         val p = patients.getById(v.patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p)) throw AccessDeniedException(minPerm)
+        if (v.stage == ClinicVisitStage.DISCHARGED.name) throw ConflictException("Visit is already discharged")
         tx.run {
             dao.updateVisit(
                 v.copy(
                     stage = stage.name,
                     triageAcuity = triageAcuity?.name ?: v.triageAcuity,
                     triageNotes = triageNotes?.let { Validators.optionalText(it, 500) } ?: v.triageNotes,
-                    dischargedAt = if (stage == ClinicVisitStage.DISCHARGED) clock.millis() else v.dischargedAt,
                 ),
             )
             audit.log(s.staffId, "CLINIC_VISIT_${stage.name}", "patient", v.patientId)
@@ -487,6 +495,7 @@ class ClinicalProgramsRepository @Inject constructor(
         val v = dao.getVisit(visitId) ?: throw ConflictException("Visit not found")
         val p = patients.getById(v.patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.WRITE_CLINICAL_NOTES)
+        if (v.stage == ClinicVisitStage.DISCHARGED.name) throw ConflictException("Visit is already discharged")
         tx.run {
             dao.updateVisit(
                 v.copy(
@@ -558,6 +567,7 @@ class ClinicalProgramsRepository @Inject constructor(
         val p = patients.getById(pl.patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.WRITE_CLINICAL_NOTES)
         checkActive(p)
+        if (pl.approvedByDoctorId != null || pl.status != RehabPlanStatus.DRAFT.name) throw ConflictException("Rehab plan is not awaiting approval")
         tx.run {
             dao.updateRehabPlan(pl.copy(approvedByDoctorId = s.staffId, approvedAt = clock.millis(), status = RehabPlanStatus.ACTIVE.name))
             audit.log(s.staffId, "REHAB_PLAN_APPROVED", "patient", pl.patientId)
@@ -569,6 +579,7 @@ class ClinicalProgramsRepository @Inject constructor(
         val pl = dao.getRehabPlan(planId) ?: throw ConflictException("Rehab plan not found")
         val p = patients.getById(pl.patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.WRITE_CLINICAL_NOTES)
+        checkActive(p)
         val sets = input.sets.trim().toIntOrNull()?.takeIf { it in 1..20 } ?: throw ValidationException("sets", "Enter 1–20 sets")
         val reps = input.reps.trim().toIntOrNull()?.takeIf { it in 1..200 } ?: throw ValidationException("reps", "Enter 1–200 reps")
         val dur = input.durationMin.trim().takeIf { it.isNotEmpty() }?.let { d ->
@@ -609,6 +620,8 @@ class ClinicalProgramsRepository @Inject constructor(
         val (s, p) = requirePatient(patientId, Permission.RECORD_VITALS, Permission.WRITE_CLINICAL_NOTES)
         checkActive(p)
         val pl = dao.getRehabPlan(input.planId) ?: throw ConflictException("Rehab plan not found")
+        if (pl.patientId != patientId) throw ValidationException("planId", "Rehab plan does not belong to this patient")
+        if (pl.status != RehabPlanStatus.ACTIVE.name && pl.approvedByDoctorId != null) throw ValidationException("planId", "Rehab plan is not active")
         if (pl.approvedByDoctorId == null) throw ValidationException("planId", "Clinician approval is required before logging sessions against this rehab plan")
         if (input.mobilityScore !in 0..10 || input.painScore !in 0..10) throw ValidationException("score", "Scores must be 0–10")
         val completed = input.completedExercises.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
