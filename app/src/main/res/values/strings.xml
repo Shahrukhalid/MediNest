@@ -24,8 +24,8 @@
     <string name="nav_settings">Settings</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_system">System default</string>
-    <string name="theme_light">Light</string>
-    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light glass</string>
+    <string name="theme_dark">Premium dark glass</string>
     <string name="dashboard_empty_title">No clinical data yet</string>
     <string name="dashboard_empty_body">Patient registration arrives in Phase 3. Statistics here are read from the local database only.</string>
     <string name="feature_pending_title">Not available yet</string>
@@ -639,7 +639,7 @@
     <string name="ai_how_help">How can I help you today?</string>
     <string name="accent_title">Color theme</string>
     <string name="accent_emerald">Emerald</string>
-    <string name="accent_ocean">Ocean</string>
+    <string name="accent_ocean">MediNest (Ocean)</string>
     <string name="accent_pink">Rose pink</string>
     <string name="accent_blue">Medical blue</string>
     <string name="accent_purple">Royal purple</string>

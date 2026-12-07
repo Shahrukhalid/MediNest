@@ -20,8 +20,8 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SegmentedButton
@@ -276,7 +276,7 @@ private fun kindLabel(k: ActivityKind) = when (k) {
 private fun AlertsDialog(initial: AlertPrefs, onSave: (AlertPrefs) -> Unit, onDismiss: () -> Unit) {
     var p by remember { mutableStateOf(initial.copy(muted = false)) }
     var off by remember { mutableStateOf(initial.muted) }
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.alerts_title)) },
         text = {
@@ -307,7 +307,7 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true, 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RemindersDialog(active: List<Pair<String, String>>, current: List<MedicationReminder>, onSet: (String, List<LocalTime>) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.reminders_title)) },
         text = {

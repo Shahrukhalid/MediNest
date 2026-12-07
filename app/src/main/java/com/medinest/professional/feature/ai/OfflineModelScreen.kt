@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -196,9 +196,9 @@ fun OfflineModelScreen(vm: OfflineModelViewModel = hiltViewModel()) {
                         }
                         Text(stringResource(if (choice.medical) R.string.offline_choice_medical else R.string.offline_general_warning, choice.licence), style = MediNestTheme.typography.labelSmall, color = if (choice.medical) MediNestTheme.scheme.onSurfaceVariant else MediNestTheme.scheme.error)
                         choice.presetUrl?.let { preset -> TextButton(onClick = { url = preset; sha = "" }) { Text(stringResource(R.string.offline_use_preset)) } }
-                        OutlinedTextField(url, { url = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.offline_url)) })
+                        com.medinest.professional.core.designsystem.component.GlassTextField(url, { url = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.offline_url)) })
                         Text(stringResource(R.string.offline_url_hint), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
-                        OutlinedTextField(sha, { sha = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.offline_sha)) })
+                        com.medinest.professional.core.designsystem.component.GlassTextField(sha, { sha = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.offline_sha)) })
                         PasswordField(stringResource(R.string.offline_token), token, { token = it })
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.offline_wifi_only), Modifier.weight(1f))

@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.AlertDialog
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -127,7 +127,7 @@ fun VitalsTab(ageYears: Int, vm: PatientClinicalViewModel = hiltViewModel()) {
     }
     if (recording) RecordVitalsDialog(onDismiss = { recording = false }, onSubmit = { inputs, at -> vm.recordVitals(inputs, at) })
     inError?.let { id ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { inError = null },
             title = { Text(stringResource(R.string.entered_in_error)) },
             text = { Text(stringResource(R.string.entered_in_error_body)) },

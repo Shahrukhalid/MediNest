@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -155,7 +155,7 @@ fun ByokProviderScreen(vm: ByokViewModel = hiltViewModel()) {
                     }
                     if (vm.providerId == AiProviders.CUSTOM) {
                         var url by remember(ui.endpoint) { mutableStateOf(ui.endpoint.orEmpty()) }
-                        OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.byok_endpoint)) })
+                        com.medinest.professional.core.designsystem.component.GlassTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.byok_endpoint)) })
                         Text(stringResource(R.string.byok_endpoint_hint), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
                         MediNestButton(stringResource(R.string.save), { vm.saveEndpoint(url) }, kind = ButtonKind.Secondary, enabled = url.isNotBlank() && !ui.busy)
                     }
@@ -187,7 +187,7 @@ fun ByokProviderScreen(vm: ByokViewModel = hiltViewModel()) {
                     }
                     if (ui.busy) com.medinest.professional.core.designsystem.component.SkeletonBlock()
                     if (ui.models.isNotEmpty()) {
-                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.byok_search)) })
+                        com.medinest.professional.core.designsystem.component.GlassTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.byok_search)) })
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("free", "images", "tools", "json").forEach { f ->
                                 FilterChip(f in filters, { filters = if (f in filters) filters - f else filters + f }, { Text(f) })

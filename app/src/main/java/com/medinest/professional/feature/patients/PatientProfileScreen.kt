@@ -1,5 +1,7 @@
 package com.medinest.professional.feature.patients
 
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.togetherWith
@@ -17,8 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.Tab
 import androidx.compose.material3.ScrollableTabRow
 import com.medinest.professional.feature.consultation.ConsultationsTab
@@ -72,7 +74,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
     var accessDialog by remember { mutableStateOf(false) }
     var archiveDialog by remember { mutableStateOf(false) }
     if (accessDialog) AccessDialog(viewModel) { accessDialog = false }
-    if (archiveDialog) AlertDialog(
+    if (archiveDialog) GlassAlertDialog(
         onDismissRequest = { archiveDialog = false },
         title = { Text(stringResource(R.string.archive_patient)) },
         text = { Text(stringResource(R.string.archive_confirm)) },
@@ -100,17 +102,27 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         StatusChip(m, ClinicalStatus.Healthy)
                         TextButton(onClick = viewModel::dismissInfo) { Text(stringResource(R.string.dismiss)) }
                     }
+                    // Main actions stay one tap away; the rest live in a glass bottom sheet.
+                    val manageAccess by viewModel.canManageAccess.collectAsStateWithLifecycle()
+                    var moreSheet by remember { mutableStateOf(false) }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+                        if (viewModel.canUseAi) MediNestButton(stringResource(R.string.ask_ai), { openAssistant(pt.id) }, kind = ButtonKind.Ai, icon = androidx.compose.material.icons.Icons.Filled.Star)
                         if (viewModel.canEdit) MediNestButton(stringResource(R.string.edit_patient), { onEdit(pt.id) }, kind = ButtonKind.Secondary)
-                        if (viewModel.canViewClinical || viewModel.canRecordAllergy) MediNestButton(stringResource(R.string.open_trends), { openTrends(pt.id) }, kind = ButtonKind.Secondary)
-                        if (viewModel.canUseAi) MediNestButton(stringResource(R.string.ask_ai), { openAssistant(pt.id) }, kind = ButtonKind.Secondary)
-                        val manageAccess by viewModel.canManageAccess.collectAsStateWithLifecycle()
-                        if (manageAccess) MediNestButton(stringResource(R.string.manage_access), { accessDialog = true }, kind = ButtonKind.Secondary)
-                        if (viewModel.canArchive) MediNestButton(stringResource(R.string.archive_patient), { archiveDialog = true }, kind = ButtonKind.Critical)
-                        if (viewModel.canExportFhir) MediNestButton(stringResource(R.string.print_history), {
+                        MediNestButton(stringResource(R.string.nav_more), { moreSheet = true }, kind = ButtonKind.Secondary, icon = androidx.compose.material.icons.Icons.Filled.MoreVert)
+                    }
+                    if (moreSheet) com.medinest.professional.core.designsystem.component.GlassBottomSheet({ moreSheet = false }) {
+                        @Composable
+                        fun SheetRow(label: String, critical: Boolean = false, onClick: () -> Unit) = TextButton(
+                            onClick = { moreSheet = false; onClick() }, modifier = Modifier.fillMaxWidth(),
+                        ) { Text(label, Modifier.fillMaxWidth(), color = if (critical) MediNestTheme.colors.critical else MediNestTheme.scheme.onSurface, style = MediNestTheme.typography.titleSmall) }
+                        Text(pt.fullName, style = MediNestTheme.typography.titleLarge, modifier = Modifier.padding(bottom = sp.sm))
+                        if (viewModel.canViewClinical || viewModel.canRecordAllergy) SheetRow(stringResource(R.string.open_trends)) { openTrends(pt.id) }
+                        if (manageAccess) SheetRow(stringResource(R.string.manage_access)) { accessDialog = true }
+                        if (viewModel.canExportFhir) SheetRow(stringResource(R.string.print_history)) {
                             viewModel.printHistory { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "MediNest history ${pt.displayId}", lines) }
-                        }, kind = ButtonKind.Secondary)
-                        if (viewModel.canExportFhir) MediNestButton(stringResource(R.string.export_fhir), { fhirLauncher.launch("patient-${pt.displayId}-fhir.json") }, kind = ButtonKind.Secondary)
+                        }
+                        if (viewModel.canExportFhir) SheetRow(stringResource(R.string.export_fhir)) { fhirLauncher.launch("patient-${pt.displayId}-fhir.json") }
+                        if (viewModel.canArchive) SheetRow(stringResource(R.string.archive_patient), critical = true) { archiveDialog = true }
                     }
                     Tabs(pt, viewModel, openEncounter, openPrescription, openDocument, openLab, bookAppointment, openAppointment, openDailyReport)
                 }
@@ -313,7 +325,7 @@ private fun Clinical(vm: PatientProfileViewModel) {
         var substance by remember { mutableStateOf("") }
         var reaction by remember { mutableStateOf("") }
         var severity by remember { mutableStateOf(AllergySeverity.UNKNOWN) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { addAllergy = false },
             title = { Text(stringResource(R.string.add_allergy)) },
             text = {
@@ -332,7 +344,7 @@ private fun Clinical(vm: PatientProfileViewModel) {
     if (addCondition) {
         var name by remember { mutableStateOf("") }
         var notes by remember { mutableStateOf("") }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { addCondition = false },
             title = { Text(stringResource(R.string.add_condition)) },
             text = {
@@ -346,7 +358,7 @@ private fun Clinical(vm: PatientProfileViewModel) {
         )
     }
     confirmInactivate?.let { id ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { confirmInactivate = null },
             title = { Text(stringResource(R.string.mark_inactive)) },
             text = { Text(stringResource(R.string.mark_inactive_body)) },
@@ -405,7 +417,7 @@ private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, H
 private fun AccessDialog(vm: PatientProfileViewModel, onDismiss: () -> Unit) {
     val grants by vm.grants.collectAsStateWithLifecycle()
     val doctors by vm.doctors.collectAsStateWithLifecycle()
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.manage_access)) },
         text = {

@@ -2,7 +2,7 @@ package com.medinest.professional.core.designsystem.component
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.AlertDialog
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,7 +93,7 @@ private fun DatePickerSheet(initial: LocalDate?, onPicked: (LocalDate) -> Unit, 
 private fun TimePickerSheet(initial: LocalTime?, onPicked: (LocalTime) -> Unit, onDismiss: () -> Unit) {
     val now = initial ?: LocalTime.now()
     val state = rememberTimePickerState(now.hour, now.minute, is24Hour = true)
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = { onPicked(LocalTime.of(state.hour, state.minute)); onDismiss() }) { Text(stringResource(R.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

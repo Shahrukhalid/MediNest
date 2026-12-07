@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -198,7 +198,7 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
         st.error?.let { ErrorState(it) }
         st.info?.let { StatusChip(it, ClinicalStatus.Info) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.ai_ask)) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+            com.medinest.professional.core.designsystem.component.GlassTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.ai_ask)) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
             androidx.compose.material3.FilledIconButton(
                 onClick = { vm.send(input); input = "" }, enabled = !st.busy && input.isNotBlank(),
                 modifier = Modifier.padding(start = 8.dp).size(52.dp),
@@ -214,7 +214,7 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
     }
 
     st.preview?.let { p ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = vm::dismiss,
             title = { Text(stringResource(R.string.ai_preview)) },
             text = {
@@ -229,7 +229,7 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
     }
     if (consentDialog) {
         var notes by remember { mutableStateOf("") }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { consentDialog = false },
             title = { Text(stringResource(R.string.ai_record_consent)) },
             text = {

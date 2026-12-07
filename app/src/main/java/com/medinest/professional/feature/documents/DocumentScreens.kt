@@ -22,8 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import com.medinest.professional.core.designsystem.component.GlassAlertDialog
+import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -137,7 +137,7 @@ fun DocumentsTab(openDocument: (String) -> Unit, openLab: (String) -> Unit, vm: 
 
     if (vm.canView) {
         SectionHeading(stringResource(R.string.documents))
-        OutlinedTextField(filter.query, { q -> vm.setFilter { copy(query = q) } }, Modifier.fillMaxWidth(),
+        com.medinest.professional.core.designsystem.component.GlassTextField(filter.query, { q -> vm.setFilter { copy(query = q) } }, Modifier.fillMaxWidth(),
             placeholder = { Text(stringResource(R.string.search_documents)) }, singleLine = true, shape = MediNestTheme.shapes.extraLarge)
         CategoryChips(filter.category, allowNone = true) { c -> vm.setFilter { copy(category = c) } }
         when (val d = docs) {
@@ -171,7 +171,7 @@ fun DocumentsTab(openDocument: (String) -> Unit, openLab: (String) -> Unit, vm: 
         var notes by remember(uri) { mutableStateOf("") }
         var error by remember(uri) { mutableStateOf<String?>(null) }
         var saving by remember(uri) { mutableStateOf(false) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { if (!saving) { picked = null; vm.clearCamera() } },
             title = { Text(stringResource(R.string.upload_document)) },
             text = {
@@ -204,7 +204,7 @@ fun DocumentsTab(openDocument: (String) -> Unit, openLab: (String) -> Unit, vm: 
         var lab by remember { mutableStateOf("") }
         var category by remember { mutableStateOf<DocumentCategory?>(DocumentCategory.LAB_BLOOD) }
         var error by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { newLab = false },
             title = { Text(stringResource(R.string.new_lab_report)) },
             text = {
