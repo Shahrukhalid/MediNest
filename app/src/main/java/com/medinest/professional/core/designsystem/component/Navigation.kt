@@ -266,8 +266,12 @@ fun AssistBubble(
                 exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.7f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (onRight) 1f else 0f, 1f)),
             ) {
                 Column(
-                    Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), elevated = true)
-                        .background(MediNestTheme.scheme.surface.copy(alpha = 0.55f))
+                    // Nearly opaque: a translucent panel let the screen behind read through the suggestions.
+                    Modifier.fillMaxWidth()
+                        .shadow(18.dp, RoundedCornerShape(24.dp), ambientColor = MediNestTheme.colors.glassShadow, spotColor = MediNestTheme.colors.glassShadow)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MediNestTheme.scheme.surface.copy(alpha = 0.97f))
+                        .border(1.dp, MediNestTheme.scheme.primary.copy(alpha = 0.18f), RoundedCornerShape(24.dp))
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
