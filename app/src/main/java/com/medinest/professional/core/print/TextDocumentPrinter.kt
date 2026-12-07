@@ -62,6 +62,7 @@ internal class TextPrintAdapter(private val context: Context, private val blocks
             Paint().apply { textSize = 11f; typeface = com.medinest.professional.core.designsystem.theme.BrandTypeface.regular(context); isAntiAlias = true },
             Paint().apply { textSize = 12.5f; typeface = com.medinest.professional.core.designsystem.theme.BrandTypeface.bold(context); isAntiAlias = true },
             Paint().apply { textSize = 18f; typeface = com.medinest.professional.core.designsystem.theme.BrandTypeface.bold(context); isAntiAlias = true },
+            Paint().apply { textSize = 9.5f; color = android.graphics.Color.DKGRAY; typeface = com.medinest.professional.core.designsystem.theme.BrandTypeface.regular(context); isAntiAlias = true },
         )
         var pageNo = 1
         var page = doc.startPage(pageNo)
@@ -80,7 +81,7 @@ internal class TextPrintAdapter(private val context: Context, private val blocks
                 continue
             }
             val (text, style) = (block as PrintBlock.Text).let { it.text to it.style }
-            val p = paints[style]
+            val p = paints.getOrElse(style) { paints[0] }
             if (style == 1 || style == 2) y += 8f
             for (line in wrap(text, p, width)) {
                 if (y + p.textSize > bottom) {

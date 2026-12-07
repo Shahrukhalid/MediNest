@@ -59,8 +59,14 @@ class BackupViewModel @Inject constructor(
     fun validate(password: String, confirm: String?): String? =
         BackupCrypto.validatePassword(password.toCharArray()) ?: if (confirm != null && confirm != password) "Passwords do not match" else null
 
-    fun hold(password: String) { pending = password.toCharArray() }
+    fun hold(password: String) { pending?.fill('\u0000'); pending = password.toCharArray() }
     fun dismiss() = _ui.update { it.copy(error = null, info = null) }
+
+    override fun onCleared() {
+        pending?.fill('\u0000')
+        pending = null
+        super.onCleared()
+    }
 
     private fun run(label: String, block: suspend () -> Unit) = viewModelScope.launch {
         _ui.update { it.copy(busy = label, error = null, info = null) }

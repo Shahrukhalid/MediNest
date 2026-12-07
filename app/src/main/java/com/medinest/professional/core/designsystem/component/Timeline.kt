@@ -79,7 +79,11 @@ fun MedicationTimeline(spans: List<TimelineSpan>, today: LocalDate, modifier: Mo
                             .semantics { contentDescription = "${s.label}: ${SHORT.format(s.start)} to ${s.end?.let(SHORT::format) ?: "now"}" },
                     )
                 }
-                AnimatedVisibility(open == i, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                AnimatedVisibility(
+                    open == i,
+                    enter = if (reduced) fadeIn(tween(0)) else fadeIn() + expandVertically(),
+                    exit = if (reduced) fadeOut(tween(0)) else fadeOut() + shrinkVertically(),
+                ) {
                     Text(
                         "${SHORT.format(s.start)} → ${s.end?.let(SHORT::format) ?: "ongoing"} · ${ChronoUnit.DAYS.between(s.start, endDay)} days",
                         style = MediNestTheme.typography.labelMedium, color = MediNestTheme.scheme.onSurfaceVariant,

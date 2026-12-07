@@ -20,7 +20,7 @@ private const val FEED = """
     UNION ALL SELECT 'DOCUMENT', id, patient_id, title, category, uploaded_at FROM medical_documents WHERE patient_id IN (:ids) AND is_archived = 0
     UNION ALL SELECT 'AI', id, patient_id, kind, status, created_at FROM ai_analyses WHERE patient_id IN (:ids)
     UNION ALL SELECT 'APPOINTMENT', id, patient_id, title, status, start_utc FROM appointments WHERE patient_id IN (:ids)
-    UNION ALL SELECT 'FEED', id, patient_id, feed_type, COALESCE(food_item, CAST(quantity_ml AS TEXT)), fed_at FROM feeding_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
+    UNION ALL SELECT 'FEED', id, patient_id, feed_type, CASE WHEN feed_type = 'SOLIDS' AND food_item IS NOT NULL AND TRIM(food_item) != '' THEN food_item ELSE CAST(quantity_ml AS TEXT) END, fed_at FROM feeding_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
     UNION ALL SELECT 'SLEEP', id, patient_id, sleep_kind, CAST((end_at - start_at) / 60000 AS TEXT), start_at FROM sleep_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
     UNION ALL SELECT 'DIGESTION', id, patient_id, event_kind, NULL, occurred_at FROM digestion_logs WHERE patient_id IN (:ids) AND entered_in_error = 0
     UNION ALL SELECT 'VACCINE', id, patient_id, vaccine_name, status, recorded_at FROM vaccinations WHERE patient_id IN (:ids)
@@ -61,6 +61,12 @@ interface ActivityDao {
 
     @Query("SELECT * FROM medication_reminders WHERE id = :id") suspend fun reminder(id: String): MedicationReminderEntity?
     @Query("SELECT * FROM medication_reminders WHERE active = 1") suspend fun activeReminders(): List<MedicationReminderEntity>
+    @Query("SELECT id FROM medication_reminders WHERE patient_medication_id = :medicationId AND active = 1")
+    suspend fun activeReminderIdsForMedication(medicationId: String): List<String>
+    @Query("UPDATE medication_reminders SET active = 0 WHERE patient_medication_id = :medicationId AND active = 1")
+    suspend fun deactivateRemindersForMedication(medicationId: String)
+    @Query("SELECT * FROM medication_dose_logs WHERE outcome = 'SNOOZED' AND snoozed_until IS NOT NULL AND snoozed_until > :now")
+    suspend fun pendingSnoozes(now: Long): List<MedicationDoseLogEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertReminder(r: MedicationReminderEntity)
 
     @Query("SELECT * FROM medication_dose_logs WHERE patient_id = :patientId AND scheduled_at >= :from")

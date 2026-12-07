@@ -206,12 +206,12 @@ object ReminderSchedule {
             .first { it.isAfter(now) }
     }
 
-    /** Next reminder time strictly after [now] respecting recurring schedule rules (looks ahead up to 60 days). */
+    /** Next reminder time strictly after [now] respecting recurring schedule rules (looks ahead up to 95 days). */
     fun next(r: MedicationReminder, now: Instant, zone: ZoneId): Instant? {
         if (!r.active || r.times.isEmpty()) return null
         val today = now.atZone(zone).toLocalDate()
         val sortedTimes = r.times.sorted()
-        for (offset in 0L..60L) {
+        for (offset in 0L..95L) {
             val d = today.plusDays(offset)
             if (!matchesDay(r, d)) continue
             for (t in sortedTimes) {

@@ -128,9 +128,11 @@ fun DailyReportScreen(vm: DailyReportViewModel = hiltViewModel()) {
         Text(stringResource(if (vm.patientId != null) R.string.daily_report_patient else R.string.daily_report_clinic), style = MediNestTheme.clinicalType.pageTitle)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.shift(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous_day)) }
+            val reduced = MediNestTheme.reducedMotion
             AnimatedContent(day, Modifier.weight(1f), transitionSpec = {
                 val dir = if (targetState > initialState) 1 else -1
-                (slideInHorizontally { it / 3 * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 * dir } + fadeOut())
+                if (reduced) androidx.compose.animation.ContentTransform(fadeIn(androidx.compose.animation.core.tween(0)), fadeOut(androidx.compose.animation.core.tween(0)))
+                else (slideInHorizontally { it / 3 * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 * dir } + fadeOut())
             }, label = "day") { d -> Text(DAY.format(d), style = MediNestTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
             IconButton(onClick = { vm.shift(1) }, enabled = day.isBefore(LocalDate.now())) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_day)) }
         }

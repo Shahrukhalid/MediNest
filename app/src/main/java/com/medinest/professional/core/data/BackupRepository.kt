@@ -44,6 +44,8 @@ object BackupManifest {
     const val NAME = "manifest.json"
     const val DATABASE = "database.sqlite"
     const val DOCS = "documents/"
+    const val PHOTOS = "photos/"
+    const val LOGOS = "logos/"
 
     data class Entry(val name: String, val sha256: String, val size: Long)
 
@@ -65,7 +67,8 @@ object BackupManifest {
         if (BackupManifest.DATABASE !in listed) throw BackupCorruptedException("database missing")
         if (listed.keys != actual.keys) throw BackupCorruptedException("file list does not match the manifest")
         listed.forEach { (name, e) -> if (actual[name] != e) throw BackupCorruptedException("$name failed its integrity check") }
-        return BackupSummary(Instant.parse(m.getString("createdAt")), dbVersion, m.optInt("patients"), listed.keys.count { it.startsWith(DOCS) })
+        val createdAt = runCatching { Instant.parse(m.getString("createdAt")) }.getOrElse { throw BackupCorruptedException("invalid createdAt") }
+        return BackupSummary(createdAt, dbVersion, m.optInt("patients"), listed.keys.count { it.startsWith(DOCS) })
     }
 }
 
@@ -134,6 +137,16 @@ class BackupRepository(
 
             val entries = mutableListOf<BackupManifest.Entry>()
             val refs = documents.backupRefs()
+            val mediaPairs = helper(plain, "", version).use { h ->
+                val db = h.readableDatabase
+                val photos = db.query("SELECT id, photo_ref FROM patients WHERE photo_ref IS NOT NULL").use { c ->
+                    buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) }
+                }
+                val logos = db.query("SELECT id, logo_path FROM clinics WHERE logo_path IS NOT NULL").use { c ->
+                    buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) }
+                }
+                photos to logos
+            }
             val createdAt = Instant.now(clock)
             ZipOutputStream(BackupCrypto.encrypt(out, password, iterations)).use { zip ->
                 zip.putNextEntry(ZipEntry(BackupManifest.DATABASE))
@@ -142,6 +155,20 @@ class BackupRepository(
                 for (r in refs) {
                     val bytes = store.read(r.storagePath, r.sha256) // verifies the original against its recorded hash
                     val name = BackupManifest.DOCS + r.id
+                    zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
+                    entries += BackupManifest.Entry(name, FileCipher.sha256Hex(bytes), bytes.size.toLong())
+                }
+                for ((pid, ref) in mediaPairs.first) {
+                    val (path, sha) = MediaRef.decode(ref) ?: continue
+                    val bytes = runCatching { store.read(path, sha) }.getOrNull() ?: continue
+                    val name = BackupManifest.PHOTOS + pid
+                    zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
+                    entries += BackupManifest.Entry(name, FileCipher.sha256Hex(bytes), bytes.size.toLong())
+                }
+                for ((cid, ref) in mediaPairs.second) {
+                    val (path, sha) = MediaRef.decode(ref) ?: continue
+                    val bytes = runCatching { store.read(path, sha) }.getOrNull() ?: continue
+                    val name = BackupManifest.LOGOS + cid
                     zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
                     entries += BackupManifest.Entry(name, FileCipher.sha256Hex(bytes), bytes.size.toLong())
                 }
@@ -181,6 +208,8 @@ class BackupRepository(
                     val target = when {
                         name == BackupManifest.DATABASE -> File(dir, "plain.db")
                         name.startsWith(BackupManifest.DOCS) && name.length > BackupManifest.DOCS.length -> File(dir, "doc-" + UUID.nameUUIDFromBytes(name.toByteArray()))
+                        name.startsWith(BackupManifest.PHOTOS) && name.length > BackupManifest.PHOTOS.length -> File(dir, "photo-" + UUID.nameUUIDFromBytes(name.toByteArray()))
+                        name.startsWith(BackupManifest.LOGOS) && name.length > BackupManifest.LOGOS.length -> File(dir, "logo-" + UUID.nameUUIDFromBytes(name.toByteArray()))
                         else -> throw BackupCorruptedException("unexpected entry $name")
                     }
                     val h = HashingCopy(); target.outputStream().use { h.copy(zip, it) }
@@ -205,6 +234,24 @@ class BackupRepository(
                     newPaths += stored.path
                     if (stored.sha256 != sha) throw BackupCorruptedException("document $id does not match its record")
                     db.execSQL("UPDATE medical_documents SET storage_path = ? WHERE id = ?", arrayOf(stored.path, id))
+                }
+                actual.keys.filter { it.startsWith(BackupManifest.PHOTOS) }.forEach { name ->
+                    val pid = name.removePrefix(BackupManifest.PHOTOS)
+                    val f = File(dir, "photo-" + UUID.nameUUIDFromBytes(name.toByteArray()))
+                    if (f.exists()) {
+                        val stored = f.inputStream().use { store.save(it, Long.MAX_VALUE) }
+                        newPaths += stored.path
+                        db.execSQL("UPDATE patients SET photo_ref = ? WHERE id = ?", arrayOf(MediaRef.encode(stored.path, stored.sha256), pid))
+                    }
+                }
+                actual.keys.filter { it.startsWith(BackupManifest.LOGOS) }.forEach { name ->
+                    val cid = name.removePrefix(BackupManifest.LOGOS)
+                    val f = File(dir, "logo-" + UUID.nameUUIDFromBytes(name.toByteArray()))
+                    if (f.exists()) {
+                        val stored = f.inputStream().use { store.save(it, Long.MAX_VALUE) }
+                        newPaths += stored.path
+                        db.execSQL("UPDATE clinics SET logo_path = ? WHERE id = ?", arrayOf(MediaRef.encode(stored.path, stored.sha256), cid))
+                    }
                 }
                 val auditId = UUID.randomUUID().toString()
                 val at = clock.millis()

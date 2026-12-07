@@ -98,8 +98,12 @@ fun GlassTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, mo
         Row(Modifier.fillMaxSize()) {
             items.forEachIndexed { i, item ->
                 val on = i == selected
-                val tint by animateColorAsState(if (on) MediNestTheme.scheme.primary else MediNestTheme.scheme.onSurfaceVariant, label = "tabTint")
-                val scale by animateFloatAsState(if (on && !reduced) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "tabScale")
+                val tint by animateColorAsState(
+                    if (on) MediNestTheme.scheme.primary else MediNestTheme.scheme.onSurfaceVariant,
+                    if (reduced) tween(0) else tween(200),
+                    label = "tabTint",
+                )
+                val scale by animateFloatAsState(if (on && !reduced) 1.12f else 1f, if (reduced) tween(0) else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "tabScale")
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
                         .clip(RoundedCornerShape(24.dp))
@@ -121,7 +125,8 @@ data class SpeedDialAction(val label: String, val icon: ImageVector, val onClick
 /** Dimmed layer behind an open menu; tapping it closes the menu. */
 @Composable
 fun MenuScrim(visible: Boolean, onDismiss: () -> Unit) {
-    AnimatedVisibility(visible, enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
+    val reduced = MediNestTheme.reducedMotion
+    AnimatedVisibility(visible, enter = fadeIn(tween(if (reduced) 0 else 220)), exit = fadeOut(tween(if (reduced) 0 else 180))) {
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (MediNestTheme.isDark) 0.45f else 0.22f))
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close menu", onClick = onDismiss),
@@ -144,7 +149,7 @@ fun SpeedDial(open: Boolean, onToggle: () -> Unit, actions: List<SpeedDialAction
                 open,
                 enter = if (reduced) fadeIn(tween(0)) else
                     fadeIn(tween(200, delay)) + slideInVertically(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium)) { it / 2 } + scaleIn(tween(260, delay), initialScale = 0.85f),
-                exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.9f) + slideOutVertically(tween(150)) { it / 3 },
+                exit = if (reduced) fadeOut(tween(0)) else fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.9f) + slideOutVertically(tween(150)) { it / 3 },
             ) {
                 val interaction = remember { MutableInteractionSource() }
                 Row(
@@ -264,7 +269,7 @@ fun AssistBubble(
                 expanded,
                 enter = if (reduced) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium), initialScale = 0.6f,
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (onRight) 1f else 0f, 1f)),
-                exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.7f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (onRight) 1f else 0f, 1f)),
+                exit = if (reduced) fadeOut(tween(0)) else fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.7f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (onRight) 1f else 0f, 1f)),
             ) {
                 Column(
                     // Nearly opaque: a translucent panel let the screen behind read through the suggestions.
@@ -349,10 +354,11 @@ fun AssistBubble(
 
 @Composable
 private fun PeekLabel(text: String, visible: Boolean) {
+    val reduced = MediNestTheme.reducedMotion
     AnimatedVisibility(
         visible,
-        enter = fadeIn() + androidx.compose.animation.expandHorizontally(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)),
-        exit = fadeOut() + androidx.compose.animation.shrinkHorizontally(),
+        enter = if (reduced) fadeIn(tween(0)) else fadeIn() + androidx.compose.animation.expandHorizontally(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)),
+        exit = if (reduced) fadeOut(tween(0)) else fadeOut() + androidx.compose.animation.shrinkHorizontally(),
     ) {
         Text(
             text,
