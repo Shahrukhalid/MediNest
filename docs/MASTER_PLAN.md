@@ -33,7 +33,8 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Toolchain | Kotlin 2.3, KSP 2.3, Hilt 2.58, Room 2.7 (needed for on-device AI) | ✅ | #23 |
 | G (part 3) | Lighter offline model (Gemma 4 E2B) for 6–8 GB phones; per-model device check and recommendation | ✅ | #24 |
 | Toolchain 2 | AGP 9.5 (built-in Kotlin), Gradle 9.6, Kotlin 2.4, Hilt 2.60.1, LiteRT-LM 0.20.1 | ✅ | #25 |
-| H | On-device search in patient records: EmbeddingGemma 2 (meaning) with keyword fallback, passages cited as [P1]…, used only with the on-device model | ✅ awaiting merge | #26 |
+| H | On-device search in patient records: EmbeddingGemma 2 (meaning) with keyword fallback, passages cited as [P1]…, used only with the on-device model | ✅ | #26 |
+| Design | One glassmorphism language for the whole app: glass cards, panels, tiles and bars over a calm colour-lit backdrop; accent glass hero; tinted glass primary button; quiet AI indicator (no rainbow glow) | ✅ awaiting merge | #27 |
 | G (part 4) | Speed and load checks on real phones (needs devices) | ⏳ | — |
 
 **Progress: 13 of 13 phases.** The remaining items are listed under "Known gaps". The remaining three include the heaviest security work (database encryption, backup and restore).
@@ -49,7 +50,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | OkHttp networking | ✅ | AI proxy only |
 | Charts | ✅ | Custom Compose Canvas instead of Vico (no version risk) |
 | Lottie Compose | ⏳ | Not added: all motion uses Compose animation APIs, which avoids a dependency and a hand-authored animation file |
-| Glass / neumorphic / brutalist design, brand colours, semantic colours | ✅ | Matched to your reference images |
+| Glassmorphism design (single style language since #27), brand colours, semantic colours | ✅ | Replaced the earlier glass / neumorphic / brutalist mix |
 | Light / dark / system themes, centralized tokens, typography roles | ✅ | Plus Jakarta Sans bundled |
 | Layered architecture (presentation / domain / data / DB / security / AI / network) | ✅ | Packages ready to split into Gradle modules |
 | Separate Gradle feature modules | ⏳ | Single `:app` module; packages are ready to split |
