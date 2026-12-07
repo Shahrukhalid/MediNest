@@ -600,6 +600,17 @@
     <string name="notification_settings">Notification settings</string>
     <string name="notification_settings_hint">Turn appointment reminders on or off in Android settings.</string>
     <string name="about_section">About</string>
+    <string name="nexonic_made_by">Designed and developed by</string>
+    <string name="nexonic_name">Nexonic Technologies</string>
+    <string name="nexonic_about">An Islamabad-based software studio building websites, AI automation and free, open-source apps for everyday work.</string>
+    <string name="nexonic_visit">Visit nexonictechnologies.com</string>
+    <string name="nexonic_contact">Contact</string>
+    <string name="nexonic_email_us">Email us</string>
+    <string name="nexonic_copyright">© Nexonic Technologies. All rights reserved.</string>
+    <string name="ndm_name">Nexonic Download Manager</string>
+    <string name="ndm_body">Free, open-source download manager and video downloader for Android, Windows, Mac and Linux.</string>
+    <string name="ndm_download">Get the app</string>
+    <string name="ndm_learn_more">Learn more</string>
     <string name="about_title">About MediNest</string>
     <string name="about_version">Version %1$s (%2$d)</string>
     <string name="about_body">MediNest Professional is an offline-first clinical record and decision-support tool for licensed healthcare professionals. It does not diagnose or prescribe. Clinical decisions remain the responsibility of the treating clinician.\n\nYour data stays on this device, encrypted, unless you create a backup, export data or use the optional AI assistant or reference lookups.\n\nLanguage: MediNest is currently available in English and follows the device language once more translations are added.\n\nOpen-source components: Jetpack Compose, Room, Hilt, WorkManager, OkHttp, SQLCipher for Android, ML Kit Text Recognition and the Manrope font (SIL Open Font License). WHO Child Growth Standards data © World Health Organization.</string>
