@@ -52,8 +52,8 @@ class DailyReportRepository @Inject constructor(
 
     private suspend fun items(s: Session, names: Map<String, String>, day: LocalDate): List<ActivityItem> {
         val (from, to) = bounds(day)
-        // Chunked so the repeated IN lists stay under SQLite's variable limit on older Android versions.
-        return names.keys.chunked(60).flatMap { ids -> dao.feedBetween(ids, from, to) }.mapNotNull { r ->
+        // Chunked so the 18-branch UNION ALL IN lists (<= 40 * 18 + 2 = 722) stay under SQLite's 999 variable limit.
+        return names.keys.chunked(40).flatMap { ids -> dao.feedBetween(ids, from, to) }.mapNotNull { r ->
             val k = ActivityKind.entries.firstOrNull { it.name == r.kind } ?: return@mapNotNull null
             if (!visible(s, k)) null else ActivityItem(k, r.refId, r.patientId, names[r.patientId], r.title, r.detail, Instant.ofEpochMilli(r.at))
         }
@@ -63,7 +63,7 @@ class DailyReportRepository @Inject constructor(
         val (from, to) = bounds(day)
         val logs = dao.dosesBetween(patientId, from, to)
         return dao.activeRemindersFor(patientId).flatMap { r ->
-            ReminderSchedule.slots(ReminderSchedule.parse(r.times), day, zone).map { at ->
+            ReminderSchedule.slots(r.toModel(""), day, zone).map { at ->
                 DoseSlot(r.id, r.patientMedicationId, "", at, logs.firstOrNull { it.reminderId == r.id && it.scheduledAt == at.toEpochMilli() }?.outcome)
             }
         }
@@ -84,8 +84,17 @@ class DailyReportRepository @Inject constructor(
     suspend fun weekTrends(patientId: String, day: LocalDate): List<Series> {
         val (_, to) = bounds(day)
         val from = to - 7 * 86_400_000L
-        return dao.vitalsBetween(patientId, from, to).groupBy { it.type }.filterValues { it.size >= 2 }.map { (type, rows) ->
-            Series(type.lowercase().replace('_', ' '), rows.first().unit, rows.map { com.medinest.professional.core.model.DataPoint(Instant.ofEpochMilli(it.measuredAt), it.value) }, "Recorded vital signs")
+        return dao.vitalsBetween(patientId, from, to).groupBy { it.type }.filterValues { it.size >= 2 }.flatMap { (type, rows) ->
+            val label = type.lowercase().replace('_', ' ')
+            val unit = rows.first().unit
+            val primary = Series(label, unit, rows.map { com.medinest.professional.core.model.DataPoint(Instant.ofEpochMilli(it.measuredAt), it.value) }, "Recorded vital signs")
+            val secondaryPts = rows.mapNotNull { r -> r.value2?.let { com.medinest.professional.core.model.DataPoint(Instant.ofEpochMilli(r.measuredAt), it) } }
+            if (type == "BLOOD_PRESSURE" && secondaryPts.size >= 2) {
+                listOf(
+                    primary.copy(name = "$label (systolic)"),
+                    Series("$label (diastolic)", unit, secondaryPts, "Recorded vital signs"),
+                )
+            } else listOf(primary)
         }
     }
 

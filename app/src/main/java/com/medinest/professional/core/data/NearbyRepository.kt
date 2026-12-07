@@ -39,6 +39,7 @@ class NearbyRepository @Inject constructor(
     private val audit: AuditLogger,
 ) {
     private val places = PlacesClient()
+    private val locationExecutor = Executors.newSingleThreadExecutor()
     private fun ref(clinicId: String) = CredentialRef(clinicId, null, "google_maps")
 
     fun hasKey(): Boolean = sessions.current()?.let { vault.has(ref(it.clinicId)) } == true
@@ -78,7 +79,7 @@ class NearbyRepository @Inject constructor(
                 suspendCancellableCoroutine<Location?> { cont ->
                     val signal = androidx.core.os.CancellationSignal()
                     cont.invokeOnCancellation { signal.cancel() }
-                    LocationManagerCompat.getCurrentLocation(lm, p, signal, Executors.newSingleThreadExecutor()) { cont.resume(it) }
+                    LocationManagerCompat.getCurrentLocation(lm, p, signal, locationExecutor) { cont.resume(it) }
                 }
             }
         }

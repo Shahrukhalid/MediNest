@@ -153,12 +153,12 @@ internal fun DashboardContent(
             SectionHeading(stringResource(R.string.latest_activity))
             val zone = java.time.ZoneId.systemDefault()
             activity.forEachIndexed { i, a ->
-                com.medinest.professional.feature.patients.ActivityRowCard(a, zone, Modifier.staggeredEnter(5 + i), showPatient = true, onClick = { actions.openPatient(a.patientId) })
+                com.medinest.professional.feature.patients.ActivityRowCard(a, zone, Modifier.staggeredEnter(4 + i), showPatient = true, onClick = { actions.openPatient(a.patientId) })
             }
         }
 
         SectionHeading(stringResource(R.string.quick_actions))
-        Row(Modifier.staggeredEnter(4), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+        Row(Modifier.staggeredEnter(4 + activity.size), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             QuickAction(stringResource(R.string.qa_add_patient), Icons.Filled.Person, c.iconChipBlue, actions.openPatients, Modifier.weight(1f))
             QuickAction(stringResource(R.string.qa_new_consult), Icons.Filled.Edit, c.iconChipGreen, actions.openConsultation, Modifier.weight(1f))
             QuickAction(stringResource(R.string.nav_assistant), Icons.Filled.Star, c.iconChipPurple, actions.openAssistant, Modifier.weight(1f))

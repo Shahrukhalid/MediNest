@@ -39,7 +39,8 @@ class WhoGrowth(private val tables: Map<Pair<GrowthIndicator, Sex>, List<LmsRow>
 
     fun assess(indicator: GrowthIndicator, sex: Sex, ageDays: Long, value: Double, method: LengthMethod? = null): GrowthAssessment? {
         if (sex != Sex.FEMALE && sex != Sex.MALE) return null
-        if (ageDays < 0 || ageDays > MAX_DAY) return null
+        val maxDay = if (indicator == GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE) HCFA_MAX_DAY else MAX_DAY
+        if (ageDays < 0 || ageDays > maxDay) return null
         var y = value
         var note: String? = null
         if (indicator == GrowthIndicator.LENGTH_HEIGHT_FOR_AGE && method != null) {
@@ -71,6 +72,8 @@ class WhoGrowth(private val tables: Map<Pair<GrowthIndicator, Sex>, List<LmsRow>
 
     companion object {
         const val MAX_DAY = 1856L
+        /** Official WHO Head Circumference-for-Age table stops at 60 completed months (1826 days). */
+        const val HCFA_MAX_DAY = 1826L
         const val SOURCE = "WHO Child Growth Standards (2006), LMS method (birth–5 years). Not corrected for prematurity."
 
         private fun lerp(a: Double, b: Double, t: Double) = a + (b - a) * t

@@ -1,9 +1,13 @@
 package com.medinest.professional.core.data
 
+import android.content.Context
+import androidx.work.WorkManager
+import com.medinest.professional.core.database.dao.ActivityDao
 import com.medinest.professional.core.database.dao.ClinicDao
 import com.medinest.professional.core.database.dao.MedicationDao
 import com.medinest.professional.core.database.dao.PatientDao
 import com.medinest.professional.core.database.dao.PatientQueries
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.medinest.professional.core.database.entity.MedicationEntity
 import com.medinest.professional.core.database.entity.PatientEntity
 import com.medinest.professional.core.database.entity.PatientMedicationEntity
@@ -66,7 +70,28 @@ class PrescriptionRepository @Inject constructor(
     private val audit: AuditLogger,
     private val tx: TransactionRunner,
     private val clock: Clock,
+    private val activityDao: ActivityDao?,
+    @ApplicationContext private val appContext: Context?,
 ) {
+    constructor(
+        dao: MedicationDao,
+        patients: PatientDao,
+        clinics: ClinicDao,
+        sessions: SessionManager,
+        audit: AuditLogger,
+        tx: TransactionRunner,
+        clock: Clock,
+    ) : this(dao, patients, clinics, sessions, audit, tx, clock, null, null)
+
+    private suspend fun deactivateReminders(medicationIds: List<String>) {
+        if (activityDao == null || medicationIds.isEmpty()) return
+        val reminderIds = medicationIds.flatMap { activityDao.activeReminderIdsForMedication(it) }
+        medicationIds.forEach { activityDao.deactivateRemindersForMedication(it) }
+        appContext?.let { ctx ->
+            val wm = WorkManager.getInstance(ctx)
+            reminderIds.forEach { wm.cancelUniqueWork("med-reminder-$it") }
+        }
+    }
     private fun today(): LocalDate = clock.instant().atZone(ZoneId.systemDefault()).toLocalDate()
 
     private fun requireAny(vararg p: Permission): Session {
@@ -260,9 +285,12 @@ class PrescriptionRepository @Inject constructor(
         tx.run {
             dao.updatePrescription(rx.copy(status = PrescriptionStatus.CANCELLED.name, cancelReason = why, cancelledAt = now, cancelledBy = s.staffId, updatedAt = now))
             val itemIds = dao.items(rx.id).map { it.id }.toSet()
+            val stoppedIds = mutableListOf<String>()
             dao.activeMedications(pt.id).filter { it.prescriptionItemId in itemIds }.forEach {
                 dao.updatePatientMedication(it.copy(status = MedicationStatus.STOPPED.name, stoppedOn = today().toEpochDay(), stopReason = "Prescription cancelled: $why"))
+                stoppedIds += it.id
             }
+            deactivateReminders(stoppedIds)
             audit.log(s.staffId, "PRESCRIPTION_CANCELLED", "patient", pt.id)
         }
     }
@@ -312,6 +340,7 @@ class PrescriptionRepository @Inject constructor(
             dao.updatePatientMedication(
                 m.copy(status = (if (completed) MedicationStatus.COMPLETED else MedicationStatus.STOPPED).name, stoppedOn = today().toEpochDay(), stopReason = why),
             )
+            deactivateReminders(listOf(m.id))
             audit.log(s.staffId, if (completed) "MEDICATION_COMPLETED" else "MEDICATION_STOPPED", "patient", m.patientId)
         }
     }
@@ -369,6 +398,7 @@ class PrescriptionRepository @Inject constructor(
                 val why = Validators.requireName("reason", reason)
                 dao.updatePatientMedication(active.getValue(id).copy(status = MedicationStatus.STOPPED.name, stoppedOn = today().toEpochDay(), stopReason = why))
             }
+            deactivateReminders(stop.keys.toList())
             dao.markReviewed(pt.id, now, s.staffId)
             audit.log(s.staffId, "MEDICATIONS_RECONCILED", "patient", pt.id)
         }

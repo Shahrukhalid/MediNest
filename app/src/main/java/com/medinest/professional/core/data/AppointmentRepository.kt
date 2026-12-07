@@ -146,8 +146,10 @@ class TimeChangeReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                dao.upcomingWithReminders(clock.millis()).forEach { a ->
-                    scheduler.schedule(a.id, Instant.ofEpochMilli(a.startUtc).minus(Duration.ofMinutes((a.reminderMinutes ?: 0).toLong())))
+                val now = clock.instant()
+                dao.upcomingWithReminders(now.toEpochMilli()).forEach { a ->
+                    val fireAt = Instant.ofEpochMilli(a.startUtc).minus(Duration.ofMinutes((a.reminderMinutes ?: 0).toLong()))
+                    if (fireAt.isAfter(now.minusSeconds(60))) scheduler.schedule(a.id, fireAt)
                 }
                 activity.rescheduleAll()
             } finally {
