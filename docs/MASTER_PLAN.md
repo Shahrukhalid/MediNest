@@ -57,7 +57,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Charts | ✅ | Custom Compose Canvas instead of Vico (no version risk) |
 | Lottie Compose | ⏳ | Not added: all motion uses Compose animation APIs, which avoids a dependency and a hand-authored animation file |
 | Glassmorphism design (single style language since #27), brand colours, semantic colours | ✅ | Replaced the earlier glass / neumorphic / brutalist mix |
-| Light / dark / system themes, centralized tokens, typography roles | ✅ | Plus Jakarta Sans bundled |
+| Light / dark / system themes, centralized tokens, typography roles | ✅ | Manrope bundled |
 | Layered architecture (presentation / domain / data / DB / security / AI / network) | ✅ | Packages ready to split into Gradle modules |
 | Separate Gradle feature modules | ⏳ | Single `:app` module; packages are ready to split |
 

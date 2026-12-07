@@ -35,7 +35,8 @@ import com.medinest.professional.core.designsystem.theme.MediNestTheme
 
 private val Pill = RoundedCornerShape(50)
 
-enum class ButtonKind { Primary, Secondary, Critical }
+/** [Ai] is the Rose-to-Ocean pill reserved for MediNest Assist actions. */
+enum class ButtonKind { Primary, Secondary, Critical, Ai }
 
 /** Pill buttons from the reference design: teal gradient primary, outlined secondary, coral critical. */
 @Composable
@@ -51,16 +52,19 @@ fun MediNestButton(
     val scheme = MediNestTheme.scheme
     val (bg, fg) = when {
         !enabled -> Modifier.background(scheme.surfaceVariant, Pill) to scheme.onSurfaceVariant
-        kind == ButtonKind.Primary -> Modifier.background(Brush.horizontalGradient(listOf(c.heroStart, c.heroEnd)), Pill) to Color.White
+        kind == ButtonKind.Primary -> Modifier.background(Brush.horizontalGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary), Pill) to Color.White
+        kind == ButtonKind.Ai -> Modifier.background(Brush.horizontalGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Accent), Pill) to Color.White
         kind == ButtonKind.Secondary -> Modifier.border(1.5.dp, scheme.secondary, Pill) to scheme.secondary
         else -> Modifier.background(scheme.tertiary.copy(alpha = 0.18f), Pill) to c.critical
     }
+    val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(
         modifier
             .defaultMinSize(minHeight = MediNestTheme.spacing.minTouchTarget)
+            .pressScale(interaction)
             .clip(Pill)
             .then(bg)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interaction, androidx.compose.material3.ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -83,7 +87,7 @@ fun StatusChip(label: String, status: ClinicalStatus, modifier: Modifier = Modif
         ClinicalStatus.Info -> Triple(c.info, c.infoContainer, Icons.Filled.Info)
     }
     Row(
-        modifier.background(bg, Pill).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.background(bg, Pill).border(1.dp, fg.copy(alpha = 0.35f), Pill).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
