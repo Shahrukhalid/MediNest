@@ -33,6 +33,15 @@ interface DocumentDao {
     @Query("SELECT d.*, s.full_name AS by_name FROM medical_documents d LEFT JOIN staff_users s ON s.id = d.uploaded_by WHERE d.id = :id")
     fun observe(id: String): Flow<DocumentRow?>
 
+    @Query(
+        "SELECT d.*, s.full_name AS by_name FROM medical_documents d LEFT JOIN staff_users s ON s.id = d.uploaded_by " +
+            "WHERE d.encounter_id = :encounterId AND d.is_archived = 0 ORDER BY COALESCE(d.report_date * 86400000, d.uploaded_at) DESC",
+    )
+    fun observeForEncounter(encounterId: String): Flow<List<DocumentRow>>
+
+    @Query("SELECT patient_id FROM clinical_encounters WHERE id = :encounterId")
+    suspend fun encounterPatientId(encounterId: String): String?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertText(t: DocumentTextEntity)
     @Query("SELECT * FROM document_text WHERE document_id = :id ORDER BY page") suspend fun text(id: String): List<DocumentTextEntity>
     @Query("SELECT * FROM document_text WHERE document_id = :id ORDER BY page") fun observeText(id: String): Flow<List<DocumentTextEntity>>
@@ -58,6 +67,12 @@ interface DocumentDao {
             "WHERE r.patient_id = :patientId ORDER BY r.report_date DESC, r.created_at DESC",
     )
     fun observeReports(patientId: String): Flow<List<LabReportRow>>
+
+    @Query(
+        "SELECT r.*, s.full_name AS by_name FROM lab_reports r LEFT JOIN staff_users s ON s.id = r.verified_by " +
+            "WHERE r.encounter_id = :encounterId ORDER BY r.report_date DESC, r.created_at DESC",
+    )
+    fun observeReportsForEncounter(encounterId: String): Flow<List<LabReportRow>>
 
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertResult(r: LabResultEntity)
     @Query("DELETE FROM lab_results WHERE report_id = :reportId") suspend fun deleteDraftResults(reportId: String)

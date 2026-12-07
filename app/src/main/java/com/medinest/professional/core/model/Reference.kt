@@ -10,6 +10,7 @@ import java.time.Instant
 enum class ReferenceSource(val label: String, val homepage: String, val country: String) {
     RXNORM("RxNorm, U.S. National Library of Medicine", "https://www.nlm.nih.gov/research/umls/rxnorm/", "US"),
     OPENFDA("openFDA drug labeling, U.S. Food and Drug Administration", "https://open.fda.gov/apis/drug/label/", "US"),
+    CLINIC_FORMULARY("Clinic Regional Formulary (local essential medicines list)", "", ""),
 }
 
 /** Country/region layer. External lookups are off until an administrator enables them. */

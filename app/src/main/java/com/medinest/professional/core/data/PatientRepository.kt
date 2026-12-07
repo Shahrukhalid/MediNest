@@ -115,6 +115,7 @@ class PatientRepository(
     private data class Clean(
         val name: String, val norm: String, val dob: LocalDate, val phone: String?, val phoneDigits: String?,
         val email: String?, val address: String?, val notes: String?, val contact: EmergencyContact?,
+        val gestationalAgeWeeks: Int?,
     )
 
     private fun validate(d: PatientDraft): Clean {
@@ -122,6 +123,9 @@ class PatientRepository(
         val dob = d.dateOfBirth ?: throw ValidationException("dateOfBirth", "Required")
         if (dob.isAfter(today())) throw ValidationException("dateOfBirth", "Cannot be in the future")
         if (dob.isBefore(today().minusYears(130))) throw ValidationException("dateOfBirth", "Check the year")
+        d.gestationalAgeWeeks?.let {
+            if (it !in 22..42) throw ValidationException("gestationalAgeWeeks", "Gestational age must be 22–42 weeks")
+        }
         val phone = Validators.optionalPhone(d.phone)
         val contact = d.emergencyContact?.takeIf { !it.name.isBlank() || !it.phone.isNullOrBlank() || !it.relationship.isNullOrBlank() }?.let {
             EmergencyContact(
@@ -134,6 +138,7 @@ class PatientRepository(
         return Clean(
             name, NameMatching.normalize(name), dob, phone, NameMatching.phoneDigits(phone),
             Validators.optionalEmail(d.email), Validators.optionalText(d.address), Validators.optionalText(d.notes, 2000), contact,
+            d.gestationalAgeWeeks,
         )
     }
 
@@ -186,6 +191,7 @@ class PatientRepository(
                 id, s.clinicId, dao.maxNumber(s.clinicId) + 1, c.name, c.norm, c.dob.toEpochDay(), draft.sex.name,
                 c.phone, c.phoneDigits, c.email, c.address, draft.bloodGroup?.name, responsible, c.notes,
                 registeredAt = now, isArchived = false, createdAt = now, createdBy = s.staffId, updatedAt = now, updatedBy = s.staffId,
+                gestationalAgeWeeks = c.gestationalAgeWeeks,
             )
             dao.insert(e)
             c.contact?.let { dao.insertContact(PatientContactEntity(UUID.randomUUID().toString(), id, it.name, it.relationship, it.phone, true, now, s.staffId)) }
@@ -199,6 +205,7 @@ class PatientRepository(
 
     suspend fun update(patientId: String, draft: PatientDraft) {
         val (s, current) = requirePatient(patientId, Permission.EDIT_PATIENT_DEMOGRAPHICS)
+        if (current.isArchived) throw ConflictException("Unarchive the patient before editing details")
         val c = validate(draft)
         val responsible = validateDoctor(s, draft.responsibleStaffId)
         val now = clock.millis()
@@ -208,6 +215,7 @@ class PatientRepository(
                     fullName = c.name, nameNormalized = c.norm, dateOfBirthEpochDay = c.dob.toEpochDay(), sex = draft.sex.name,
                     phone = c.phone, phoneDigits = c.phoneDigits, email = c.email, address = c.address,
                     bloodGroup = draft.bloodGroup?.name, responsibleStaffId = responsible, notes = c.notes,
+                    gestationalAgeWeeks = c.gestationalAgeWeeks,
                     updatedAt = now, updatedBy = s.staffId,
                 ),
             )
@@ -324,6 +332,7 @@ internal suspend fun PatientDao.canOpen(s: Session, p: PatientEntity): Boolean {
 internal fun PatientEntity.toModel() = Patient(
     id, patientNumber, fullName, LocalDate.ofEpochDay(dateOfBirthEpochDay), Sex.valueOf(sex), phone, email, address,
     bloodGroup?.let { BloodGroup.valueOf(it) }, responsibleStaffId, notes, Instant.ofEpochMilli(registeredAt),
+    gestationalAgeWeeks,
 )
 
 private fun PatientAllergyEntity.toModel() =

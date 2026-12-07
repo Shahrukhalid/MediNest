@@ -104,7 +104,11 @@ class ReminderWorker @AssistedInject constructor(
         }
         Reminders.ensureChannel(ctx)
         val time = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of(a.zoneId)).format(Instant.ofEpochMilli(a.startUtc))
-        val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(
+            ctx, id.hashCode(),
+            Intent(ctx, MainActivity::class.java).putExtra(DeepLinks.EXTRA_APPOINTMENT, a.id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val public = NotificationCompat.Builder(ctx, Reminders.CHANNEL).setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(ctx.getString(R.string.reminder_public_title)).setContentText(time).build()
         val n = NotificationCompat.Builder(ctx, Reminders.CHANNEL)
@@ -187,14 +191,24 @@ class AppointmentRepository @Inject constructor(
         return dao.observeForPatient(s.clinicId, patientId, restrictedStaffId(s), s.staffId).map { l -> l.map { it.toModel() } }
     }
 
+    private suspend fun canAccess(s: Session, a: AppointmentEntity): Boolean {
+        if (a.clinicId != s.clinicId) return false
+        val pid = a.patientId
+        if (pid != null) {
+            val p = patients.getById(pid) ?: return false
+            return patients.canOpen(s, p) || a.practitionerStaffId == s.staffId
+        }
+        return a.createdBy == s.staffId || a.practitionerStaffId == s.staffId
+    }
+
     fun observe(id: String): Flow<Appointment?> = dao.observe(id).map { row ->
         val s = viewer()
-        row?.takeIf { it.a.clinicId == s.clinicId }?.toModel()
+        row?.takeIf { canAccess(s, it.a) }?.toModel()
     }
 
     /**
-     * Creates or reschedules an appointment. Overlaps with the practitioner's other scheduled appointments are
-     * returned for confirmation unless [allowOverlap]; nothing is saved until then.
+     * Creates or reschedules an appointment (or a recurring series on new booking). Overlaps with the practitioner's
+     * other scheduled appointments are returned for confirmation unless [allowOverlap]; nothing is saved until then.
      */
     suspend fun save(existingId: String?, d: AppointmentDraft, allowOverlap: Boolean): BookingResult {
         val s = sessions.require(Permission.MANAGE_APPOINTMENTS)
@@ -202,38 +216,92 @@ class AppointmentRepository @Inject constructor(
         if (d.type.needsPatient && d.patientId == null) throw ValidationException("patient", "Choose a patient")
         d.patientId?.let { pid ->
             val p = patients.getById(pid) ?: throw ConflictException("Patient not found")
+            if (p.isArchived) throw ConflictException("Patient is archived")
             if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.MANAGE_APPOINTMENTS)
         }
         if (d.durationMinutes !in 5..720) throw ValidationException("duration", "Duration must be 5 minutes to 12 hours")
         if (d.reminderMinutes != null && d.reminderMinutes !in 0..10_080) throw ValidationException("reminder", "Reminder up to 7 days before")
+        val count = if (existingId == null && d.recurrence != com.medinest.professional.core.model.AppointmentRecurrence.NONE) {
+            d.recurrenceCount.coerceIn(2, 24)
+        } else 1
         val title = Validators.requireName("title", d.title.ifBlank { d.type.label })
-        val start = CalendarMath.toInstant(d.date, d.startTime, zone)
-        val end = start.plus(Duration.ofMinutes(d.durationMinutes.toLong()))
         val existing = existingId?.let { dao.get(it)?.takeIf { e -> e.clinicId == s.clinicId } ?: throw ConflictException("Appointment not found") }
-        if (existing != null && existing.status != AppointmentStatus.SCHEDULED.name) throw ConflictException("Only scheduled appointments can be changed")
+        if (existing != null) {
+            if (!canAccess(s, existing)) throw AccessDeniedException(Permission.MANAGE_APPOINTMENTS)
+            if (existing.status != AppointmentStatus.SCHEDULED.name) throw ConflictException("Only scheduled appointments can be changed")
+        }
 
+        val dates = (0 until count).map { idx ->
+            when (d.recurrence) {
+                com.medinest.professional.core.model.AppointmentRecurrence.NONE -> d.date
+                com.medinest.professional.core.model.AppointmentRecurrence.DAILY -> d.date.plusDays(idx.toLong())
+                com.medinest.professional.core.model.AppointmentRecurrence.WEEKLY -> d.date.plusWeeks(idx.toLong())
+                com.medinest.professional.core.model.AppointmentRecurrence.BIWEEKLY -> d.date.plusWeeks(idx * 2L)
+                com.medinest.professional.core.model.AppointmentRecurrence.MONTHLY -> d.date.plusMonths(idx.toLong())
+            }
+        }
+        val windows = dates.map { dt ->
+            val st = CalendarMath.toInstant(dt, d.startTime, zone)
+            st to st.plus(Duration.ofMinutes(d.durationMinutes.toLong()))
+        }
         if (!allowOverlap && d.practitionerId != null) {
-            val clash = dao.overlapping(s.clinicId, d.practitionerId, start.toEpochMilli(), end.toEpochMilli(), existingId ?: "")
-            if (clash.isNotEmpty()) return BookingResult.Conflicts(clash.map { it.toModel() })
+            val clashes = windows.flatMap { (st, en) ->
+                dao.overlapping(s.clinicId, d.practitionerId, st.toEpochMilli(), en.toEpochMilli(), existingId ?: "")
+            }.distinctBy { it.a.id }
+            if (clashes.isNotEmpty()) return BookingResult.Conflicts(clashes.map { it.toModel() })
         }
         val now = clock.millis()
-        val id = existingId ?: UUID.randomUUID().toString()
-        val entity = AppointmentEntity(
-            id, s.clinicId, d.patientId, d.practitionerId, d.type.name, title, start.toEpochMilli(), end.toEpochMilli(), zone.id,
-            AppointmentStatus.SCHEDULED.name, d.reminderMinutes, Validators.optionalText(d.notes, 500), null,
-            existing?.createdAt ?: now, existing?.createdBy ?: s.staffId, now, s.staffId,
-        )
-        tx.run {
-            if (existing == null) dao.insert(entity) else dao.update(entity)
-            audit.log(s.staffId, if (existing == null) "APPOINTMENT_BOOKED" else "APPOINTMENT_RESCHEDULED", d.patientId?.let { "patient" } ?: "appointment", d.patientId ?: id)
+        val seriesId = if (count > 1) UUID.randomUUID().toString() else existing?.seriesId
+        val ruleName = if (count > 1) d.recurrence.name else existing?.recurrenceRule
+        val recurrenceEnd = if (count > 1) windows.last().second.toEpochMilli() else existing?.recurrenceEndUtc
+        val notesClean = Validators.optionalText(d.notes, 500)
+        val entities = windows.mapIndexed { idx, (st, en) ->
+            val id = if (idx == 0) existingId ?: UUID.randomUUID().toString() else UUID.randomUUID().toString()
+            AppointmentEntity(
+                id, s.clinicId, d.patientId, d.practitionerId, d.type.name, title,
+                st.toEpochMilli(), en.toEpochMilli(), zone.id, AppointmentStatus.SCHEDULED.name,
+                d.reminderMinutes, notesClean, null,
+                if (idx == 0) existing?.createdAt ?: now else now,
+                if (idx == 0) existing?.createdBy ?: s.staffId else s.staffId,
+                now, s.staffId,
+                seriesId = seriesId, recurrenceRule = ruleName, recurrenceEndUtc = recurrenceEnd,
+            )
         }
-        syncReminder(entity)
-        return BookingResult.Saved(id)
+        tx.run {
+            entities.forEachIndexed { idx, entity ->
+                if (idx == 0 && existing != null) dao.update(entity) else dao.insert(entity)
+            }
+            audit.log(
+                s.staffId,
+                if (existing != null) "APPOINTMENT_RESCHEDULED" else if (count > 1) "APPOINTMENT_SERIES_BOOKED" else "APPOINTMENT_BOOKED",
+                d.patientId?.let { "patient" } ?: "appointment",
+                d.patientId ?: entities.first().id,
+            )
+        }
+        entities.forEach(::syncReminder)
+        return BookingResult.Saved(entities.first().id)
+    }
+
+    suspend fun cancelSeries(seriesId: String, reason: String) {
+        val s = sessions.require(Permission.MANAGE_APPOINTMENTS)
+        val why = Validators.requireName("reason", reason)
+        val list = dao.scheduledInSeries(s.clinicId, seriesId).filter { canAccess(s, it) }
+        if (list.isEmpty()) throw ConflictException("No scheduled appointments in series")
+        val now = clock.millis()
+        tx.run {
+            list.forEach { a ->
+                dao.update(a.copy(status = AppointmentStatus.CANCELLED.name, cancelReason = why, updatedAt = now, updatedBy = s.staffId))
+            }
+            val first = list.first()
+            audit.log(s.staffId, "APPOINTMENT_SERIES_CANCELLED", first.patientId?.let { "patient" } ?: "appointment", first.patientId ?: seriesId)
+        }
+        list.forEach { reminders.cancel(it.id) }
     }
 
     suspend fun setStatus(id: String, status: AppointmentStatus, reason: String?) {
         val s = sessions.require(Permission.MANAGE_APPOINTMENTS)
         val a = dao.get(id)?.takeIf { it.clinicId == s.clinicId } ?: throw ConflictException("Appointment not found")
+        if (!canAccess(s, a)) throw AccessDeniedException(Permission.MANAGE_APPOINTMENTS)
         if (a.status != AppointmentStatus.SCHEDULED.name) throw ConflictException("This appointment is already ${a.status.lowercase()}")
         if (status == AppointmentStatus.SCHEDULED) throw ValidationException("status", "Invalid status")
         val why = if (status == AppointmentStatus.CANCELLED) Validators.requireName("reason", reason.orEmpty()) else null
@@ -259,4 +327,8 @@ private fun AppointmentRow.toModel() = Appointment(
     a.id, AppointmentType.valueOf(a.type), a.title, a.patientId, patientName, a.practitionerStaffId, practitionerName,
     Instant.ofEpochMilli(a.startUtc), Instant.ofEpochMilli(a.endUtc), ZoneId.of(a.zoneId), AppointmentStatus.valueOf(a.status),
     a.reminderMinutes, a.notes, a.cancelReason,
+    a.seriesId,
+    runCatching { a.recurrenceRule?.let { com.medinest.professional.core.model.AppointmentRecurrence.valueOf(it) } }.getOrNull()
+        ?: com.medinest.professional.core.model.AppointmentRecurrence.NONE,
+    a.recurrenceEndUtc?.let(Instant::ofEpochMilli),
 )

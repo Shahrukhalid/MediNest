@@ -137,7 +137,7 @@ class PatientFormViewModel @Inject constructor(
 }
 
 private fun Patient.toDraft(c: EmergencyContact?) = PatientDraft(
-    fullName, dateOfBirth, sex, phone.orEmpty(), email.orEmpty(), address.orEmpty(), bloodGroup, responsibleStaffId, notes.orEmpty(), c,
+    fullName, dateOfBirth, sex, phone.orEmpty(), email.orEmpty(), address.orEmpty(), bloodGroup, responsibleStaffId, notes.orEmpty(), c, gestationalAgeWeeks,
 )
 
 @HiltViewModel
@@ -148,6 +148,7 @@ class PatientProfileViewModel @Inject constructor(
     private val interop: com.medinest.professional.core.data.InteropRepository,
     private val manage: com.medinest.professional.core.data.PatientManagementRepository,
     private val clinicalRepo: com.medinest.professional.core.data.ClinicalRepository,
+    private val careRepo: com.medinest.professional.core.data.CareExpansionRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     sessions: SessionManager,
     savedState: SavedStateHandle,
@@ -179,6 +180,14 @@ class PatientProfileViewModel @Inject constructor(
     val appointments: StateFlow<LoadState<List<com.medinest.professional.core.model.Appointment>>> =
         kotlinx.coroutines.flow.flow { emitAll(appointmentRepo.observeForPatient(patientId)) }.asLoadState(viewModelScope, "Could not load appointments.")
     val canExportFhir = canViewClinical && session?.has(Permission.VIEW_PATIENT_DEMOGRAPHICS) == true
+    val canImportFhir = (canWriteClinical || session?.has(Permission.RECORD_VITALS) == true)
+    val dataProcessingConsent: StateFlow<Boolean?> = kotlinx.coroutines.flow.flow {
+        emitAll(careRepo.observeDataProcessingConsent(patientId))
+    }.catch { emit(null) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setDataProcessingConsent(granted: Boolean) = act {
+        careRepo.setConsent(patientId, com.medinest.professional.core.model.ConsentType.DATA_PROCESSING, granted)
+    }
     /** Clinician-approved AI summaries, attached to the patient's clinical history. */
     val approvedAi: StateFlow<List<com.medinest.professional.core.model.AiAnalysis>> =
         (if (canViewClinical) ai.observeAnalyses(patientId) else flowOf(emptyList()))
@@ -196,6 +205,16 @@ class PatientProfileViewModel @Inject constructor(
                 (context.contentResolver.openOutputStream(uri) ?: throw java.io.IOException("Cannot open file")).use { it.write(json.toByteArray()) }
             }
             _info.value = "FHIR R4 bundle exported"
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
+    }
+    /** Imports an HL7 FHIR R4 Bundle into this patient chart after previewing/parsing. */
+    fun importFhir(uri: android.net.Uri) = viewModelScope.launch {
+        try {
+            val json = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                (context.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Cannot open file")).bufferedReader().readText()
+            }
+            val res = interop.importFhirIntoPatient(patientId, json)
+            _info.value = "FHIR imported: ${res.totalRecords} clinical items"
         } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
     }
     fun dismissInfo() { _info.value = null }

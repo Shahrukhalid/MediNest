@@ -73,8 +73,8 @@ interface AnalyticsDao {
     @Query("SELECT logged_at AS t, CAST(duration_min AS REAL) AS v, NULL AS v2 FROM physical_activity_logs WHERE patient_id = :p AND entered_in_error = 0 ORDER BY logged_at")
     suspend fun physicalActivitySeries(p: String): List<VitalPointRow>
 
-    @Query("SELECT logged_at AS t, CAST(mood_score AS REAL) AS v, CAST(stress_level AS REAL) AS v2 FROM mental_wellness_logs WHERE patient_id = :p AND entered_in_error = 0 ORDER BY logged_at")
-    suspend fun wellnessSeries(p: String): List<VitalPointRow>
+    @Query("SELECT logged_at AS t, CAST(mood_score AS REAL) AS v, CAST(stress_level AS REAL) AS v2 FROM mental_wellness_logs WHERE patient_id = :p AND entered_in_error = 0 AND (:includePrivate = 1 OR is_private = 0) ORDER BY logged_at")
+    suspend fun wellnessSeries(p: String, includePrivate: Boolean = true): List<VitalPointRow>
 
     // ----- Clinic level (scoped by patient access) -----
     @Query(

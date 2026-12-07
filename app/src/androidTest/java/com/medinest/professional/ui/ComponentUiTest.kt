@@ -1,5 +1,7 @@
 package com.medinest.professional.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.medinest.professional.core.designsystem.component.DateField
 import com.medinest.professional.core.designsystem.component.MediNestButton
@@ -62,5 +65,25 @@ class ComponentUiTest {
         rule.onNodeWithText("Next").performClick()
         rule.onNodeWithText("Get started").performClick()
         assertTrue(done)
+    }
+
+    @Test fun rtlLayoutAndCompactVsExpandedSizesRenderCleanly() {
+        var compact by mutableStateOf(true)
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+            ) {
+                MediNestTheme {
+                    Box(
+                        androidx.compose.ui.Modifier.width(if (compact) 320.dp else 720.dp),
+                    ) {
+                        MediNestButton("RTL Action", {})
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("RTL Action").assertIsDisplayed()
+        compact = false
+        rule.onNodeWithText("RTL Action").assertIsDisplayed()
     }
 }

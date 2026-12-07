@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.medinest.professional.R
@@ -184,6 +185,56 @@ private fun Body(e: Encounter, vm: ConsultationViewModel, openPrescription: (Str
         if (vm.canRecordVitals) MediNestButton(stringResource(R.string.record_vitals), { recordVitals = true }, kind = ButtonKind.Secondary)
         if (vm.canPrescribe) MediNestButton(stringResource(R.string.prescribe), { vm.prescribe(e.patientId) }, kind = ButtonKind.Secondary)
     }
+
+    // Linked documents & lab reports for this consultation
+    val linkedDocs by vm.linkedDocuments.collectAsStateWithLifecycle()
+    val linkedLabs by vm.linkedLabs.collectAsStateWithLifecycle()
+    val allDocs by vm.patientDocuments.collectAsStateWithLifecycle()
+    var pickDoc by remember { mutableStateOf(false) }
+    if (vm.canViewDocs || linkedLabs.isNotEmpty()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionHeading(stringResource(R.string.consultation_linked_docs), Modifier.weight(1f))
+            if ((vm.canUploadDocs || vm.canWrite) && allDocs.any { it.encounterId != e.id }) {
+                TextButton(onClick = { pickDoc = true }) { Text(stringResource(R.string.link_document)) }
+            }
+        }
+        if (linkedDocs.isEmpty() && linkedLabs.isEmpty()) {
+            Text(stringResource(R.string.none_recorded), color = MediNestTheme.scheme.onSurfaceVariant, style = MediNestTheme.typography.bodySmall)
+        } else {
+            linkedDocs.forEach { d ->
+                NeuCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(d.title, style = MediNestTheme.typography.titleSmall)
+                            Text(d.category.label, style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                        }
+                        if (vm.canUploadDocs || vm.canWrite) TextButton(onClick = { vm.linkDocument(d.id, false) }) { Text(stringResource(R.string.unlink)) }
+                    }
+                }
+            }
+            linkedLabs.forEach { lr ->
+                NeuCard(Modifier.fillMaxWidth()) {
+                    Text("${lr.category.label} · ${lr.reportDate} (${lr.status.name.lowercase()})", style = MediNestTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+    if (pickDoc) GlassAlertDialog(
+        onDismissRequest = { pickDoc = false },
+        title = { Text(stringResource(R.string.link_document)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val unlinked = allDocs.filter { it.encounterId != e.id }
+                if (unlinked.isEmpty()) Text(stringResource(R.string.none_recorded))
+                else unlinked.forEach { d ->
+                    TextButton(onClick = { vm.linkDocument(d.id, true); pickDoc = false }, modifier = Modifier.fillMaxWidth()) {
+                        Text("${d.title} (${d.category.label})")
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { pickDoc = false }) { Text(stringResource(R.string.close)) } },
+    )
 
     // Amendment history
     val am = (amendments as? LoadState.Ready)?.value.orEmpty()

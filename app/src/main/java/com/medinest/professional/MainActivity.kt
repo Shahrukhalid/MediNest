@@ -50,6 +50,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             com.medinest.professional.core.data.DeepLinks.pendingPatient.value = it
             intent.removeExtra(com.medinest.professional.core.data.DeepLinks.EXTRA_PATIENT)
         }
+        intent?.getStringExtra(com.medinest.professional.core.data.DeepLinks.EXTRA_APPOINTMENT)?.let {
+            com.medinest.professional.core.data.DeepLinks.pendingAppointment.value = it
+            intent.removeExtra(com.medinest.professional.core.data.DeepLinks.EXTRA_APPOINTMENT)
+        }
     }
 
     override fun onUserInteraction() {
