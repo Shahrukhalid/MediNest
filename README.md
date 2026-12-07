@@ -18,13 +18,14 @@ Offline-first clinical records for small clinics, with on-device AI.
 </div>
 
 ## Features
-- **Patients** — directory, profiles, vitals, allergies, consultations, prescriptions, documents with OCR, lab reports, pediatric growth charts.
-- **Activity and reminders** — per-patient feed, medication reminders and dose logs, daily patient and clinic reports.
-- **Calendar** — day, week, month and agenda views with offline reminders.
-- **MediNest Assist** — AI that can run fully on the phone (Gemma / MedGemma via LiteRT-LM) or through a clinic gateway. Always a draft, never a diagnosis.
-- **Nearby care** — hospitals and pharmacies near you (Google Places, clinic's own key).
-- **Security** — encrypted database (SQLCipher), biometric unlock, roles and access grants, audit log, encrypted backups, FHIR R4 export.
-- **Design** — glassmorphism in Premium dark glass and Light glass themes, Manrope type, motion that respects reduced-motion settings.
+- **Patients & Contextual Profiles** — directory, overview, clinical history, vitals (adult + AHA PALS / Fleming pediatric cues), allergies, consultations, prescriptions, chronic care, preventive health, family caregivers, rehabilitation, referrals, documents with OCR, verified lab reports, and WHO 0–19y pediatric growth charts (with prematurity correction).
+- **Clinic Workflow** — patient check-in, acuity-sorted triage queue, visit staging, pending lab review inbox, and discharge summaries.
+- **Activity and reminders** — feeding, sleep, nutrition, hydration, symptoms, physical activity, maternal health, private mental wellness, clinician-approved care plans, offline WorkManager medication/appointment reminders, recurring appointments, and daily reports.
+- **Calendar** — day, week, month, and agenda views with offline recurring reminders and notification deep links.
+- **MediNest Assist** — AI that runs on-device (Gemma / MedGemma via LiteRT-LM) or via clinic proxy/BYOK. Includes Voice-to-SOAP drafts, coding suggestions, Prescription OCR draft parsing, lab explanations, and grounded clinical checks — always drafts, never diagnoses or prescribes.
+- **Interoperability & Nearby Care** — HL7 FHIR R4 Bundle export & import, plus nearby hospitals/pharmacies (Google Places).
+- **Security & Localization** — SQLCipher encrypted DB (with `PRAGMA rekey` rotation), biometric unlock, RBAC & explicit consent tracking, tamper-evident hash-chained audit logs, encrypted backups, and Urdu (`values-ur`) RTL localization.
+- **Design** — glassmorphism in Light and Dark themes, Manrope typography, reduced-motion support.
 
 ## Screenshots
 <table><tr>

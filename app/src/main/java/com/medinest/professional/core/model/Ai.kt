@@ -78,6 +78,10 @@ object AnalysisKind {
     const val PERIOD = "period_summary"
     const val DOCUMENT = "document_summary"
     const val DAILY = "daily_patient_report"
+    const val SOAP_DRAFT = "soap_note_draft"
+    const val CODING = "coding_assistance_draft"
+    const val PRESCRIPTION_OCR = "prescription_ocr_draft"
+    const val GROUNDED_CDS = "grounded_cds_draft"
     val AUTOMATIC = listOf(LAB_REPORT, DOCUMENT, DAILY)
 }
 
@@ -130,6 +134,9 @@ data class DateRange(val from: java.time.LocalDate, val to: java.time.LocalDate)
 
 enum class QuickAction(val label: String, val prompt: String, val needsPatient: Boolean) {
     SUMMARY("Summarize history", "Summarize this patient's recorded medical history.", true),
+    SOAP_DRAFT("Draft SOAP note", "Convert the documented clinical findings or dictated consultation notes into Subjective, Objective, Assessment, and Plan draft headings for clinician review.", true),
+    CODING("Coding suggestions", "Suggest candidate ICD-10 / SNOMED CT code labels strictly from documented conditions and finalized encounters, marked as non-authoritative drafts.", true),
+    CDS_CHECK("Clinical decision check", "Provide source-grounded clinical review considerations, red-flag checks, and lab/medication monitoring points tied to the provided context only.", true),
     LABS("Explain latest labs", "Explain the most recent verified laboratory results, comparing with earlier values where provided.", true),
     VITALS("Vital sign trends", "Describe the trends in the recorded vital signs.", true),
     MEDS("Medication summary", "Summarize the current medication list and anything that warrants clinician review.", true),
@@ -224,4 +231,29 @@ object AiProviders {
     const val CUSTOM = "custom"
     const val ON_DEVICE = "on_device"
     val BYOK = listOf(OPENROUTER, GEMINI, OPENAI, ANTHROPIC, CUSTOM)
+}
+
+/** Parsed medication line from scanned prescription OCR text — always treated as an unverified draft. */
+data class PrescriptionOcrCandidate(
+    val medicineName: String,
+    val strength: String?,
+    val frequencyCue: String?,
+    val rawLine: String,
+    val provenance: String = "OCR-extracted draft — verify against original prescription before prescribing",
+)
+
+object PrescriptionOcrParser {
+    private val LINE_RX = Regex("(?i)(?:rx[:\\s]+|\\d+[.)]\\s*)?([A-Za-z][A-Za-z0-9\\-\\s]{2,40}?)\\s+(\\d+(?:\\.\\d+)?\\s*(?:mg|mcg|g|ml|iu|%))\\b(.*)")
+    private val FREQ_RX = Regex("(?i)\\b(OD|BD|TID|QID|HS|PRN|SOS|once daily|twice daily|thrice daily|every \\d+ ?h(?:ours?)?|at bedtime)\\b")
+
+    fun parse(ocrText: String): List<PrescriptionOcrCandidate> = ocrText.lines().mapNotNull { raw ->
+        val line = raw.trim()
+        val m = LINE_RX.find(line) ?: return@mapNotNull null
+        val name = m.groupValues[1].trim()
+        if (name.length < 3) return@mapNotNull null
+        val strength = m.groupValues[2].trim()
+        val tail = m.groupValues[3].trim()
+        val freq = FREQ_RX.find(tail)?.value ?: tail.takeIf { it.isNotBlank() }?.take(60)
+        PrescriptionOcrCandidate(name, strength, freq, line)
+    }
 }

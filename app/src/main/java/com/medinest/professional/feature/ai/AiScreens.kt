@@ -125,8 +125,18 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
     val consent by vm.consent.collectAsStateWithLifecycle()
     val patient by vm.patient.collectAsStateWithLifecycle()
     val drafts by vm.drafts.collectAsStateWithLifecycle()
-    var input by remember { mutableStateOf("") }
+        var input by remember { mutableStateOf("") }
     var consentDialog by remember { mutableStateOf(false) }
+    var voiceDialog by remember { mutableStateOf(false) }
+    var rxOcrDialog by remember { mutableStateOf(false) }
+    val voiceLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        val spoken = res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) {
+            input = "Convert this dictated clinical note into a structured SOAP draft for clinician review:\n\n$spoken"
+        }
+    }
     val sp = MediNestTheme.spacing
 
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
@@ -159,6 +169,20 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.material3.SuggestionChip(
+                onClick = {
+                    val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    runCatching { voiceLauncher.launch(intent) }.onFailure { voiceDialog = true }
+                },
+                label = { Text(stringResource(R.string.ai_voice_soap)) },
+                enabled = !st.busy,
+            )
+            androidx.compose.material3.SuggestionChip(
+                onClick = { rxOcrDialog = true },
+                label = { Text(stringResource(R.string.ai_rx_ocr_parse)) },
+                enabled = !st.busy,
+            )
             QuickAction.entries.filter { vm.patientId != null || !it.needsPatient }.forEach { a ->
                 androidx.compose.material3.SuggestionChip(
                     onClick = { if (a == QuickAction.TERM) input = a.prompt else vm.quick(a) }, label = { Text(a.label) }, enabled = !st.busy,
@@ -227,6 +251,54 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
             confirmButton = { TextButton(onClick = vm::dismiss) { Text(stringResource(R.string.ok)) } },
         )
     }
+    if (voiceDialog) {
+        var dictated by remember { mutableStateOf("") }
+        GlassAlertDialog(
+            onDismissRequest = { voiceDialog = false },
+            title = { Text(stringResource(R.string.ai_voice_soap)) },
+            text = { FormField("Dictated or pasted consultation note", dictated, { dictated = it }) },
+            confirmButton = {
+                TextButton(
+                    enabled = dictated.isNotBlank(),
+                    onClick = {
+                        input = "Convert this dictated clinical note into a structured SOAP draft (Subjective, Objective, Assessment, Plan) for clinician review:\n\n$dictated"
+                        voiceDialog = false
+                    },
+                ) { Text(stringResource(R.string.confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { voiceDialog = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    if (rxOcrDialog) {
+        var rawRx by remember { mutableStateOf("") }
+        val parsed = remember(rawRx) { com.medinest.professional.core.model.PrescriptionOcrParser.parse(rawRx) }
+        GlassAlertDialog(
+            onDismissRequest = { rxOcrDialog = false },
+            title = { Text(stringResource(R.string.ai_rx_ocr_parse)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FormField("Paste OCR text from scanned prescription", rawRx, { rawRx = it })
+                    parsed.forEach { c ->
+                        Text("• ${c.medicineName} ${c.strength.orEmpty()} (${c.frequencyCue.orEmpty()})", style = MediNestTheme.typography.bodySmall)
+                        Text(c.provenance, style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = parsed.isNotEmpty() || rawRx.isNotBlank(),
+                    onClick = {
+                        val summary = if (parsed.isNotEmpty()) parsed.joinToString("\n") { "- ${it.medicineName} ${it.strength.orEmpty()} (${it.frequencyCue.orEmpty()})" } else rawRx
+                        input = "Review these OCR-extracted prescription draft lines for completeness and clinician verification (do not prescribe):\n\n$summary"
+                        rxOcrDialog = false
+                    },
+                ) { Text(stringResource(R.string.ai_send)) }
+            },
+            dismissButton = { TextButton(onClick = { rxOcrDialog = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
     if (consentDialog) {
         var notes by remember { mutableStateOf("") }
         GlassAlertDialog(

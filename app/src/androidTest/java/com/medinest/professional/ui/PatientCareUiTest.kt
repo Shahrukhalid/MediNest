@@ -63,4 +63,24 @@ class PatientCareUiTest {
         rule.onNodeWithText("Save").performClick()
         assertEquals(30, added)
     }
+
+    @Test fun contextualProfileSubTabsRenderAndSwitch() {
+        val subs = listOf("Clinical", "Consultations", "Vitals", "Chronic disease management", "Preventive & family history")
+        var selected by mutableStateOf(0)
+        rule.setContent {
+            MediNestTheme {
+                androidx.compose.foundation.layout.Row {
+                    subs.forEachIndexed { idx, label ->
+                        com.medinest.professional.core.designsystem.component.FilterChip(
+                            selected = selected == idx,
+                            onClick = { selected = idx },
+                            label = { androidx.compose.material3.Text(label) },
+                        )
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Chronic disease management").performClick()
+        assertEquals(3, selected)
+    }
 }
