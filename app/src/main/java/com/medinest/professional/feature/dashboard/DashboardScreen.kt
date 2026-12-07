@@ -14,6 +14,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
+import com.medinest.professional.core.designsystem.component.staggeredEnter
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
@@ -45,6 +49,7 @@ data class DashboardActions(
     val openAssistant: () -> Unit = {},
     val openPatient: (String) -> Unit = {},
     val openAiSettings: () -> Unit = {},
+    val openSettings: () -> Unit = {},
     val doctorName: String = "",
 )
 
@@ -74,10 +79,21 @@ internal fun DashboardContent(
                 Text(stringResource(greetingRes()), style = MediNestTheme.typography.titleMedium, color = MediNestTheme.scheme.onSurfaceVariant)
                 Text(actions.doctorName.ifBlank { stringResource(R.string.app_full_name) }, style = MediNestTheme.clinicalType.pageTitle)
             }
+            var menuOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            androidx.compose.foundation.layout.Box {
+                androidx.compose.material3.IconButton(onClick = { menuOpen = true }) {
+                    androidx.compose.material3.Icon(Icons.Filled.MoreVert, stringResource(R.string.menu_more_options))
+                }
+                com.medinest.professional.core.designsystem.component.GlassMenu(menuOpen, { menuOpen = false }, listOf(
+                    com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.menu_calendar), Icons.Filled.DateRange, actions.openCalendar),
+                    com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.menu_ai_settings), Icons.Filled.Star, actions.openAiSettings),
+                    com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.menu_settings), Icons.Filled.Settings, actions.openSettings),
+                ))
+            }
             com.medinest.professional.feature.patients.PatientAvatar(actions.doctorName.ifBlank { "M N" }, size = 52.dp)
         }
 
-        HeroCard(Modifier.fillMaxWidth()) {
+        HeroCard(Modifier.fillMaxWidth().staggeredEnter(1)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.todays_appointments), style = MediNestTheme.typography.titleSmall, color = Color.White)
@@ -100,7 +116,7 @@ internal fun DashboardContent(
             is DashboardUiState.Error -> ErrorState(state.message)
             is DashboardUiState.Ready -> {
                 // A count that cannot be computed shows "—", never a made-up number.
-                Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                Row(Modifier.staggeredEnter(2), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
                     StatCard(stringResource(R.string.stat_total_patients), state.totalPatients?.toString(), Icons.Filled.Person, c.iconChipBlue, Modifier.weight(1f))
                     StatCard(stringResource(R.string.stat_follow_ups), state.pendingFollowUps?.toString(), Icons.Filled.Refresh, c.iconChipOrange, Modifier.weight(1f))
                     StatCard(stringResource(R.string.stat_ai_drafts), state.aiDraftsToReview?.toString(), Icons.Filled.List, c.iconChipPurple, Modifier.weight(1f))
@@ -109,10 +125,10 @@ internal fun DashboardContent(
             }
         }
 
-        CopilotCard(actions.openAssistant, actions.openAiSettings)
+        androidx.compose.foundation.layout.Box(Modifier.staggeredEnter(3)) { CopilotCard(actions.openAssistant, actions.openAiSettings) }
 
         SectionHeading(stringResource(R.string.quick_actions))
-        Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+        Row(Modifier.staggeredEnter(4), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             QuickAction(stringResource(R.string.qa_add_patient), Icons.Filled.Person, c.iconChipBlue, actions.openPatients, Modifier.weight(1f))
             QuickAction(stringResource(R.string.qa_new_consult), Icons.Filled.Edit, c.iconChipGreen, actions.openConsultation, Modifier.weight(1f))
             QuickAction(stringResource(R.string.nav_assistant), Icons.Filled.Star, c.iconChipPurple, actions.openAssistant, Modifier.weight(1f))
