@@ -207,20 +207,21 @@ fun Modifier.staggeredEnter(index: Int): Modifier {
 }
 
 /**
- * "Doctor AI": a small floating glass pill available on every screen. Tapping it opens the assistant, about the
- * patient on screen when there is one. The orb breathes slowly; still with reduced motion.
+ * "Doctor AI": a small floating orb available on every screen. Tapping it opens the assistant, about the patient on
+ * screen when there is one. Nearly opaque so content scrolling behind it never shows through; the orb pulses slowly.
  */
 @Composable
 fun DoctorAiBubble(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
-    Row(
-        modifier.pressScale(interaction).glass(RoundedCornerShape(26.dp), elevated = true)
+    val c = MediNestTheme.colors
+    Box(
+        modifier.size(56.dp).pressScale(interaction)
+            .shadow(12.dp, CircleShape, ambientColor = c.glassShadow, spotColor = c.glassShadow)
+            .clip(CircleShape)
+            .background(MediNestTheme.scheme.surface.copy(alpha = 0.94f))
+            .border(1.dp, MediNestTheme.scheme.primary.copy(alpha = 0.35f), CircleShape)
             .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
-            .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        AiOrb(OrbState.Working, size = 34.dp)
-        Text(label, style = MediNestTheme.typography.labelLarge, color = MediNestTheme.scheme.onSurface)
-    }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { AiOrb(OrbState.Working, size = 40.dp) }
 }

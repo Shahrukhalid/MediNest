@@ -112,7 +112,8 @@ fun MediNestAppShell(session: Session) {
             NavHost(
                 navController = nav,
                 startDestination = TopLevelDestination.DASHBOARD.route,
-                modifier = Modifier.padding(padding),
+                // Leaves a dock above the tab bar for the floating Doctor AI and create buttons, so they never cover content.
+                modifier = Modifier.padding(padding).padding(bottom = if (session.has(Permission.USE_AI) || topLevel in 0..2) 72.dp else 0.dp),
                 enterTransition = { if (reduced) fadeIn(snapSpec()) else fadeIn(androidx.compose.animation.core.tween(260, 60)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(320), initialScale = 0.98f) },
                 exitTransition = { if (reduced) fadeOut(snapSpec()) else fadeOut(androidx.compose.animation.core.tween(160)) },
             ) {
@@ -238,7 +239,7 @@ fun MediNestAppShell(session: Session) {
         androidx.compose.animation.AnimatedVisibility(
             session.has(Permission.USE_AI) && !route.startsWith("assistant") && !dialOpen,
             modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).navigationBarsPadding()
-                .padding(start = 18.dp, bottom = if (topLevel >= 0) 88.dp else 20.dp),
+                .padding(start = 18.dp, bottom = if (topLevel >= 0) 86.dp else 14.dp),
             enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(androidx.compose.animation.core.Spring.DampingRatioMediumBouncy)) + fadeIn(),
             exit = androidx.compose.animation.scaleOut() + fadeOut(),
         ) {
@@ -250,7 +251,7 @@ fun MediNestAppShell(session: Session) {
         com.medinest.professional.core.designsystem.component.MenuScrim(dialOpen && showDial) { dialOpen = false }
         androidx.compose.animation.AnimatedVisibility(
             showDial,
-            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 88.dp),
+            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 84.dp),
             enter = androidx.compose.animation.scaleIn() + fadeIn(),
             exit = androidx.compose.animation.scaleOut() + fadeOut(),
         ) {
