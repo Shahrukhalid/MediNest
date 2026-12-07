@@ -160,6 +160,48 @@ object VitalReference {
     }
 }
 
+data class PediatricVitalCue(
+    val status: RangeStatus,
+    val bandDescription: String,
+    val source: String,
+)
+
+/**
+ * Age-specific pediatric resting reference cues for HR, RR, Temp and SpO2 (< 18 years).
+ * Screening aid only; pediatric blood pressure depends on age, sex, and height percentile (unassessed here).
+ * Sources: Kleinman et al. / AHA PALS resting pediatric ranges; Fleming S et al., Lancet 2011;377:1011-18.
+ */
+object PediatricVitalReference {
+    const val SOURCE = "AHA PALS & Fleming et al. (Lancet 2011) awake resting pediatric ranges — screening cue only."
+
+    fun assess(type: VitalType, value: Double, ageMonths: Int): PediatricVitalCue {
+        if (ageMonths >= 18 * 12) {
+            return PediatricVitalCue(VitalReference.assess(type, value, null, ageMonths / 12), "Adult range", VitalReference.SOURCE)
+        }
+        val (hrBand, rrBand, label) = when {
+            ageMonths < 1 -> Triple(100.0..180.0, 30.0..60.0, "Newborn (<1 mo)")
+            ageMonths < 12 -> Triple(100.0..160.0, 30.0..60.0, "Infant (1–11 mo)")
+            ageMonths < 36 -> Triple(90.0..150.0, 24.0..40.0, "Toddler (1–2 y)")
+            ageMonths < 72 -> Triple(80.0..140.0, 22.0..34.0, "Preschool (3–5 y)")
+            ageMonths < 156 -> Triple(70.0..120.0, 18.0..30.0, "School-age (6–12 y)")
+            else -> Triple(60.0..100.0, 12.0..18.0, "Adolescent (13–17 y)")
+        }
+        fun eval(r: ClosedFloatingPointRange<Double>) = when {
+            value < r.start -> RangeStatus.BELOW
+            value > r.endInclusive -> RangeStatus.ABOVE
+            else -> RangeStatus.WITHIN
+        }
+        return when (type) {
+            VitalType.HEART_RATE -> PediatricVitalCue(eval(hrBand), "$label: ${hrBand.start.toInt()}–${hrBand.endInclusive.toInt()} bpm", SOURCE)
+            VitalType.RESPIRATORY_RATE -> PediatricVitalCue(eval(rrBand), "$label: ${rrBand.start.toInt()}–${rrBand.endInclusive.toInt()} /min", SOURCE)
+            VitalType.TEMPERATURE -> PediatricVitalCue(eval(36.0..37.9), "$label: 36.0–37.9 °C", SOURCE)
+            VitalType.OXYGEN_SATURATION -> PediatricVitalCue(if (value < 95.0) RangeStatus.BELOW else RangeStatus.WITHIN, "$label: >= 95%", SOURCE)
+            VitalType.BLOOD_PRESSURE -> PediatricVitalCue(RangeStatus.NOT_ASSESSED, "Pediatric BP requires sex/height percentile table", SOURCE)
+            VitalType.WEIGHT, VitalType.HEIGHT -> PediatricVitalCue(RangeStatus.NOT_ASSESSED, "Assess in WHO Pediatrics growth", WhoGrowth.SOURCE)
+        }
+    }
+}
+
 /** BMI = kg / m². Adult WHO categories only; children need BMI-for-age percentiles (pediatric module). */
 object Bmi {
     fun compute(weightKg: Double, heightCm: Double): Double = ((weightKg / ((heightCm / 100) * (heightCm / 100))) * 10).roundToInt() / 10.0

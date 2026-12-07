@@ -239,7 +239,8 @@ class AnthropicApi(private val base: HttpUrl = "https://api.anthropic.com/v1/".t
     }
 
     override fun chat(key: String, request: AiRequest): Flow<AiEvent> {
-        val system = request.messages.filter { it.role == AiRole.SYSTEM }.joinToString("\n\n") { it.content }
+        val baseSystem = request.messages.filter { it.role == AiRole.SYSTEM }.joinToString("\n\n") { it.content }
+        val system = if (request.jsonMode) listOfNotNull(baseSystem.takeIf { it.isNotBlank() }, "Respond with valid JSON only.").joinToString("\n\n") else baseSystem
         val body = JSONObject().put("model", request.model).put("stream", true).put("max_tokens", request.maxTokens ?: 2048).put("temperature", 0.2)
             .put("messages", JSONArray(request.messages.filter { it.role != AiRole.SYSTEM }.map {
                 JSONObject().put("role", if (it.role == AiRole.ASSISTANT) "assistant" else "user").put("content", it.content)

@@ -100,6 +100,11 @@ class BackupViewModel @Inject constructor(
         _ui.update { it.copy(info = "Patient list exported as CSV") }
     }
 
+    fun rotateDatabaseKey() = run("Rotating local SQLCipher key…") {
+        backups.rotateDatabaseKey()
+        _ui.update { it.copy(info = "Local SQLCipher encryption key rotated and audited.") }
+    }
+
     /** The database was replaced; restart the process so every component reopens it. */
     fun restartApp() {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

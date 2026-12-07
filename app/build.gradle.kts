@@ -50,6 +50,8 @@ android {
     lint {
         // This androidx lifecycle lint check has crashed with newer Kotlin sources; the app uses no LiveData.
         disable += "NullSafeMutableLiveData"
+        // Urdu (values-ur) provides localized shell/clinical chrome and intentionally falls back to default English strings.
+        disable += "MissingTranslation"
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }

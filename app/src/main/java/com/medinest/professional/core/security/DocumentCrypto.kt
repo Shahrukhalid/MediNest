@@ -40,6 +40,18 @@ class KeystoreDataKeyProvider @Inject constructor(@ApplicationContext private va
         cached ?: loadOrCreate().also { cached = it }
     }
 
+    /** Re-wraps the existing data key with a fresh GCM IV under the Keystore master key. */
+    @Synchronized
+    fun rewrapDataKey() {
+        val dk = dataKey()
+        val kek = keystoreKey()
+        val c = Cipher.getInstance(TRANSFORMATION)
+        c.init(Cipher.ENCRYPT_MODE, kek)
+        val tmp = File(wrappedFile.parentFile, wrappedFile.name + ".tmp")
+        tmp.writeBytes(c.iv + c.doFinal(dk.encoded))
+        if (!tmp.renameTo(wrappedFile)) error("Could not re-wrap the document key")
+    }
+
     private fun keystoreKey(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }

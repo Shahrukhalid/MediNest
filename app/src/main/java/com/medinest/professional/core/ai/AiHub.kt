@@ -181,13 +181,18 @@ class AiOrchestrator @Inject constructor(
 
     /**
      * Streams from [provider], trying the next model of the same provider only when a model is unavailable before any
-     * text arrived.
+     * text arrived. Checks reported [ModelCapabilities] before issuing structured-output requests.
      */
-    fun streamWithFallback(provider: AiProvider, chain: List<String>, messages: List<ChatTurn>): Flow<AiEvent> = kotlinx.coroutines.flow.flow {
+    fun streamWithFallback(provider: AiProvider, chain: List<String>, messages: List<ChatTurn>, jsonMode: Boolean = false): Flow<AiEvent> = kotlinx.coroutines.flow.flow {
         for ((i, model) in chain.withIndex()) {
             var started = false
             try {
-                provider.stream(AiRequest(model, messages)).collect { ev -> if (ev is AiEvent.Delta) started = true; emit(ev) }
+                val caps = runCatching { provider.capabilities(model) }.getOrNull()
+                val effectiveJson = jsonMode && (caps?.structuredOutput != false)
+                val finalMsgs = if (jsonMode && !effectiveJson) {
+                    messages + ChatTurn(com.medinest.professional.core.model.AiRole.SYSTEM, "Return valid JSON matching the requested schema.")
+                } else messages
+                provider.stream(AiRequest(model, finalMsgs, jsonMode = effectiveJson)).collect { ev -> if (ev is AiEvent.Delta) started = true; emit(ev) }
                 return@flow
             } catch (e: AiError.ModelUnavailable) {
                 if (started || i == chain.lastIndex) throw e

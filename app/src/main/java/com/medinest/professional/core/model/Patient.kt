@@ -28,6 +28,7 @@ data class Patient(
     val responsibleStaffId: String?,
     val notes: String?,
     val registeredAt: Instant,
+    val gestationalAgeWeeks: Int? = null,
 ) {
     val displayId: String get() = formatPatientNumber(number)
 }
@@ -52,6 +53,7 @@ data class PatientDraft(
     val responsibleStaffId: String? = null,
     val notes: String = "",
     val emergencyContact: EmergencyContact? = null,
+    val gestationalAgeWeeks: Int? = null,
 )
 
 /** [restricted]: the user may not open this record, so only its ID is shown. */

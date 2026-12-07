@@ -96,6 +96,7 @@ class PediatricRepository @Inject constructor(
         val (_, p) = requireView(patientId)
         val dob = LocalDate.ofEpochDay(p.dateOfBirthEpochDay)
         val sex = Sex.valueOf(p.sex)
+        val gw = p.gestationalAgeWeeks
         emitAll(
             dao.observeGrowth(patientId).map { rows ->
                 rows.map { r ->
@@ -103,10 +104,25 @@ class PediatricRepository @Inject constructor(
                     val date = LocalDate.ofEpochDay(g.measuredOn)
                     val age = ChronoUnit.DAYS.between(dob, date)
                     val method = g.lengthMethod?.let { LengthMethod.valueOf(it) }
+                    val bmi = if (g.weightKg != null && g.lengthCm != null && g.lengthCm > 0.0) {
+                        com.medinest.professional.core.model.Bmi.compute(g.weightKg, g.lengthCm)
+                    } else null
                     val a = buildMap {
-                        g.weightKg?.let { v -> who.assess(GrowthIndicator.WEIGHT_FOR_AGE, sex, age, v)?.let { put(GrowthIndicator.WEIGHT_FOR_AGE, it) } }
-                        g.lengthCm?.let { v -> who.assess(GrowthIndicator.LENGTH_HEIGHT_FOR_AGE, sex, age, v, method)?.let { put(GrowthIndicator.LENGTH_HEIGHT_FOR_AGE, it) } }
-                        g.headCircumferenceCm?.let { v -> who.assess(GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE, sex, age, v)?.let { put(GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE, it) } }
+                        g.weightKg?.let { v ->
+                            who.assess(GrowthIndicator.WEIGHT_FOR_AGE, sex, age, v, gestationalAgeWeeks = gw)?.let { put(GrowthIndicator.WEIGHT_FOR_AGE, it) }
+                            who.assess(GrowthIndicator.WEIGHT_FOR_AGE_5_10, sex, age, v)?.let { put(GrowthIndicator.WEIGHT_FOR_AGE_5_10, it) }
+                        }
+                        g.lengthCm?.let { v ->
+                            who.assess(GrowthIndicator.LENGTH_HEIGHT_FOR_AGE, sex, age, v, method, gw)?.let { put(GrowthIndicator.LENGTH_HEIGHT_FOR_AGE, it) }
+                            who.assess(GrowthIndicator.HEIGHT_FOR_AGE_5_19, sex, age, v)?.let { put(GrowthIndicator.HEIGHT_FOR_AGE_5_19, it) }
+                        }
+                        g.headCircumferenceCm?.let { v ->
+                            who.assess(GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE, sex, age, v, gestationalAgeWeeks = gw)?.let { put(GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE, it) }
+                        }
+                        bmi?.let { v ->
+                            who.assess(GrowthIndicator.BMI_FOR_AGE_0_5, sex, age, v, method, gw)?.let { put(GrowthIndicator.BMI_FOR_AGE_0_5, it) }
+                            who.assess(GrowthIndicator.BMI_FOR_AGE_5_19, sex, age, v)?.let { put(GrowthIndicator.BMI_FOR_AGE_5_19, it) }
+                        }
                     }
                     GrowthPoint(g.id, date, age, g.weightKg, g.lengthCm, method, g.headCircumferenceCm, r.byName, a)
                 }

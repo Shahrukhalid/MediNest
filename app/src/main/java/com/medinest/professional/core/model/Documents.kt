@@ -28,6 +28,7 @@ data class MedicalDocument(
     val pageCount: Int?,
     val ocrStatus: OcrStatus,
     val notes: String?,
+    val encounterId: String? = null,
 ) {
     val isPdf get() = mimeType == "application/pdf"
     val isImage get() = mimeType.startsWith("image/")
@@ -46,6 +47,7 @@ data class LabReport(
     val status: LabReportStatus,
     val verifiedAt: Instant?,
     val verifiedByName: String?,
+    val encounterId: String? = null,
 )
 
 /** One result line. [valueNum] is null for non-numeric results (e.g. "Negative"). Nothing is ever inferred or filled in. */
