@@ -758,7 +758,15 @@
     <string name="dial_new_patient">New patient</string>
     <string name="dial_new_consult">New consultation</string>
     <string name="dial_book">Book appointment</string>
-    <string name="doctor_ai">Doctor AI</string>
+    <string name="assist_name">MediNest Assist</string>
+    <string name="assist_disclaimer">AI assistant for clinicians. Not a doctor: check every answer.</string>
+    <string name="assist_summary">Summarize this patient</string>
+    <string name="assist_labs">Explain latest labs</string>
+    <string name="assist_visit">Draft a visit summary</string>
+    <string name="assist_chat_patient">Ask about this patient</string>
+    <string name="assist_new_chat">Start a new chat</string>
+    <string name="assist_find_patient">Find a patient</string>
+    <string name="assist_today">Today\'s schedule</string>
     <string name="menu_more_options">More options</string>
     <string name="menu_ai_settings">AI settings</string>
     <string name="menu_settings">Settings</string>

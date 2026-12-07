@@ -35,6 +35,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.List
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -91,6 +93,7 @@ fun MediNestAppShell(session: Session) {
     val reduced = MediNestTheme.reducedMotion
 
     var dialOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var assistOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val topLevel = TopLevelDestination.entries.indexOfFirst { d -> current?.hierarchy?.any { it.route == d.route } == true }
     val tabs = TopLevelDestination.entries.map { com.medinest.professional.core.designsystem.component.TabItem(stringResource(it.label), it.icon) }
     val createActions = buildList {
@@ -225,8 +228,11 @@ fun MediNestAppShell(session: Session) {
                 composable(CLINIC_ROUTE) { ClinicSettingsScreen() }
                 if (session.has(Permission.MANAGE_STAFF)) composable(STAFF_ROUTE) { StaffScreen() }
                 composable(
-                    "assistant?patientId={patientId}",
-                    arguments = listOf(navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                    "assistant?patientId={patientId}&action={action}",
+                    arguments = listOf(
+                        navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument("action") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    ),
                 ) { AssistantScreen() }
                 composable(AI_SETTINGS_ROUTE) { com.medinest.professional.feature.ai.AiHubScreen(openProvider = { id -> nav.navigate("ai-provider/$id") }, openOffline = { nav.navigate("ai-offline") }) }
                 composable("ai-offline") { com.medinest.professional.feature.ai.OfflineModelScreen() }
@@ -248,16 +254,30 @@ fun MediNestAppShell(session: Session) {
         val route = current?.route.orEmpty()
         val onPatient = route.startsWith("patient/{patientId}")
         val patientId = if (onPatient) backStack?.arguments?.getString("patientId") else null
-        androidx.compose.animation.AnimatedVisibility(
-            session.has(Permission.USE_AI) && !route.startsWith("assistant") && !dialOpen,
-            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).navigationBarsPadding()
-                .padding(start = 18.dp, bottom = if (topLevel >= 0) 86.dp else 14.dp),
-            enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(androidx.compose.animation.core.Spring.DampingRatioMediumBouncy)) + fadeIn(),
-            exit = androidx.compose.animation.scaleOut() + fadeOut(),
-        ) {
-            com.medinest.professional.core.designsystem.component.DoctorAiBubble(stringResource(R.string.doctor_ai), {
-                nav.navigate(if (patientId != null) "assistant?patientId=$patientId" else "assistant")
-            })
+        if (session.has(Permission.USE_AI) && !route.startsWith("assistant") && !dialOpen) {
+            fun ask(action: com.medinest.professional.core.model.QuickAction?) = nav.navigate(
+                "assistant?patientId=${patientId.orEmpty()}&action=${action?.name.orEmpty()}",
+            )
+            val prompts = if (patientId != null) listOf(
+                com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_summary), Icons.Filled.List) { ask(com.medinest.professional.core.model.QuickAction.SUMMARY) },
+                com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_labs), Icons.Filled.Star) { ask(com.medinest.professional.core.model.QuickAction.LABS) },
+                com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_visit), Icons.Filled.Edit) { ask(com.medinest.professional.core.model.QuickAction.VISIT) },
+                com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_chat_patient), Icons.Filled.Person) { ask(null) },
+            ) else listOf(
+                com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_new_chat), Icons.Filled.Star) { ask(null) },
+                com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_find_patient), Icons.Filled.Person) { nav.navigateTopLevel(TopLevelDestination.PATIENTS) },
+                com.medinest.professional.core.designsystem.component.AssistPrompt(stringResource(R.string.assist_today), Icons.Filled.DateRange) { nav.navigateTopLevel(TopLevelDestination.CALENDAR) },
+            )
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+                com.medinest.professional.core.designsystem.component.AssistBubble(
+                    name = stringResource(R.string.assist_name),
+                    disclaimer = stringResource(R.string.assist_disclaimer),
+                    prompts = prompts,
+                    expanded = assistOpen,
+                    onExpandedChange = { assistOpen = it },
+                    bottomInset = if (topLevel >= 0) 74.dp else 0.dp,
+                )
+            }
         }
         val showDial = topLevel in 0..2
         com.medinest.professional.core.designsystem.component.MenuScrim(dialOpen && showDial) { dialOpen = false }
@@ -267,7 +287,7 @@ fun MediNestAppShell(session: Session) {
             enter = androidx.compose.animation.scaleIn() + fadeIn(),
             exit = androidx.compose.animation.scaleOut() + fadeOut(),
         ) {
-            com.medinest.professional.core.designsystem.component.SpeedDial(dialOpen, { dialOpen = !dialOpen }, createActions)
+            com.medinest.professional.core.designsystem.component.SpeedDial(dialOpen, { assistOpen = false; dialOpen = !dialOpen }, createActions)
         }
     }
 }

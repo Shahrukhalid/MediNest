@@ -44,6 +44,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Close
+import kotlinx.coroutines.launch
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -206,22 +213,145 @@ fun Modifier.staggeredEnter(index: Int): Modifier {
     return this.graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 16.dp.toPx() }
 }
 
+data class AssistPrompt(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+
 /**
- * "Doctor AI": a small floating orb available on every screen. Tapping it opens the assistant, about the patient on
- * screen when there is one. Nearly opaque so content scrolling behind it never shows through; the orb pulses slowly.
+ * The floating assistant ("MediNest Assist"), available on every screen.
+ * - Tap: the orb morphs open into a small panel of suggestions for the current screen (patient-specific on a
+ *   patient's page); tap again or outside to close.
+ * - Drag: move it anywhere; on release it springs to the nearest side, inside the safe area.
+ * - First appearance: its name slides out beside the orb for a moment, then tucks away.
+ * All motion is skipped with reduced motion. It is an assistant for clinicians, not a doctor, and says so.
  */
 @Composable
-fun DoctorAiBubble(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val c = MediNestTheme.colors
-    Box(
-        modifier.size(56.dp).pressScale(interaction)
-            .shadow(12.dp, CircleShape, ambientColor = c.glassShadow, spotColor = c.glassShadow)
-            .clip(CircleShape)
-            .background(MediNestTheme.scheme.surface.copy(alpha = 0.94f))
-            .border(1.dp, MediNestTheme.scheme.primary.copy(alpha = 0.35f), CircleShape)
-            .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) { AiOrb(OrbState.Working, size = 40.dp) }
+fun AssistBubble(
+    name: String,
+    disclaimer: String,
+    prompts: List<AssistPrompt>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    bottomInset: androidx.compose.ui.unit.Dp,
+) {
+    val reduced = MediNestTheme.reducedMotion
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val bubble = 56.dp
+        val margin = 16.dp
+        val maxX = with(density) { (maxWidth - bubble - margin * 2).toPx() }
+        val maxY = with(density) { (maxHeight - bubble - bottomInset - margin * 2).toPx() }
+        val x = remember { Animatable(0f) }
+        val y = remember { Animatable(0f) } // 0 = resting spot above the dock; negative = higher
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val onRight = x.value > maxX / 2
+        var peek by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(!reduced) }
+        LaunchedEffect(Unit) { if (peek) { kotlinx.coroutines.delay(2600); peek = false } }
+
+        MenuScrim(expanded) { onExpandedChange(false) }
+
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = margin, bottom = bottomInset + margin)
+                .offset { androidx.compose.ui.unit.IntOffset(x.value.toInt(), y.value.toInt()) }
+                .then(if (expanded) Modifier.width(280.dp) else Modifier)
+                .offset(x = if (expanded && onRight) bubble - 280.dp else 0.dp),
+            horizontalAlignment = if (onRight) Alignment.End else Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AnimatedVisibility(
+                expanded,
+                enter = if (reduced) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium), initialScale = 0.6f,
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (onRight) 1f else 0f, 1f)),
+                exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.7f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (onRight) 1f else 0f, 1f)),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), elevated = true)
+                        .background(MediNestTheme.scheme.surface.copy(alpha = 0.55f))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AiOrb(OrbState.Idle, size = 30.dp)
+                        Text(name, style = MediNestTheme.typography.titleSmall, color = MediNestTheme.scheme.onSurface)
+                    }
+                    Text(disclaimer, style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                    prompts.forEachIndexed { i, p ->
+                        val shown = remember { Animatable(if (reduced) 1f else 0f) }
+                        LaunchedEffect(Unit) { if (!reduced) { kotlinx.coroutines.delay(60L + i * 55L); shown.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)) } }
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .graphicsLayer { alpha = shown.value; translationY = (1f - shown.value) * 14.dp.toPx() }
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MediNestTheme.scheme.primary.copy(alpha = 0.08f))
+                                .clickable(role = Role.Button) { onExpandedChange(false); p.onClick() }
+                                .padding(horizontal = 12.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(p.icon, null, tint = MediNestTheme.scheme.primary, modifier = Modifier.size(18.dp))
+                            Text(p.label, style = MediNestTheme.typography.bodyMedium, color = MediNestTheme.scheme.onSurface)
+                        }
+                    }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onRight) PeekLabel(name, peek && !expanded)
+                val interaction = remember { MutableInteractionSource() }
+                val c = MediNestTheme.colors
+                val glow by androidx.compose.animation.core.rememberInfiniteTransition(label = "assistGlow")
+                    .animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(2400), androidx.compose.animation.core.RepeatMode.Reverse), label = "glow")
+                val ring = if (reduced || expanded) 0f else glow
+                Box(
+                    Modifier.size(bubble)
+                        .pointerInput(maxX, maxY) {
+                            detectDragGestures(
+                                onDragStart = { onExpandedChange(false); peek = false },
+                                onDragEnd = {
+                                    scope.launch { x.animateTo(if (x.value > maxX / 2) maxX else 0f, if (reduced) snap() else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
+                                },
+                            ) { change, drag ->
+                                change.consume()
+                                scope.launch {
+                                    x.snapTo((x.value + drag.x).coerceIn(0f, maxX))
+                                    y.snapTo((y.value + drag.y).coerceIn(-maxY, 0f))
+                                }
+                            }
+                        }
+                        .pressScale(interaction)
+                        .drawBehind {
+                            if (ring > 0f) drawCircle(c.heroStart.copy(alpha = 0.25f * (1f - ring)), radius = size.minDimension / 2 * (1f + 0.25f * ring))
+                        }
+                        .shadow(12.dp, CircleShape, ambientColor = c.glassShadow, spotColor = c.glassShadow)
+                        .clip(CircleShape)
+                        .background(MediNestTheme.scheme.surface.copy(alpha = 0.94f))
+                        .border(1.dp, MediNestTheme.scheme.primary.copy(alpha = 0.35f), CircleShape)
+                        .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button) { peek = false; onExpandedChange(!expanded) }
+                        .semantics { contentDescription = name },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.animation.Crossfade(expanded, label = "assistIcon") { open ->
+                        if (open) Icon(androidx.compose.material.icons.Icons.Filled.Close, null, tint = MediNestTheme.scheme.primary, modifier = Modifier.size(24.dp))
+                        else AiOrb(OrbState.Working, size = 40.dp)
+                    }
+                }
+                if (!onRight) PeekLabel(name, peek && !expanded)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeekLabel(text: String, visible: Boolean) {
+    AnimatedVisibility(
+        visible,
+        enter = fadeIn() + androidx.compose.animation.expandHorizontally(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)),
+        exit = fadeOut() + androidx.compose.animation.shrinkHorizontally(),
+    ) {
+        Text(
+            text,
+            Modifier.glass(RoundedCornerShape(16.dp), elevated = true).padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MediNestTheme.typography.labelLarge, color = MediNestTheme.scheme.onSurface, maxLines = 1,
+        )
+    }
 }
