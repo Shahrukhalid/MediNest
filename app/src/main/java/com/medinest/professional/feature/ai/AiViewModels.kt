@@ -119,6 +119,13 @@ class AssistantViewModel @Inject constructor(
     init {
         patientId?.let { id -> viewModelScope.launch { runCatching { _patient.value = patients.observePatient(id).first() } } }
         viewModelScope.launch { _recipient.value = runCatching { ai.recipientDescription() }.getOrDefault("") }
+        // Opened from MediNest Assist with a suggestion: run it once, but only after sharing consent is on record.
+        val start = savedState.get<String>("action")?.let { n -> QuickAction.entries.firstOrNull { it.name == n } }
+        if (start != null && savedState.get<Boolean>("actionDone") != true) viewModelScope.launch {
+            savedState["actionDone"] = true
+            val ok = patientId == null || kotlinx.coroutines.withTimeoutOrNull(3000) { consent.first { it != null } } == true
+            if (ok) quick(start) else _state.update { it.copy(info = "Record the patient's AI-sharing consent, then tap the suggestion again.") }
+        }
     }
 
     fun toggle(c: ContextCategory) = _state.update { it.copy(categories = if (c in it.categories) it.categories - c else it.categories + c, preview = null) }

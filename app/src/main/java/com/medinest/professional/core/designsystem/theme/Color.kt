@@ -138,6 +138,13 @@ internal fun accentPalette(a: com.medinest.professional.core.model.AccentTheme):
     com.medinest.professional.core.model.AccentTheme.MEDICAL_BLUE -> AccentPalette(
         Color(0xFF1E7BE0), Color(0xFFDCEBFF), Color(0xFF7FB6FF), Color(0xFF184F8F),
         Color(0xFF2E9BF0), Color(0xFF1659C7), Color(0xFF3AA6F5), Color(0xFF123F8A))
+    // Blue and green together: a teal-blue primary with a green-to-blue hero.
+    com.medinest.professional.core.model.AccentTheme.OCEAN -> AccentPalette(
+        Color(0xFF0B7FA6), Color(0xFFD6F1F4), Color(0xFF6FD0E6), Color(0xFF0B4F68),
+        Color(0xFF18B39B), Color(0xFF1E6FD9), Color(0xFF2CC7AE), Color(0xFF1A4FA8))
+    com.medinest.professional.core.model.AccentTheme.ROSE_PINK -> AccentPalette(
+        Color(0xFFC72C67), Color(0xFFFFE0EB), Color(0xFFFF8FB6), Color(0xFF7A1E43),
+        Color(0xFFF2689A), Color(0xFFC2185B), Color(0xFFFF7EAA), Color(0xFF8E1A48))
     com.medinest.professional.core.model.AccentTheme.ROYAL_PURPLE -> AccentPalette(
         Color(0xFF6D4FD8), Color(0xFFEAE3FF), Color(0xFFBBA6FF), Color(0xFF45309A),
         Color(0xFF8A6CF0), Color(0xFF5636C4), Color(0xFF9A80F5), Color(0xFF3B2690))
