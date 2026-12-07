@@ -88,11 +88,12 @@ fun GlassTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, mo
             .padding(6.dp),
     ) {
         val slot = maxWidth / items.size
-        val x by animateDpAsState(slot * selected.coerceAtLeast(0), if (reduced) spring(stiffness = Spring.StiffnessHigh) else Bouncy, label = "tabPill")
+        val x by animateDpAsState(slot * selected.coerceAtLeast(0), if (reduced) spring(stiffness = Spring.StiffnessHigh) else androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "tabPill")
         if (selected >= 0) Box(
             Modifier.offset(x = x).width(slot).fillMaxHeight()
                 .clip(RoundedCornerShape(24.dp))
-                .background(MediNestTheme.scheme.primary.copy(alpha = 0.16f)),
+                .background(Brush.horizontalGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary.map { it.copy(alpha = 0.24f) }))
+                .border(1.dp, Brush.horizontalGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary.map { it.copy(alpha = 0.55f) }), RoundedCornerShape(24.dp)),
         )
         Row(Modifier.fillMaxSize()) {
             items.forEachIndexed { i, item ->

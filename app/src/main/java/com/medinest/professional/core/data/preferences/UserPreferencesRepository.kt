@@ -43,7 +43,7 @@ class UserPreferencesRepository @Inject constructor(
 
     val accent: Flow<com.medinest.professional.core.model.AccentTheme> = dataStore.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
-        .map { p -> com.medinest.professional.core.model.AccentTheme.entries.firstOrNull { it.name == p[ACCENT_KEY] } ?: com.medinest.professional.core.model.AccentTheme.EMERALD }
+        .map { p -> com.medinest.professional.core.model.AccentTheme.entries.firstOrNull { it.name == p[ACCENT_KEY] } ?: com.medinest.professional.core.model.AccentTheme.OCEAN }
 
     suspend fun setAccent(a: com.medinest.professional.core.model.AccentTheme) {
         dataStore.edit { it[ACCENT_KEY] = a.name }
