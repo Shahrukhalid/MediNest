@@ -112,6 +112,7 @@ class ActivityViewModel @Inject constructor(
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 private val DAY = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+private val TIMELINE_KINDS = setOf(ActivityKind.CONSULT, ActivityKind.LAB, ActivityKind.DOCUMENT, ActivityKind.MEDICINE, ActivityKind.VACCINE, ActivityKind.AI, ActivityKind.APPOINTMENT, ActivityKind.GROWTH)
 private val PRESET_TIMES = listOf(6, 8, 10, 12, 14, 16, 18, 20, 22).map { LocalTime.of(it, 0) }
 
 /** Activity feed for one patient: today's medicines, alerts, and everything recorded, newest first. */
@@ -123,6 +124,7 @@ fun ActivityTab(vm: ActivityViewModel = hiltViewModel()) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var asTimeline by rememberSaveable { mutableStateOf(false) }
     var showAlerts by remember { mutableStateOf(false) }
     var showReminders by remember { mutableStateOf(false) }
     val sp = MediNestTheme.spacing
@@ -163,13 +165,32 @@ fun ActivityTab(vm: ActivityViewModel = hiltViewModel()) {
             ActivityGroup.entries.forEach { g -> FilterChip(filter == g.name, { filter = g.name }, { Text(stringResource(groupLabel(g))) }) }
         }
 
+        androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf(R.string.view_feed, R.string.view_timeline).forEachIndexed { i, label ->
+                androidx.compose.material3.SegmentedButton(selected = asTimeline == (i == 1), onClick = { asTimeline = i == 1 },
+                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2)) { Text(stringResource(label)) }
+            }
+        }
+
         val shown = feed.filter { filter == null || it.kind.group.name == filter }
         if (shown.isEmpty()) EmptyState(stringResource(R.string.activity_empty_title), stringResource(R.string.activity_empty_body))
-        var lastDay: java.time.LocalDate? = null
-        shown.forEachIndexed { i, item ->
-            val day = item.at.atZone(zone).toLocalDate()
-            if (day != lastDay) { Text(DAY.format(day), style = MediNestTheme.typography.labelLarge, color = MediNestTheme.scheme.onSurfaceVariant, modifier = Modifier.padding(top = sp.xs)); lastDay = day }
-            ActivityRowCard(item, zone, Modifier.staggeredEnter((i + 1).coerceAtMost(10)))
+        if (asTimeline) {
+            // Record history: the key clinical events only, as a timeline that draws itself in.
+            val key = shown.filter { it.kind in TIMELINE_KINDS }.take(60)
+            com.medinest.professional.core.designsystem.component.RecordTimeline(key, { kindStyle(it.kind).second }) { item ->
+                Column {
+                    Text(DAY.format(item.at.atZone(zone).toLocalDate()) + " · " + stringResource(kindLabel(item.kind)), style = MediNestTheme.typography.labelMedium, color = MediNestTheme.scheme.onSurfaceVariant)
+                    Text(pretty(item.title), style = MediNestTheme.typography.titleSmall)
+                    detail(item)?.let { Text(it, style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant) }
+                }
+            }
+        } else {
+            var lastDay: java.time.LocalDate? = null
+            shown.forEachIndexed { i, item ->
+                val day = item.at.atZone(zone).toLocalDate()
+                if (day != lastDay) { Text(DAY.format(day), style = MediNestTheme.typography.labelLarge, color = MediNestTheme.scheme.onSurfaceVariant, modifier = Modifier.padding(top = sp.xs)); lastDay = day }
+                ActivityRowCard(item, zone, Modifier.staggeredEnter((i + 1).coerceAtMost(10)))
+            }
         }
     }
 

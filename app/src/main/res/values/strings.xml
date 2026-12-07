@@ -826,4 +826,7 @@
         <item quantity="one">%1$d new report or AI draft to review</item>
         <item quantity="other">%1$d new reports or AI drafts to review</item>
     </plurals>
+    <string name="view_feed">Feed</string>
+    <string name="view_timeline">Timeline</string>
+    <string name="medication_timeline">Medication timeline</string>
 </resources>
