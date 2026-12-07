@@ -23,9 +23,19 @@ class DatabaseKeyManager @Inject constructor(private val secrets: SecretStore) {
     /** SQLCipher raw-key form `x'<64 hex>'`, which skips passphrase key derivation. */
     @Synchronized
     fun sqlcipherKey(): String {
-        val hex = runCatching { secrets.get(NAME) }.getOrNull() ?: ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }.also { secrets.put(NAME, it) }
+        val hex = runCatching { secrets.get(NAME) }.getOrNull() ?: newRandomHex().also { secrets.put(NAME, it) }
         return "x'$hex'"
     }
+
+    /** Generates and persists a fresh 256-bit SQLCipher key after [rekey] succeeds on the open database. */
+    @Synchronized
+    fun rotateDatabaseKey(db: SupportSQLiteDatabase) {
+        val nextHex = newRandomHex()
+        db.query("PRAGMA rekey = \"x'$nextHex'\"").use { it.moveToFirst() }
+        secrets.put(NAME, nextHex)
+    }
+
+    private fun newRandomHex(): String = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
     private companion object { const val NAME = "db_key" }
 }

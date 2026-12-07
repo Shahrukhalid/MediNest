@@ -65,8 +65,14 @@ class ReferenceRepository @Inject constructor(
 ) {
     val settings: Flow<RegionSettings> get() = region.settings
 
-    /** Reference sources applicable to the clinic's country. Regional catalogs are added here. */
-    fun sourcesFor(settings: RegionSettings): List<ReferenceSource> = listOf(terminology.source, labels.source)
+    /** Reference sources applicable to the clinic's country. */
+    fun sourcesFor(settings: RegionSettings): List<ReferenceSource> = buildList {
+        add(terminology.source)
+        add(labels.source)
+        if (settings.countryCode.isNotBlank() && !settings.countryCode.equals("US", ignoreCase = true)) {
+            add(ReferenceSource.CLINIC_FORMULARY)
+        }
+    }
 
     suspend fun saveSettings(countryCode: String, enabled: Boolean) {
         val s = sessions.require(Permission.MANAGE_CLINIC)

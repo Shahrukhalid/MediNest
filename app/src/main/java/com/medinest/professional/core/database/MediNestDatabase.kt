@@ -78,7 +78,7 @@ import com.medinest.professional.core.database.entity.StaffPatientAccessEntity
         com.medinest.professional.core.database.entity.CarePlanEntity::class,
         com.medinest.professional.core.database.entity.CarePlanTaskEntity::class,
     ],
-    version = 18,
+    version = 19,
     exportSchema = true,
 )
 abstract class MediNestDatabase : RoomDatabase() {

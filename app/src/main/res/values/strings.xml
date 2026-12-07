@@ -1009,4 +1009,30 @@
     <string name="entry_source_label">Recorded by</string>
     <string name="notification_permission_note">Enable notifications in system settings to receive local care and medication reminders.</string>
     <string name="allow_notifications">Enable notifications</string>
+
+    <string name="range_within_pediatric">Within pediatric band</string>
+    <string name="range_above_pediatric">Above pediatric band</string>
+    <string name="range_below_pediatric">Below pediatric band</string>
+    <string name="field_gestational_age_weeks">Gestational age at birth (weeks, optional 22–42)</string>
+    <string name="prematurity_active_chip">Prematurity correction active (%1$d w gestation, &lt;24 m)</string>
+    <string name="consultation_linked_docs">Linked documents &amp; labs</string>
+    <string name="link_document">Link document</string>
+    <string name="unlink">Unlink</string>
+    <string name="appt_repeat">Repeat schedule</string>
+    <string name="appt_repeat_count">Occurrences</string>
+    <string name="appt_series_badge">Series · %1$s</string>
+    <string name="appt_cancel_series">Cancel all remaining appointments in series</string>
+    <string name="dash_recent_consultations">Recent consultations</string>
+    <string name="dash_recent_reports">Recent reports &amp; labs</string>
+    <string name="import_fhir">Import FHIR R4 bundle</string>
+    <string name="rotate_db_key_title">Rotate local database key</string>
+    <string name="rotate_db_key_body">Re-keys the on-device SQLCipher database with a fresh random 256-bit key (PRAGMA rekey). Keep an encrypted backup first.</string>
+    <string name="rotate_db_key_action">Rotate DB key</string>
+    <string name="data_processing_consent_title">Data processing consent</string>
+    <string name="data_processing_consent_body">Record whether the patient consented to local clinical record processing and storage on this clinic device.</string>
+    <string name="grant_data_consent">Record data consent</string>
+    <string name="consent_granted_label">Consent granted</string>
+    <string name="consent_revoked_label">Consent withdrawn</string>
+    <string name="consent_not_recorded_label">Consent not recorded</string>
+    <string name="close">Close</string>
 </resources>

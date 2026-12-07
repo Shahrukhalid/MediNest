@@ -101,6 +101,16 @@ fun PatientFormScreen(onSaved: (String) -> Unit, onCancel: () -> Unit, viewModel
                             { id -> st.doctors.firstOrNull { it.id == id }?.name ?: stringResource(R.string.unassigned) }) { v -> viewModel.edit { copy(responsibleStaffId = v) } }
                     }
                     err("responsible")?.let { Text(it, color = MediNestTheme.scheme.error) }
+                    FormField(
+                        stringResource(R.string.field_gestational_age_weeks),
+                        d.gestationalAgeWeeks?.toString().orEmpty(),
+                        { v ->
+                            val clean = v.filter(Char::isDigit).take(2)
+                            viewModel.edit { copy(gestationalAgeWeeks = clean.toIntOrNull()) }
+                        },
+                        error = err("gestationalAgeWeeks"),
+                        keyboardType = KeyboardType.Number,
+                    )
                     FormField(stringResource(R.string.field_notes), d.notes, { v -> viewModel.edit { copy(notes = v) } }, singleLine = false)
                 }
             }

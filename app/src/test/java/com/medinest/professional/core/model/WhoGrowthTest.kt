@@ -57,8 +57,41 @@ class WhoGrowthTest {
 
     @Test fun nothingIsInventedOutsideCoverage() {
         assertNull(who.assess(GrowthIndicator.WEIGHT_FOR_AGE, Sex.MALE, 1857, 20.0))
+        assertNull(who.assess(GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE, Sex.MALE, 1827, 50.5))
         assertNull(who.assess(GrowthIndicator.WEIGHT_FOR_AGE, Sex.UNKNOWN, 100, 6.0))
         assertNull(who.assess(GrowthIndicator.WEIGHT_FOR_AGE, Sex.INTERSEX, 100, 6.0))
+    }
+
+    @Test fun who2007FiveToNineteenAndBmiMatchPublishedReferenceVectors() {
+        // Vectors pinned directly from WHO AnthroPlus survey_who2007_z.csv
+        val boyDays = kotlin.math.round(166.59 * WhoGrowth.DAYS_PER_MONTH).toLong()
+        assertEquals(-1.13, who.assess(GrowthIndicator.HEIGHT_FOR_AGE_5_19, Sex.MALE, boyDays, 153.7)!!.zScore, 0.02)
+        assertEquals(0.94, who.assess(GrowthIndicator.BMI_FOR_AGE_5_19, Sex.MALE, boyDays, 21.4615)!!.zScore, 0.02)
+
+        val girlDays = kotlin.math.round(133.88 * WhoGrowth.DAYS_PER_MONTH).toLong()
+        assertEquals(-0.25, who.assess(GrowthIndicator.HEIGHT_FOR_AGE_5_19, Sex.FEMALE, girlDays, 144.3)!!.zScore, 0.02)
+        assertEquals(1.65, who.assess(GrowthIndicator.BMI_FOR_AGE_5_19, Sex.FEMALE, girlDays, 22.3316)!!.zScore, 0.02)
+
+        val highTailDays = kotlin.math.round(188.57 * WhoGrowth.DAYS_PER_MONTH).toLong()
+        assertEquals(4.21, who.assess(GrowthIndicator.BMI_FOR_AGE_5_19, Sex.MALE, highTailDays, 43.0255)!!.zScore, 0.02)
+
+        // WHO 2006 BMI-for-age 0–5y loaded properly
+        assertEquals(0.0, who.assess(GrowthIndicator.BMI_FOR_AGE_0_5, Sex.MALE, 0, 13.4069)!!.zScore, 1e-4)
+    }
+
+    @Test fun prematurityCorrectionAppliesBelowTwentyFourMonths() {
+        val (corrected, note) = WhoGrowth.correctedAgeDays(chronologicalDays = 100L, gestationalWeeks = 32)
+        assertEquals(44L, corrected)
+        assertTrue(note!!.contains("32 wk"))
+
+        val (unadjusted, noNote) = WhoGrowth.correctedAgeDays(chronologicalDays = 800L, gestationalWeeks = 32)
+        assertEquals(800L, unadjusted)
+        assertNull(noNote)
+
+        val a = who.assess(GrowthIndicator.WEIGHT_FOR_AGE, Sex.MALE, 100L, 4.5, gestationalAgeWeeks = 32)!!
+        val expectedAt44d = who.assess(GrowthIndicator.WEIGHT_FOR_AGE, Sex.MALE, 44L, 4.5)!!
+        assertEquals(expectedAt44d.zScore, a.zScore, 1e-9)
+        assertTrue(a.note!!.contains("Prematurity-corrected"))
     }
 
     @Test fun pediatricSummaries() {

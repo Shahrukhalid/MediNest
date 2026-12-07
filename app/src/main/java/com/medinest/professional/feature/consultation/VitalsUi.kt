@@ -27,6 +27,7 @@ import com.medinest.professional.core.designsystem.component.ClinicalStatus
 import com.medinest.professional.core.designsystem.component.FormError
 import com.medinest.professional.core.designsystem.component.StatusChip
 import com.medinest.professional.core.designsystem.theme.MediNestTheme
+import com.medinest.professional.core.model.PediatricVitalReference
 import com.medinest.professional.core.model.RangeStatus
 import com.medinest.professional.core.model.VitalInput
 import com.medinest.professional.core.model.VitalReading
@@ -48,16 +49,29 @@ fun vitalLabel(t: VitalType): String = stringResource(
     },
 )
 
-/** Range cue next to a reading. Children get "not assessed" because adult ranges must not be applied to them. */
+/** Range cue next to a reading: adult ranges >= 18y; source-cited pediatric age bands < 18y (BP percentile unassessed). */
 @Composable
-fun RangeChip(r: VitalReading, ageYears: Int) {
+fun RangeChip(r: VitalReading, ageYears: Int, ageMonths: Int = ageYears * 12) {
+    if (ageYears < 18) {
+        val cue = PediatricVitalReference.assess(r.type, r.value, ageMonths)
+        when (cue.status) {
+            RangeStatus.ABOVE -> StatusChip(stringResource(R.string.range_above_pediatric), ClinicalStatus.FollowUp)
+            RangeStatus.BELOW -> StatusChip(stringResource(R.string.range_below_pediatric), ClinicalStatus.FollowUp)
+            RangeStatus.WITHIN -> StatusChip(stringResource(R.string.range_within_pediatric), ClinicalStatus.Healthy)
+            RangeStatus.NOT_ASSESSED -> if (r.type != VitalType.WEIGHT && r.type != VitalType.HEIGHT) {
+                StatusChip(stringResource(R.string.range_not_assessed_child), ClinicalStatus.Info)
+            }
+        }
+        if (cue.bandDescription.isNotBlank() && r.type != VitalType.WEIGHT && r.type != VitalType.HEIGHT) {
+            Text(cue.bandDescription, style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        }
+        return
+    }
     when (VitalReference.assess(r.type, r.value, r.value2, ageYears)) {
         RangeStatus.ABOVE -> StatusChip(stringResource(R.string.range_above), ClinicalStatus.FollowUp)
         RangeStatus.BELOW -> StatusChip(stringResource(R.string.range_below), ClinicalStatus.FollowUp)
         RangeStatus.WITHIN -> StatusChip(stringResource(R.string.range_within), ClinicalStatus.Healthy)
-        RangeStatus.NOT_ASSESSED -> if (ageYears < 18 && r.type != VitalType.WEIGHT && r.type != VitalType.HEIGHT) {
-            StatusChip(stringResource(R.string.range_not_assessed_child), ClinicalStatus.Info)
-        }
+        RangeStatus.NOT_ASSESSED -> Unit
     }
 }
 

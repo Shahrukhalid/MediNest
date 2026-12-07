@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -97,6 +99,7 @@ data class EditorState(
 class ConsultationViewModel @Inject constructor(
     private val repo: ClinicalRepository,
     private val prescriptions: com.medinest.professional.core.data.PrescriptionRepository,
+    private val documents: com.medinest.professional.core.data.DocumentRepository,
     private val patients: PatientRepository,
     sessions: SessionManager,
     savedState: SavedStateHandle,
@@ -106,6 +109,18 @@ class ConsultationViewModel @Inject constructor(
     val canWrite = session?.has(Permission.WRITE_CLINICAL_NOTES) == true
     val canRecordVitals = session?.has(Permission.RECORD_VITALS) == true
     val canPrescribe = session?.has(Permission.PRESCRIBE) == true
+    val canViewDocs = session?.has(Permission.VIEW_DOCUMENTS) == true
+    val canUploadDocs = session?.has(Permission.UPLOAD_DOCUMENTS) == true
+
+    val linkedDocuments: StateFlow<List<com.medinest.professional.core.model.MedicalDocument>> =
+        if (canViewDocs) documents.observeDocumentsForEncounter(encounterId).catch { emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        else MutableStateFlow(emptyList())
+
+    val linkedLabs: StateFlow<List<com.medinest.professional.core.model.LabReport>> =
+        if (session?.has(Permission.VIEW_CLINICAL_NOTES) == true) documents.observeLabReportsForEncounter(encounterId).catch { emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        else MutableStateFlow(emptyList())
 
     private val _openedPrescription = MutableStateFlow<String?>(null)
     val openedPrescription: StateFlow<String?> = _openedPrescription.asStateFlow()
@@ -115,6 +130,18 @@ class ConsultationViewModel @Inject constructor(
     val encounter: StateFlow<LoadState<Encounter?>> = repo.observeEncounter(encounterId).load(this, "Could not open this consultation.")
     val diagnoses: StateFlow<LoadState<List<Diagnosis>>> = repo.observeDiagnoses(encounterId).load(this, "Could not load diagnoses.")
     val amendments: StateFlow<LoadState<List<Amendment>>> = repo.observeAmendments(encounterId).load(this, "Could not load amendments.")
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val patientDocuments: StateFlow<List<com.medinest.professional.core.model.MedicalDocument>> =
+        if (canViewDocs) encounter.flatMapLatest { st ->
+            val pid = (st as? LoadState.Ready)?.value?.patientId ?: return@flatMapLatest flowOf(emptyList())
+            documents.observeDocuments(pid, null, "")
+        }.catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        else MutableStateFlow(emptyList())
+
+    fun linkDocument(documentId: String, link: Boolean) = run(if (link) "Document linked" else "Document unlinked") {
+        documents.linkDocumentToEncounter(documentId, if (link) encounterId else null)
+    }
 
     private val _patient = MutableStateFlow<Patient?>(null)
     val patient: StateFlow<Patient?> = _patient.asStateFlow()

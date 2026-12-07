@@ -272,6 +272,27 @@ fun AppointmentEditorScreen(onDone: () -> Unit, vm: AppointmentEditorViewModel =
                 }
                 DateField(stringResource(R.string.appt_date), d.date.toString(), { v -> runCatching { LocalDate.parse(v) }.getOrNull()?.let { vm.edit { copy(date = it) } } }, enabled = editable)
                 TimeField(stringResource(R.string.appt_time), d.startTime, { v -> vm.edit { copy(startTime = v) } }, error = err("startTime"), enabled = editable)
+                if (st.id == null && editable) {
+                    Text(stringResource(R.string.appt_repeat), style = MediNestTheme.clinicalType.fieldLabel)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        com.medinest.professional.core.model.AppointmentRecurrence.entries.forEach { rec ->
+                            FilterChip(d.recurrence == rec, {
+                                vm.edit { copy(recurrence = rec, recurrenceCount = if (rec == com.medinest.professional.core.model.AppointmentRecurrence.NONE) 1 else recurrenceCount.coerceAtLeast(4)) }
+                            }, { Text(rec.label) })
+                        }
+                    }
+                    if (d.recurrence != com.medinest.professional.core.model.AppointmentRecurrence.NONE) {
+                        Text(stringResource(R.string.appt_repeat_count), style = MediNestTheme.clinicalType.fieldLabel)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(2, 4, 6, 8, 12).forEach { cnt ->
+                                FilterChip(d.recurrenceCount == cnt, { vm.edit { copy(recurrenceCount = cnt) } }, { Text("$cnt×") })
+                            }
+                        }
+                    }
+                }
+                a?.seriesId?.let {
+                    StatusChip(stringResource(R.string.appt_series_badge, a.recurrenceRule.label), ClinicalStatus.Info)
+                }
                 Text(stringResource(R.string.duration_min), style = MediNestTheme.clinicalType.fieldLabel)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(10, 15, 20, 30, 45, 60, 90).forEach { m -> FilterChip(d.durationMinutes == m, { if (editable) vm.edit { copy(durationMinutes = m) } }, { Text("$m") }) }
@@ -289,7 +310,7 @@ fun AppointmentEditorScreen(onDone: () -> Unit, vm: AppointmentEditorViewModel =
         }
         st.error?.takeIf { it.field == null || it.field == "duration" || it.field == "reminder" || it.field == "status" || it.field == "reason" }?.let { ErrorState(it.message) }
         if (editable) MediNestButton(stringResource(if (st.saving) R.string.saving else R.string.save), { vm.save() }, Modifier.fillMaxWidth(), enabled = !st.saving)
-        if (a != null && editable) Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+        if (a != null && editable) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
             MediNestButton(stringResource(R.string.mark_completed), { vm.setStatus(AppointmentStatus.COMPLETED, null) }, kind = ButtonKind.Secondary)
             MediNestButton(stringResource(R.string.no_show), { vm.setStatus(AppointmentStatus.NO_SHOW, null) }, kind = ButtonKind.Secondary)
             MediNestButton(stringResource(R.string.cancel), { cancelling = true }, kind = ButtonKind.Critical)
@@ -309,11 +330,26 @@ fun AppointmentEditorScreen(onDone: () -> Unit, vm: AppointmentEditorViewModel =
     )
     if (cancelling) {
         var reason by remember { mutableStateOf("") }
+        var cancelEntireSeries by remember { mutableStateOf(false) }
         GlassAlertDialog(
             onDismissRequest = { cancelling = false },
             title = { Text(stringResource(R.string.cancel_appointment)) },
-            text = { FormField(stringResource(R.string.reason), reason, { reason = it }) },
-            confirmButton = { TextButton(enabled = reason.isNotBlank(), onClick = { vm.setStatus(AppointmentStatus.CANCELLED, reason); cancelling = false }) { Text(stringResource(R.string.confirm)) } },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(sp.sm)) {
+                    FormField(stringResource(R.string.reason), reason, { reason = it })
+                    a?.seriesId?.let {
+                        FilterChip(cancelEntireSeries, { cancelEntireSeries = !cancelEntireSeries }, { Text(stringResource(R.string.appt_cancel_series)) })
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = reason.isNotBlank(), onClick = {
+                    val sid = a?.seriesId
+                    if (cancelEntireSeries && sid != null) vm.cancelSeries(sid, reason)
+                    else vm.setStatus(AppointmentStatus.CANCELLED, reason)
+                    cancelling = false
+                }) { Text(stringResource(R.string.confirm)) }
+            },
             dismissButton = { TextButton(onClick = { cancelling = false }) { Text(stringResource(R.string.back)) } },
         )
     }

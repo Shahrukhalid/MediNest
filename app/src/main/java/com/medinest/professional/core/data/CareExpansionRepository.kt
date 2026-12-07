@@ -345,7 +345,15 @@ class CareExpansionRepository @Inject constructor(
 
     suspend fun hasMaternalRecords(patientId: String): Boolean {
         requireCareView(patientId)
+        if (patients.latestConsent(patientId, ConsentType.MATERNAL_HEALTH_TRACKING.name) != true) return false
         return dao.countMaternal(patientId) > 0
+    }
+
+    fun observeDataProcessingConsent(patientId: String): Flow<Boolean?> = flow {
+        val s = sessions.require(Permission.VIEW_PATIENT_DEMOGRAPHICS)
+        val p = patients.getById(patientId) ?: throw ConflictException("Patient not found")
+        if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.VIEW_PATIENT_DEMOGRAPHICS)
+        emitAll(patients.observeLatestConsent(patientId, ConsentType.DATA_PROCESSING.name))
     }
 
     fun observeMaternalHealth(patientId: String): Flow<List<MaternalHealthRecord>> = flow {
@@ -682,7 +690,7 @@ class CareExpansionRepository @Inject constructor(
         val canCare = s.has(Permission.VIEW_CLINICAL_NOTES) || s.has(Permission.RECORD_VITALS)
 
         val feedFlow = if (canCare) activityDao.observeFeed(listOf(patientId), 200) else flowOf(emptyList())
-        val auditFlow = if (includeAudit) auditLogDao.observeForEntity("patient", patientId) else flowOf(emptyList())
+        val auditFlow = if (includeAudit && s.has(Permission.VIEW_AUDIT_LOG)) auditLogDao.observeForEntity("patient", patientId) else flowOf(emptyList())
         val maternalConsentFlow = if (canCare) patients.observeLatestConsent(patientId, ConsentType.MATERNAL_HEALTH_TRACKING.name) else flowOf(null)
         val wellnessConsentFlow = if (canCare) patients.observeLatestConsent(patientId, ConsentType.MENTAL_WELLNESS_TRACKING.name) else flowOf(null)
         val maternalFlow = if (canCare) dao.observeMaternal(patientId) else flowOf(emptyList())

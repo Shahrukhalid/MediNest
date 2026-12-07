@@ -144,10 +144,27 @@ fun PediatricTab(patient: Patient, vm: PediatricViewModel = hiltViewModel()) {
 @Composable
 private fun GrowthSection(patient: Patient, vm: PediatricViewModel) {
     val growth by vm.growth.collectAsStateWithLifecycle()
-    var indicator by rememberSaveable { mutableStateOf(GrowthIndicator.WEIGHT_FOR_AGE) }
+    val ageDaysNow = java.time.temporal.ChronoUnit.DAYS.between(patient.dateOfBirth, LocalDate.now()).coerceAtLeast(0L)
+    val availableIndicators = remember(ageDaysNow) {
+        if (ageDaysNow <= WhoGrowth.MAX_DAY) listOf(
+            GrowthIndicator.WEIGHT_FOR_AGE,
+            GrowthIndicator.LENGTH_HEIGHT_FOR_AGE,
+            GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE,
+            GrowthIndicator.BMI_FOR_AGE_0_5,
+        ) else listOfNotNull(
+            GrowthIndicator.HEIGHT_FOR_AGE_5_19,
+            GrowthIndicator.BMI_FOR_AGE_5_19,
+            if (ageDaysNow <= WhoGrowth.MAX_DAY_WFA_2007) GrowthIndicator.WEIGHT_FOR_AGE_5_10 else null,
+        )
+    }
+    var indicator by rememberSaveable { mutableStateOf(availableIndicators.first()) }
+    if (indicator !in availableIndicators) indicator = availableIndicators.first()
     var adding by remember { mutableStateOf(false) }
     if (vm.canRecord) MediNestButton(stringResource(R.string.add_measurement), { adding = true }, Modifier.fillMaxWidth())
-    Chips(GrowthIndicator.entries, indicator, { it.label }) { indicator = it }
+    patient.gestationalAgeWeeks?.takeIf { it < 37 && ageDaysNow < 730L }?.let { gw ->
+        StatusChip(stringResource(R.string.prematurity_active_chip, gw), ClinicalStatus.Info)
+    }
+    Chips(availableIndicators, indicator, { it.label }) { indicator = it }
     val points = (growth as? LoadState.Ready)?.value.orEmpty()
     if (patient.sex != Sex.FEMALE && patient.sex != Sex.MALE) {
         StatusChip(stringResource(R.string.who_needs_sex), ClinicalStatus.Info)
@@ -160,11 +177,25 @@ private fun GrowthSection(patient: Patient, vm: PediatricViewModel) {
     LoadList(growth, stringResource(R.string.none_recorded)) { g ->
         NeuCard(Modifier.fillMaxWidth()) {
             Text("${g.measuredOn.format(DAY)} · ${ageLabel(g.ageDays)}", style = MediNestTheme.typography.titleSmall)
-            listOfNotNull(
-                g.weightKg?.let { GrowthIndicator.WEIGHT_FOR_AGE to "${it} kg" },
-                g.lengthCm?.let { GrowthIndicator.LENGTH_HEIGHT_FOR_AGE to "${it} cm (${(g.lengthMethod ?: LengthMethod.RECUMBENT).name.lowercase()})" },
-                g.headCm?.let { GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE to "${it} cm" },
-            ).forEach { (ind, v) ->
+            val bmi = if (g.weightKg != null && g.lengthCm != null && g.lengthCm > 0.0) {
+                com.medinest.professional.core.model.Bmi.compute(g.weightKg, g.lengthCm)
+            } else null
+            val rows = buildList {
+                g.weightKg?.let { w ->
+                    val ind = if (g.ageDays <= WhoGrowth.MAX_DAY) GrowthIndicator.WEIGHT_FOR_AGE else GrowthIndicator.WEIGHT_FOR_AGE_5_10
+                    add(ind to "${w} kg")
+                }
+                g.lengthCm?.let { l ->
+                    val ind = if (g.ageDays <= WhoGrowth.MAX_DAY) GrowthIndicator.LENGTH_HEIGHT_FOR_AGE else GrowthIndicator.HEIGHT_FOR_AGE_5_19
+                    add(ind to "${l} cm (${(g.lengthMethod ?: LengthMethod.RECUMBENT).name.lowercase()})")
+                }
+                g.headCm?.let { h -> add(GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE to "${h} cm") }
+                bmi?.let { b ->
+                    val ind = if (g.ageDays <= WhoGrowth.HCFA_MAX_DAY) GrowthIndicator.BMI_FOR_AGE_0_5 else GrowthIndicator.BMI_FOR_AGE_5_19
+                    add(ind to "$b kg/m²")
+                }
+            }
+            rows.forEach { (ind, v) ->
                 val a = g.assessments[ind]
                 Text(
                     "${ind.label}: $v" + (a?.let { " · z ${fmt2(it.zScore)} · P${fmt1(it.percentile)}" } ?: " · ${stringResource(R.string.not_assessed)}"),
@@ -212,21 +243,31 @@ private fun ageLabel(days: Long): String = when {
  */
 @Composable
 private fun GrowthChart(who: WhoGrowth, sex: Sex, indicator: GrowthIndicator, points: List<GrowthPoint>) {
+    val (minDay, maxCoverDay) = when (indicator) {
+        GrowthIndicator.WEIGHT_FOR_AGE, GrowthIndicator.LENGTH_HEIGHT_FOR_AGE -> 0L to WhoGrowth.MAX_DAY
+        GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE, GrowthIndicator.BMI_FOR_AGE_0_5 -> 0L to WhoGrowth.HCFA_MAX_DAY
+        GrowthIndicator.HEIGHT_FOR_AGE_5_19, GrowthIndicator.BMI_FOR_AGE_5_19 -> WhoGrowth.HCFA_MAX_DAY to WhoGrowth.MAX_DAY_19Y
+        GrowthIndicator.WEIGHT_FOR_AGE_5_10 -> WhoGrowth.HCFA_MAX_DAY to WhoGrowth.MAX_DAY_WFA_2007
+    }
     val values = points.mapNotNull { p ->
         val v = when (indicator) {
-            GrowthIndicator.WEIGHT_FOR_AGE -> p.weightKg
-            GrowthIndicator.LENGTH_HEIGHT_FOR_AGE -> p.assessments[indicator]?.valueUsed ?: p.lengthCm
+            GrowthIndicator.WEIGHT_FOR_AGE, GrowthIndicator.WEIGHT_FOR_AGE_5_10 -> p.weightKg
+            GrowthIndicator.LENGTH_HEIGHT_FOR_AGE, GrowthIndicator.HEIGHT_FOR_AGE_5_19 -> p.assessments[indicator]?.valueUsed ?: p.lengthCm
             GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE -> p.headCm
+            GrowthIndicator.BMI_FOR_AGE_0_5, GrowthIndicator.BMI_FOR_AGE_5_19 ->
+                if (p.weightKg != null && p.lengthCm != null && p.lengthCm > 0.0) com.medinest.professional.core.model.Bmi.compute(p.weightKg, p.lengthCm) else null
         }
-        if (v != null && p.ageDays in 0..WhoGrowth.MAX_DAY) p.ageDays to v else null
+        if (v != null && p.ageDays in minDay..maxCoverDay) p.ageDays to v else null
     }
-    val maxDay = (values.maxOfOrNull { it.first }?.plus(120) ?: 365L).coerceIn(180L, WhoGrowth.MAX_DAY)
+    val maxDay = if (indicator.isMonthly) maxCoverDay else (values.maxOfOrNull { it.first }?.plus(120) ?: 365L).coerceIn(180L, maxCoverDay)
     val zs = listOf(-3.0, -2.0, 0.0, 2.0, 3.0)
-    val curves = zs.map { z -> (0..maxDay step 7).mapNotNull { d -> who.valueAt(indicator, sex, d, z)?.let { d to it } } }
+    val step = if (indicator.isMonthly) 60L else 7L
+    val curves = zs.map { z -> (minDay..maxDay step step).mapNotNull { d -> who.valueAt(indicator, sex, d, z)?.let { d to it } } }
     val allY = curves.flatten().map { it.second } + values.map { it.second }
     if (allY.isEmpty()) return
     val minY = allY.min()
     val maxY = allY.max()
+    val spanX = (maxDay - minDay).coerceAtLeast(1L).toFloat()
     val line = MediNestTheme.scheme.outline
     val median = MediNestTheme.scheme.primary
     val point = MediNestTheme.colors.critical
@@ -234,8 +275,8 @@ private fun GrowthChart(who: WhoGrowth, sex: Sex, indicator: GrowthIndicator, po
     NeuCard(Modifier.fillMaxWidth()) {
         Canvas(Modifier.fillMaxWidth().height(260.dp)) {
             val left = 36.dp.toPx(); val bottom = size.height - 20.dp.toPx()
-            fun x(d: Long) = left + (size.width - left) * d / maxDay.toFloat()
-            fun y(v: Double) = (bottom - bottom * ((v - minY) / (maxY - minY))).toFloat()
+            fun x(d: Long) = left + (size.width - left) * (d - minDay) / spanX
+            fun y(v: Double) = (bottom - bottom * ((v - minY) / (maxY - minY).coerceAtLeast(0.01))).toFloat()
             curves.forEachIndexed { i, c ->
                 val path = Path()
                 c.forEachIndexed { j, (d, v) -> if (j == 0) path.moveTo(x(d), y(v)) else path.lineTo(x(d), y(v)) }
@@ -247,10 +288,11 @@ private fun GrowthChart(who: WhoGrowth, sex: Sex, indicator: GrowthIndicator, po
             drawContext.canvas.nativeCanvas.apply {
                 drawText(fmt1(maxY), 0f, 24f, paint)
                 drawText(fmt1(minY), 0f, bottom, paint)
-                val stepMonths = if (maxDay > 900) 12 else 3
-                var m = 0
+                val stepMonths = if (maxDay > 2000) 24 else if (maxDay > 900) 12 else 3
+                var m = (minDay / 30.4375).toInt()
                 while (m * 30.4375 <= maxDay) {
-                    drawText("${m}m", x((m * 30.4375).toLong()) - 10f, size.height - 2f, paint)
+                    val label = if (m >= 24 && m % 12 == 0) "${m / 12}y" else "${m}m"
+                    drawText(label, x((m * 30.4375).toLong()) - 10f, size.height - 2f, paint)
                     m += stepMonths
                 }
             }

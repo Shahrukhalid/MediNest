@@ -97,6 +97,10 @@ fun MediNestAppShell(session: Session) {
     androidx.compose.runtime.LaunchedEffect(linked) {
         linked?.let { id -> com.medinest.professional.core.data.DeepLinks.pendingPatient.value = null; nav.navigate("patient/$id") }
     }
+    val linkedAppt by com.medinest.professional.core.data.DeepLinks.pendingAppointment.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(linkedAppt) {
+        linkedAppt?.let { id -> com.medinest.professional.core.data.DeepLinks.pendingAppointment.value = null; nav.navigate("appointment/$id") }
+    }
     var dialOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var assistOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val topLevel = TopLevelDestination.entries.indexOfFirst { d -> current?.hierarchy?.any { it.route == d.route } == true }

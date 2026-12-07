@@ -14,7 +14,7 @@ import androidx.room.PrimaryKey
         ForeignKey(entity = PatientEntity::class, parentColumns = ["id"], childColumns = ["patient_id"], onDelete = ForeignKey.RESTRICT),
         ForeignKey(entity = StaffUserEntity::class, parentColumns = ["id"], childColumns = ["practitioner_staff_id"], onDelete = ForeignKey.RESTRICT),
     ],
-    indices = [Index("clinic_id", "start_utc"), Index("patient_id"), Index("practitioner_staff_id", "start_utc")],
+    indices = [Index("clinic_id", "start_utc"), Index("patient_id"), Index("practitioner_staff_id", "start_utc"), Index("series_id")],
 )
 data class AppointmentEntity(
     @PrimaryKey val id: String,
@@ -34,6 +34,9 @@ data class AppointmentEntity(
     @ColumnInfo(name = "created_by") val createdBy: String?,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "updated_by") val updatedBy: String?,
+    @ColumnInfo(name = "series_id") val seriesId: String? = null,
+    @ColumnInfo(name = "recurrence_rule") val recurrenceRule: String? = null,
+    @ColumnInfo(name = "recurrence_end_utc") val recurrenceEndUtc: Long? = null,
 )
 
 data class AppointmentRow(

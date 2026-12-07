@@ -36,9 +36,20 @@ class DashboardViewModel @Inject constructor(
     ai: com.medinest.professional.core.data.AiRepository,
     activity: com.medinest.professional.core.data.ActivityRepository? = null,
 ) : ViewModel() {
+    private val clinicFeedAll: Flow<List<com.medinest.professional.core.model.ActivityItem>> =
+        (activity?.clinicFeed(24) ?: kotlinx.coroutines.flow.flowOf(emptyList())).catch { emit(emptyList()) }
+
     val latestActivity: kotlinx.coroutines.flow.StateFlow<List<com.medinest.professional.core.model.ActivityItem>> =
-        (activity?.clinicFeed(6) ?: kotlinx.coroutines.flow.flowOf(emptyList())).catch { emit(emptyList()) }
+        clinicFeedAll.map { it.take(6) }
             .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentConsultations: StateFlow<List<com.medinest.professional.core.model.ActivityItem>> =
+        clinicFeedAll.map { l -> l.filter { it.kind == com.medinest.professional.core.model.ActivityKind.CONSULT }.take(4) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val recentReports: StateFlow<List<com.medinest.professional.core.model.ActivityItem>> =
+        clinicFeedAll.map { l -> l.filter { it.kind == com.medinest.professional.core.model.ActivityKind.LAB || it.kind == com.medinest.professional.core.model.ActivityKind.DOCUMENT }.take(4) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val aiDrafts: Flow<Int?> = ai.observePendingDrafts().map { it as Int? }.catch { emit(null) }
 

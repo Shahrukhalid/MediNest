@@ -7,10 +7,14 @@ import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sqrt
 
-enum class GrowthIndicator(val file: String, val label: String, val unit: String) {
-    WEIGHT_FOR_AGE("wfa", "Weight-for-age", "kg"),
-    LENGTH_HEIGHT_FOR_AGE("lhfa", "Length/height-for-age", "cm"),
-    HEAD_CIRCUMFERENCE_FOR_AGE("hcfa", "Head circumference-for-age", "cm"),
+enum class GrowthIndicator(val file: String, val label: String, val unit: String, val isMonthly: Boolean = false) {
+    WEIGHT_FOR_AGE("wfa", "Weight-for-age (0–5y)", "kg"),
+    LENGTH_HEIGHT_FOR_AGE("lhfa", "Length/height-for-age (0–5y)", "cm"),
+    HEAD_CIRCUMFERENCE_FOR_AGE("hcfa", "Head circumference-for-age (0–5y)", "cm"),
+    BMI_FOR_AGE_0_5("bmifa", "BMI-for-age (0–5y)", "kg/m²"),
+    HEIGHT_FOR_AGE_5_19("hfa2007", "Height-for-age (5–19y)", "cm", isMonthly = true),
+    BMI_FOR_AGE_5_19("bmi2007", "BMI-for-age (5–19y)", "kg/m²", isMonthly = true),
+    WEIGHT_FOR_AGE_5_10("wfa2007", "Weight-for-age (5–10y)", "kg", isMonthly = true),
 }
 
 enum class LengthMethod { RECUMBENT, STANDING }
@@ -37,19 +41,35 @@ data class GrowthAssessment(
  */
 class WhoGrowth(private val tables: Map<Pair<GrowthIndicator, Sex>, List<LmsRow>>) {
 
-    fun assess(indicator: GrowthIndicator, sex: Sex, ageDays: Long, value: Double, method: LengthMethod? = null): GrowthAssessment? {
+    fun assess(
+        indicator: GrowthIndicator,
+        sex: Sex,
+        ageDays: Long,
+        value: Double,
+        method: LengthMethod? = null,
+        gestationalAgeWeeks: Int? = null,
+    ): GrowthAssessment? {
         if (sex != Sex.FEMALE && sex != Sex.MALE) return null
-        val maxDay = if (indicator == GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE) HCFA_MAX_DAY else MAX_DAY
-        if (ageDays < 0 || ageDays > maxDay) return null
+        val (effectiveDays, pretermNote) = correctedAgeDays(ageDays, gestationalAgeWeeks)
+        if (!inCoverage(indicator, effectiveDays)) return null
         var y = value
-        var note: String? = null
-        if (indicator == GrowthIndicator.LENGTH_HEIGHT_FOR_AGE && method != null) {
-            if (ageDays <= 730 && method == LengthMethod.STANDING) { y += 0.7; note = "Standing height before 24 months: +0.7 cm (WHO)" }
-            if (ageDays > 730 && method == LengthMethod.RECUMBENT) { y -= 0.7; note = "Recumbent length from 24 months: −0.7 cm (WHO)" }
+        val notes = mutableListOf<String>()
+        pretermNote?.let { notes += it }
+        if ((indicator == GrowthIndicator.LENGTH_HEIGHT_FOR_AGE || indicator == GrowthIndicator.BMI_FOR_AGE_0_5) && method != null) {
+            if (indicator == GrowthIndicator.LENGTH_HEIGHT_FOR_AGE) {
+                if (effectiveDays <= 730 && method == LengthMethod.STANDING) { y += 0.7; notes += "Standing height before 24 months: +0.7 cm (WHO)" }
+                if (effectiveDays > 730 && method == LengthMethod.RECUMBENT) { y -= 0.7; notes += "Recumbent length from 24 months: −0.7 cm (WHO)" }
+            }
         }
-        val lms = lmsAt(indicator, sex, ageDays) ?: return null
-        val z = zScore(lms, y, restricted = indicator == GrowthIndicator.WEIGHT_FOR_AGE)
-        return GrowthAssessment(indicator, z, normalCdf(z) * 100, y, note)
+        val lms = lmsAt(indicator, sex, effectiveDays, method) ?: return null
+        val restricted = indicator in setOf(
+            GrowthIndicator.WEIGHT_FOR_AGE,
+            GrowthIndicator.BMI_FOR_AGE_0_5,
+            GrowthIndicator.WEIGHT_FOR_AGE_5_10,
+            GrowthIndicator.BMI_FOR_AGE_5_19,
+        )
+        val z = zScore(lms, y, restricted = restricted)
+        return GrowthAssessment(indicator, z, normalCdf(z) * 100, y, notes.joinToString("; ").ifBlank { null })
     }
 
     /** Value on the curve for a given z at an age, used to draw reference lines. */
@@ -58,9 +78,26 @@ class WhoGrowth(private val tables: Map<Pair<GrowthIndicator, Sex>, List<LmsRow>
         return lmsValue(r, z)
     }
 
-    fun lmsAt(indicator: GrowthIndicator, sex: Sex, ageDays: Long): LmsRow? {
+    fun lmsAt(indicator: GrowthIndicator, sex: Sex, ageDays: Long, method: LengthMethod? = null): LmsRow? {
         val rows = tables[indicator to sex] ?: return null
-        val wantKind = if (indicator == GrowthIndicator.LENGTH_HEIGHT_FOR_AGE) (if (ageDays <= 730) "L" else "H") else "-"
+        if (indicator.isMonthly) {
+            val ageMonths = ageDays / DAYS_PER_MONTH
+            val upperLimit = if (indicator == GrowthIndicator.WEIGHT_FOR_AGE_5_10) 121.0 else 229.0
+            if (ageMonths < 60.0 || ageMonths >= upperLimit) return null
+            val lowM = kotlin.math.floor(ageMonths).toInt()
+            val uppM = lowM + 1
+            val before = rows.firstOrNull { it.day == lowM } ?: return null
+            val frac = ageMonths - lowM
+            if (frac == 0.0) return before
+            val after = rows.firstOrNull { it.day == uppM } ?: return before
+            return LmsRow(ageMonths.toInt(), lerp(before.l, after.l, frac), lerp(before.m, after.m, frac), lerp(before.s, after.s, frac), "-")
+        }
+        val wantKind = when (indicator) {
+            GrowthIndicator.LENGTH_HEIGHT_FOR_AGE, GrowthIndicator.BMI_FOR_AGE_0_5 ->
+                if (method != null && indicator == GrowthIndicator.BMI_FOR_AGE_0_5) (if (ageDays <= 730) "L" else "H")
+                else if (ageDays <= 730) "L" else "H"
+            else -> "-"
+        }
         val candidates = rows.filter { it.kind == wantKind }
         val exact = candidates.firstOrNull { it.day.toLong() == ageDays }
         if (exact != null) return exact
@@ -72,9 +109,37 @@ class WhoGrowth(private val tables: Map<Pair<GrowthIndicator, Sex>, List<LmsRow>
 
     companion object {
         const val MAX_DAY = 1856L
-        /** Official WHO Head Circumference-for-Age table stops at 60 completed months (1826 days). */
+        /** Official WHO Head Circumference-for-Age and 0–5y BMI tables stop at 60 completed months (1826 days). */
         const val HCFA_MAX_DAY = 1826L
-        const val SOURCE = "WHO Child Growth Standards (2006), LMS method (birth–5 years). Not corrected for prematurity."
+        const val MAX_DAY_19Y = 6939L // ~228 months * 30.4375
+        const val MAX_DAY_WFA_2007 = 3682L // < 121 months * 30.4375
+        const val DAYS_PER_MONTH = 30.4375
+        const val SOURCE = "WHO Child Growth Standards (2006, 0–5y) & WHO Reference (2007, 5–19y), LMS method."
+
+        fun inCoverage(indicator: GrowthIndicator, ageDays: Long): Boolean {
+            if (ageDays < 0) return false
+            return when (indicator) {
+                GrowthIndicator.WEIGHT_FOR_AGE, GrowthIndicator.LENGTH_HEIGHT_FOR_AGE -> ageDays <= MAX_DAY
+                GrowthIndicator.HEAD_CIRCUMFERENCE_FOR_AGE, GrowthIndicator.BMI_FOR_AGE_0_5 -> ageDays <= HCFA_MAX_DAY
+                GrowthIndicator.HEIGHT_FOR_AGE_5_19, GrowthIndicator.BMI_FOR_AGE_5_19 -> {
+                    val m = ageDays / DAYS_PER_MONTH
+                    m >= 60.0 && m < 229.0
+                }
+                GrowthIndicator.WEIGHT_FOR_AGE_5_10 -> {
+                    val m = ageDays / DAYS_PER_MONTH
+                    m >= 60.0 && m < 121.0
+                }
+            }
+        }
+
+        /** WHO/AAP prematurity correction applies below 24 months (< 730 days) for birth < 37 completed weeks. */
+        fun correctedAgeDays(chronologicalDays: Long, gestationalWeeks: Int?): Pair<Long, String?> {
+            if (gestationalWeeks == null || gestationalWeeks !in 22..36 || chronologicalDays < 0L || chronologicalDays >= 730L) {
+                return chronologicalDays to null
+            }
+            val corrected = (chronologicalDays - (40L - gestationalWeeks) * 7L).coerceAtLeast(0L)
+            return corrected to "Prematurity-corrected ($gestationalWeeks wk gestation; ${corrected}d vs ${chronologicalDays}d)"
+        }
 
         private fun lerp(a: Double, b: Double, t: Double) = a + (b - a) * t
 
@@ -102,7 +167,7 @@ class WhoGrowth(private val tables: Map<Pair<GrowthIndicator, Sex>, List<LmsRow>
         }
 
         fun parse(input: InputStream): List<LmsRow> = input.bufferedReader().readLines()
-            .filter { it.isNotBlank() && !it.startsWith("#") && !it.startsWith("day") }
+            .filter { it.isNotBlank() && !it.startsWith("#") && !it.startsWith("day") && !it.startsWith("month") }
             .map { line ->
                 val p = line.split(',')
                 LmsRow(p[0].trim().toInt(), p[1].toDouble(), p[2].toDouble(), p[3].toDouble(), p[4].trim())

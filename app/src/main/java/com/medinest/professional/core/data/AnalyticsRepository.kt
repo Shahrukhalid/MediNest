@@ -156,7 +156,7 @@ class AnalyticsRepository @Inject constructor(
             TrendMetric.WELLNESS -> {
                 val consented = patients.latestConsent(patientId, ConsentType.MENTAL_WELLNESS_TRACKING.name) == true
                 if (!consented) throw AccessDeniedException(Permission.VIEW_CLINICAL_NOTES)
-                val rows = dao.wellnessSeries(patientId)
+                val rows = dao.wellnessSeries(patientId, includePrivate = s.has(Permission.VIEW_CLINICAL_NOTES))
                 TrendResult(
                     listOf(
                         Series("Mood", "/5", prep(pts(rows.map { it.t to it.v })), "Mental wellness journal"),

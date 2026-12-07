@@ -154,9 +154,13 @@ class DocumentRepository @Inject constructor(
 
     suspend fun import(
         patientId: String, input: InputStream, mimeType: String, originalName: String?, title: String,
-        category: DocumentCategory, reportDate: LocalDate?, notes: String?,
+        category: DocumentCategory, reportDate: LocalDate?, notes: String?, encounterId: String? = null,
     ): String {
         val (s, p) = requirePatient(patientId, Permission.UPLOAD_DOCUMENTS)
+        if (p.isArchived) throw ConflictException("Patient is archived")
+        if (encounterId != null && dao.encounterPatientId(encounterId) != p.id) {
+            throw ValidationException("encounterId", "Consultation does not belong to this patient")
+        }
         if (mimeType != "application/pdf" && mimeType !in IMAGE_TYPES) throw ValidationException("file", "Only PDF, JPEG, PNG or WebP files are supported")
         val t = Validators.requireName("title", title)
         if (reportDate != null && reportDate.isAfter(LocalDate.now(clock).plusDays(1))) throw ValidationException("reportDate", "Cannot be in the future")
@@ -171,12 +175,30 @@ class DocumentRepository @Inject constructor(
                 MedicalDocumentEntity(
                     id, p.id, t, category.name, mimeType, originalName?.take(200), stored.sizeBytes, stored.sha256, stored.path,
                     reportDate?.toEpochDay(), pageCount, OcrStatus.PENDING.name, Validators.optionalText(notes), false, clock.millis(), s.staffId,
+                    encounterId = encounterId,
                 ),
             )
             audit.log(s.staffId, "DOCUMENT_UPLOADED", "patient", p.id)
         }
         scheduler.schedule(id)
         return id
+    }
+
+    fun observeDocumentsForEncounter(encounterId: String): Flow<List<MedicalDocument>> = flow {
+        val pid = dao.encounterPatientId(encounterId) ?: throw ConflictException("Consultation not found")
+        requirePatient(pid, Permission.VIEW_DOCUMENTS)
+        emitAll(dao.observeForEncounter(encounterId).map { l -> l.map { it.toModel() } })
+    }
+
+    suspend fun linkDocumentToEncounter(documentId: String, encounterId: String?) {
+        val (s, p, d) = requireDoc(documentId, Permission.UPLOAD_DOCUMENTS, Permission.WRITE_CLINICAL_NOTES)
+        if (encounterId != null && dao.encounterPatientId(encounterId) != p.id) {
+            throw ValidationException("encounterId", "Consultation does not belong to this patient")
+        }
+        tx.run {
+            dao.update(d.copy(encounterId = encounterId))
+            audit.log(s.staffId, "DOCUMENT_LINKED_TO_ENCOUNTER", "patient", p.id)
+        }
     }
 
     fun observeDocuments(patientId: String, category: DocumentCategory?, query: String): Flow<List<MedicalDocument>> = flow {
@@ -235,21 +257,38 @@ class DocumentRepository @Inject constructor(
     }
 
     /** Creates a draft report. When [documentId] has extracted text, candidate rows are pre-filled for verification. */
-    suspend fun createLabReport(patientId: String, documentId: String?, reportDate: LocalDate, labName: String?, category: DocumentCategory): String {
+    suspend fun createLabReport(
+        patientId: String,
+        documentId: String?,
+        reportDate: LocalDate,
+        labName: String?,
+        category: DocumentCategory,
+        encounterId: String? = null,
+    ): String {
         val (s, p) = requirePatient(patientId, Permission.VIEW_CLINICAL_NOTES)
         requireLabEntry(s)
         val doc = documentId?.let { dao.get(it)?.takeIf { d -> d.patientId == p.id } ?: throw ConflictException("Document not found") }
+        val resolvedEncounterId = encounterId ?: doc?.encounterId
+        if (resolvedEncounterId != null && dao.encounterPatientId(resolvedEncounterId) != p.id) {
+            throw ValidationException("encounterId", "Consultation does not belong to this patient")
+        }
         val id = UUID.randomUUID().toString()
         val candidates = doc?.let { d -> dao.text(d.id).flatMap { LabTextParser.parse(it.text, it.page) } }.orEmpty()
         tx.run {
             dao.insertReport(
                 LabReportEntity(id, p.id, doc?.id, reportDate.toEpochDay(), Validators.optionalText(labName, 120), category.name,
-                    LabReportStatus.DRAFT.name, null, null, clock.millis(), s.staffId),
+                    LabReportStatus.DRAFT.name, null, null, clock.millis(), s.staffId, resolvedEncounterId),
             )
             candidates.forEachIndexed { i, r -> dao.insertResult(r.toEntity(id, i)) }
             audit.log(s.staffId, "LAB_REPORT_STARTED", "patient", p.id)
         }
         return id
+    }
+
+    fun observeLabReportsForEncounter(encounterId: String): Flow<List<LabReport>> = flow {
+        val pid = dao.encounterPatientId(encounterId) ?: throw ConflictException("Consultation not found")
+        requirePatient(pid, Permission.VIEW_CLINICAL_NOTES)
+        emitAll(dao.observeReportsForEncounter(encounterId).map { l -> l.map { it.toModel() } })
     }
 
     fun observeLabReports(patientId: String): Flow<List<LabReport>> = flow {
@@ -316,13 +355,13 @@ class DocumentRepository @Inject constructor(
 private fun DocumentRow.toModel() = MedicalDocument(
     d.id, d.patientId, d.title, runCatching { DocumentCategory.valueOf(d.category) }.getOrDefault(DocumentCategory.OTHER), d.mimeType,
     d.originalName, d.sizeBytes, d.sha256, d.reportDate?.let { LocalDate.ofEpochDay(it) }, Instant.ofEpochMilli(d.uploadedAt), byName,
-    d.pageCount, OcrStatus.valueOf(d.ocrStatus), d.notes,
+    d.pageCount, OcrStatus.valueOf(d.ocrStatus), d.notes, d.encounterId,
 )
 
 private fun LabReportRow.toModel() = LabReport(
     r.id, r.patientId, r.documentId, LocalDate.ofEpochDay(r.reportDate), r.labName,
     runCatching { DocumentCategory.valueOf(r.category) }.getOrDefault(DocumentCategory.OTHER),
-    LabReportStatus.valueOf(r.status), r.verifiedAt?.let { Instant.ofEpochMilli(it) }, byName,
+    LabReportStatus.valueOf(r.status), r.verifiedAt?.let { Instant.ofEpochMilli(it) }, byName, r.encounterId,
 )
 
 private fun LabResult.toEntity(reportId: String, position: Int) = LabResultEntity(

@@ -103,6 +103,8 @@ class MigrationAndStaffDaoTest {
             assertEquals("PILL", reminder.medForm)
             assertEquals(15, reminder.snoozeMinutes)
             assertTrue(db.activityDao().prefs("p1")!!.refillAlerts)
+            val p1 = db.patientDao().getById("p1")!!
+            assertEquals(null, p1.gestationalAgeWeeks)
         } finally {
             db.close()
             context.deleteDatabase(name)

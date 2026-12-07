@@ -6,6 +6,10 @@ import java.time.Instant
 import java.time.LocalDate
 
 /** Plain inputs for the FHIR mapper, so the mapping can be tested without a database. */
+data class FhirEncounter(val id: String, val at: Instant, val chiefComplaint: String, val clinicianName: String?)
+data class FhirImmunization(val id: String, val vaccine: String, val date: LocalDate, val lotNumber: String?, val site: String?)
+data class FhirCarePlan(val id: String, val title: String, val goals: String, val status: String, val startDate: LocalDate)
+
 data class FhirExportInput(
     val patientId: String,
     val patientNumber: String?,
@@ -19,6 +23,9 @@ data class FhirExportInput(
     val vitals: List<FhirVital>,
     val labs: List<FhirLab>,
     val medications: List<FhirMedication>,
+    val encounters: List<FhirEncounter> = emptyList(),
+    val immunizations: List<FhirImmunization> = emptyList(),
+    val carePlans: List<FhirCarePlan> = emptyList(),
 )
 
 data class FhirAllergy(val id: String, val substance: String, val reaction: String?, val severity: String, val recordedAt: Instant)
@@ -123,7 +130,155 @@ object FhirR4 {
                 })
         }
 
+        input.encounters.forEach { e ->
+            add(JSONObject().put("resourceType", "Encounter").put("id", e.id).put("status", "finished")
+                .put("class", coding("http://terminology.hl7.org/CodeSystem/v3-ActCode", "AMB", "ambulatory").getJSONArray("coding").getJSONObject(0))
+                .put("subject", ref("Patient", pid))
+                .put("period", JSONObject().put("start", e.at.toString()))
+                .put("reasonCode", JSONArray().put(JSONObject().put("text", e.chiefComplaint))))
+        }
+
+        input.immunizations.forEach { im ->
+            add(JSONObject().put("resourceType", "Immunization").put("id", im.id).put("status", "completed")
+                .put("patient", ref("Patient", pid))
+                .put("vaccineCode", JSONObject().put("text", im.vaccine))
+                .put("occurrenceDateTime", im.date.toString())
+                .apply {
+                    im.lotNumber?.takeIf { it.isNotBlank() }?.let { put("lotNumber", it) }
+                    im.site?.takeIf { it.isNotBlank() }?.let { put("site", JSONObject().put("text", it)) }
+                })
+        }
+
+        input.carePlans.forEach { cp ->
+            add(JSONObject().put("resourceType", "CarePlan").put("id", cp.id)
+                .put("status", if (cp.status.equals("COMPLETED", true)) "completed" else "active")
+                .put("intent", "plan").put("subject", ref("Patient", pid)).put("title", cp.title)
+                .put("description", cp.goals).put("period", JSONObject().put("start", cp.startDate.toString())))
+        }
+
         return JSONObject().put("resourceType", "Bundle").put("id", java.util.UUID.randomUUID().toString()).put("type", "collection")
             .put("timestamp", generatedAt.toString()).put("entry", entries)
+    }
+
+    data class ParsedPatient(val fullName: String, val dob: LocalDate?, val sex: Sex, val phone: String?, val email: String?)
+    data class FhirImportPreview(
+        val patient: ParsedPatient?,
+        val allergies: List<FhirAllergy>,
+        val conditions: List<FhirCondition>,
+        val vitals: List<FhirVital>,
+        val labs: List<FhirLab>,
+        val medications: List<FhirMedication>,
+        val warnings: List<String>,
+    ) {
+        val totalRecords get() = allergies.size + conditions.size + vitals.size + labs.size + medications.size
+    }
+
+    private val LOINC_TO_VITAL = VITALS.entries.associate { (k, v) -> v.loinc to k }
+
+    /** Parses an HL7 FHIR R4 Bundle for clinician preview before importing. Unrecognized resource types are noted, never guessed. */
+    fun parseImportBundle(rawJson: String): FhirImportPreview {
+        val root = runCatching { JSONObject(rawJson) }.getOrElse { throw ValidationException("fhir", "Invalid JSON bundle") }
+        if (root.optString("resourceType") != "Bundle") throw ValidationException("fhir", "Expected a FHIR Bundle resource")
+        val entries = root.optJSONArray("entry") ?: JSONArray()
+        var patient: ParsedPatient? = null
+        val allergies = mutableListOf<FhirAllergy>()
+        val conditions = mutableListOf<FhirCondition>()
+        val vitals = mutableListOf<FhirVital>()
+        val labs = mutableListOf<FhirLab>()
+        val medications = mutableListOf<FhirMedication>()
+        val warnings = mutableListOf<String>()
+
+        for (i in 0 until entries.length()) {
+            val r = entries.optJSONObject(i)?.optJSONObject("resource") ?: continue
+            when (val type = r.optString("resourceType")) {
+                "Patient" -> {
+                    val n = r.optJSONArray("name")?.optJSONObject(0)?.let { o ->
+                        o.optString("text").ifBlank {
+                            listOfNotNull(
+                                o.optJSONArray("given")?.optString(0)?.takeIf { it.isNotBlank() },
+                                o.optString("family").takeIf { it.isNotBlank() },
+                            ).joinToString(" ")
+                        }
+                    }.orEmpty().trim()
+                    val dob = runCatching { r.optString("birthDate").takeIf { it.isNotBlank() }?.let(LocalDate::parse) }.getOrNull()
+                    val sex = when (r.optString("gender").lowercase()) {
+                        "male" -> Sex.MALE; "female" -> Sex.FEMALE; "other" -> Sex.INTERSEX; else -> Sex.UNKNOWN
+                    }
+                    val tel = r.optJSONArray("telecom")
+                    var phone: String? = null
+                    var email: String? = null
+                    if (tel != null) for (j in 0 until tel.length()) {
+                        val t = tel.optJSONObject(j) ?: continue
+                        when (t.optString("system")) {
+                            "phone" -> if (phone == null) phone = t.optString("value").takeIf { it.isNotBlank() }
+                            "email" -> if (email == null) email = t.optString("value").takeIf { it.isNotBlank() }
+                        }
+                    }
+                    if (n.isNotBlank()) patient = ParsedPatient(n, dob, sex, phone, email)
+                }
+                "AllergyIntolerance" -> {
+                    val sub = r.optJSONObject("code")?.let { it.optString("text").ifBlank { it.optJSONArray("coding")?.optJSONObject(0)?.optString("display") } }.orEmpty().trim()
+                    if (sub.isNotBlank()) {
+                        val crit = when (r.optString("criticality").lowercase()) { "high" -> "SEVERE"; "low" -> "MILD"; else -> "UNKNOWN" }
+                        val rxn = r.optJSONArray("reaction")?.optJSONObject(0)?.optJSONArray("manifestation")?.optJSONObject(0)?.optString("text")?.takeIf { it.isNotBlank() }
+                        val at = runCatching { Instant.parse(r.optString("recordedDate")) }.getOrElse { Instant.now() }
+                        allergies += FhirAllergy(r.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }, sub, rxn, crit, at)
+                    }
+                }
+                "Condition" -> {
+                    val name = r.optJSONObject("code")?.let { it.optString("text").ifBlank { it.optJSONArray("coding")?.optJSONObject(0)?.optString("display") } }.orEmpty().trim()
+                    if (name.isNotBlank()) {
+                        val stCode = r.optJSONObject("clinicalStatus")?.optJSONArray("coding")?.optJSONObject(0)?.optString("code").orEmpty()
+                        val st = if (stCode.equals("resolved", true)) "RESOLVED" else "ACTIVE"
+                        val at = runCatching { Instant.parse(r.optString("recordedDate")) }.getOrElse { Instant.now() }
+                        conditions += FhirCondition(r.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }, name, st, at)
+                    }
+                }
+                "Observation" -> {
+                    val at = runCatching { Instant.parse(r.optString("effectiveDateTime")) }.getOrElse { Instant.now() }
+                    val loincCode = r.optJSONObject("code")?.optJSONArray("coding")?.optJSONObject(0)?.optString("code").orEmpty()
+                    val catCode = r.optJSONArray("category")?.optJSONObject(0)?.optJSONArray("coding")?.optJSONObject(0)?.optString("code").orEmpty()
+                    if (loincCode == "85354-9") {
+                        val comps = r.optJSONArray("component")
+                        var sys: Double? = null
+                        var dia: Double? = null
+                        if (comps != null) for (j in 0 until comps.length()) {
+                            val c = comps.optJSONObject(j) ?: continue
+                            val cc = c.optJSONObject("code")?.optJSONArray("coding")?.optJSONObject(0)?.optString("code")
+                            val valQ = c.optJSONObject("valueQuantity")?.optDouble("value", Double.NaN)?.takeIf { !it.isNaN() }
+                            if (cc == "8480-6") sys = valQ else if (cc == "8462-4") dia = valQ
+                        }
+                        if (sys != null) vitals += FhirVital(r.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }, "BLOOD_PRESSURE", sys, dia, at)
+                    } else if (LOINC_TO_VITAL.containsKey(loincCode) && LOINC_TO_VITAL[loincCode] != "BMI") {
+                        val v = r.optJSONObject("valueQuantity")?.optDouble("value", Double.NaN)?.takeIf { !it.isNaN() }
+                        if (v != null) vitals += FhirVital(r.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }, LOINC_TO_VITAL.getValue(loincCode), v, null, at)
+                    } else if (catCode.equals("laboratory", true) || r.optJSONObject("code")?.optString("text")?.isNotBlank() == true) {
+                        val tName = r.optJSONObject("code")?.optString("text").orEmpty().trim()
+                        if (tName.isNotBlank()) {
+                            val vq = r.optJSONObject("valueQuantity")
+                            val num = vq?.optDouble("value", Double.NaN)?.takeIf { !it.isNaN() }
+                            val unit = vq?.optString("unit").orEmpty()
+                            val vText = num?.toString() ?: r.optString("valueString").trim()
+                            val refRange = r.optJSONArray("referenceRange")?.optJSONObject(0)
+                            val lo = refRange?.optJSONObject("low")?.optDouble("value", Double.NaN)?.takeIf { !it.isNaN() }
+                            val hi = refRange?.optJSONObject("high")?.optDouble("value", Double.NaN)?.takeIf { !it.isNaN() }
+                            val date = runCatching { LocalDate.parse(r.optString("effectiveDateTime").take(10)) }.getOrElse { LocalDate.now() }
+                            if (vText.isNotBlank()) labs += FhirLab(r.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }, tName, vText, num, unit, lo, hi, date)
+                        }
+                    }
+                }
+                "MedicationStatement" -> {
+                    val mName = r.optJSONObject("medicationCodeableConcept")?.optString("text").orEmpty().trim()
+                    if (mName.isNotBlank()) {
+                        val active = r.optString("status").equals("active", true)
+                        val dosage = r.optJSONArray("dosage")?.optJSONObject(0)?.optString("text").orEmpty()
+                        val start = runCatching { r.optJSONObject("effectivePeriod")?.optString("start")?.takeIf { it.isNotBlank() }?.let(LocalDate::parse) }.getOrNull()
+                        medications += FhirMedication(r.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }, mName, mName, dosage, active, start)
+                    }
+                }
+                else -> if (type.isNotBlank()) warnings += "Skipped unsupported resource type: $type"
+            }
+        }
+        return FhirImportPreview(patient, allergies, conditions, vitals, labs, medications, warnings.distinct())
     }
 }
