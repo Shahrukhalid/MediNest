@@ -316,6 +316,45 @@ class PrescriptionRepository @Inject constructor(
         }
     }
 
+    suspend fun configureRefillAlert(medicationId: String, remainingDoses: Int?, threshold: Int?, enabled: Boolean) {
+        val m = dao.getPatientMedication(medicationId) ?: throw ConflictException("Medication not found")
+        val (s, _) = requirePatient(m.patientId, Permission.PRESCRIBE, Permission.RECORD_VITALS)
+        if (remainingDoses != null && remainingDoses !in 0..10_000) throw ValidationException("remainingDoses", "Enter 0–10000 doses")
+        if (threshold != null && threshold !in 0..1_000) throw ValidationException("refillThreshold", "Enter 0–1000 doses")
+        if (enabled && (remainingDoses == null || threshold == null)) {
+            throw ValidationException("remainingDoses", "Enter remaining doses and alert threshold")
+        }
+        tx.run {
+            dao.updatePatientMedication(
+                m.copy(
+                    remainingDoses = remainingDoses,
+                    refillThreshold = threshold,
+                    refillAlertEnabled = enabled,
+                ),
+            )
+            audit.log(s.staffId, "MEDICATION_REFILL_CONFIGURED", "patient", m.patientId)
+        }
+    }
+
+    suspend fun logRefill(medicationId: String, addedDoses: Int, threshold: Int? = null) {
+        val m = dao.getPatientMedication(medicationId) ?: throw ConflictException("Medication not found")
+        val (s, _) = requirePatient(m.patientId, Permission.PRESCRIBE, Permission.RECORD_VITALS)
+        if (addedDoses !in 1..10_000) throw ValidationException("addedDoses", "Enter 1–10000 doses")
+        val now = clock.millis()
+        val nextRemaining = (m.remainingDoses ?: 0) + addedDoses
+        tx.run {
+            dao.updatePatientMedication(
+                m.copy(
+                    remainingDoses = nextRemaining,
+                    refillThreshold = threshold ?: m.refillThreshold ?: 5,
+                    refillAlertEnabled = true,
+                    lastRefilledAt = now,
+                ),
+            )
+            audit.log(s.staffId, "MEDICATION_REFILLED", "patient", m.patientId)
+        }
+    }
+
     /**
      * Medication reconciliation: the clinician reviews every active medicine, stops those listed in [stop]
      * (id → reason) and marks the remaining ones as reviewed now.
@@ -363,4 +402,5 @@ private fun PrescriptionRow.toModel() = Prescription(
 private fun PatientMedicationEntity.toModel() = PatientMedication(
     id, medicineName, activeIngredient, strength, dosage, route, frequency, MedicationStatus.valueOf(status), MedicationSource.valueOf(source),
     startedOn?.let { LocalDate.ofEpochDay(it) }, stoppedOn?.let { LocalDate.ofEpochDay(it) }, stopReason, lastReviewedAt?.let { Instant.ofEpochMilli(it) },
+    remainingDoses, refillThreshold, refillAlertEnabled, lastRefilledAt?.let { Instant.ofEpochMilli(it) },
 )

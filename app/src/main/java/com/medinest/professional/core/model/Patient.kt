@@ -13,7 +13,7 @@ enum class BloodGroup(val label: String) {
 
 enum class AllergySeverity { MILD, MODERATE, SEVERE, UNKNOWN }
 enum class ConditionStatus { ACTIVE, RESOLVED }
-enum class ConsentType { DATA_PROCESSING, AI_SHARING }
+enum class ConsentType { DATA_PROCESSING, AI_SHARING, MATERNAL_HEALTH_TRACKING, MENTAL_WELLNESS_TRACKING }
 
 data class Patient(
     val id: String,

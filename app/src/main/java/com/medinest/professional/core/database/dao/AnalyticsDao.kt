@@ -64,6 +64,18 @@ interface AnalyticsDao {
     @Query("SELECT encounter_at FROM clinical_encounters WHERE patient_id = :p AND status = 'FINALIZED'")
     suspend fun patientVisitTimes(p: String): List<Long>
 
+    @Query("SELECT logged_at AS t, amount_ml AS v, NULL AS v2 FROM hydration_logs WHERE patient_id = :p AND entered_in_error = 0 ORDER BY logged_at")
+    suspend fun hydrationSeries(p: String): List<VitalPointRow>
+
+    @Query("SELECT occurred_at AS t, CAST(severity AS REAL) AS v, NULL AS v2 FROM symptom_logs WHERE patient_id = :p AND entered_in_error = 0 ORDER BY occurred_at")
+    suspend fun symptomSeveritySeries(p: String): List<VitalPointRow>
+
+    @Query("SELECT logged_at AS t, CAST(duration_min AS REAL) AS v, NULL AS v2 FROM physical_activity_logs WHERE patient_id = :p AND entered_in_error = 0 ORDER BY logged_at")
+    suspend fun physicalActivitySeries(p: String): List<VitalPointRow>
+
+    @Query("SELECT logged_at AS t, CAST(mood_score AS REAL) AS v, CAST(stress_level AS REAL) AS v2 FROM mental_wellness_logs WHERE patient_id = :p AND entered_in_error = 0 ORDER BY logged_at")
+    suspend fun wellnessSeries(p: String): List<VitalPointRow>
+
     // ----- Clinic level (scoped by patient access) -----
     @Query(
         "SELECT e.encounter_at FROM clinical_encounters e JOIN patients p ON p.id = e.patient_id " +

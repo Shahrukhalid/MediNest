@@ -42,10 +42,10 @@ data class ClinicDailyReport(
 /** Pure builders and the PDF layout, unit-tested on the JVM. */
 object DailyReports {
     fun doses(slots: List<DoseSlot>, now: Instant): DoseSummary = DoseSummary(
-        given = slots.count { it.outcome == "GIVEN" },
-        skipped = slots.count { it.outcome == "SKIPPED" },
-        missed = slots.count { it.outcome == null && it.at.isBefore(now) },
-        pending = slots.count { it.outcome == null && !it.at.isBefore(now) },
+        given = slots.count { it.parsedOutcome == DoseOutcome.TAKEN },
+        skipped = slots.count { it.parsedOutcome == DoseOutcome.SKIPPED },
+        missed = slots.count { it.isPendingAction() && it.effectiveAt.isBefore(now) },
+        pending = slots.count { it.isPendingAction() && !it.effectiveAt.isBefore(now) },
     )
 
     fun patient(name: String, day: LocalDate, items: List<ActivityItem>, vitals: List<DayVital>, doses: DoseSummary): PatientDailyReport {

@@ -67,13 +67,24 @@ import com.medinest.professional.core.database.entity.StaffPatientAccessEntity
         com.medinest.professional.core.database.entity.MedicationReminderEntity::class,
         com.medinest.professional.core.database.entity.MedicationDoseLogEntity::class,
         com.medinest.professional.core.database.entity.PatientAlertPrefsEntity::class,
+        com.medinest.professional.core.database.entity.ActiveSleepTimerEntity::class,
+        com.medinest.professional.core.database.entity.NutritionLogEntity::class,
+        com.medinest.professional.core.database.entity.DietaryRestrictionEntity::class,
+        com.medinest.professional.core.database.entity.HydrationLogEntity::class,
+        com.medinest.professional.core.database.entity.SymptomLogEntity::class,
+        com.medinest.professional.core.database.entity.PhysicalActivityLogEntity::class,
+        com.medinest.professional.core.database.entity.MaternalHealthEntity::class,
+        com.medinest.professional.core.database.entity.MentalWellnessEntity::class,
+        com.medinest.professional.core.database.entity.CarePlanEntity::class,
+        com.medinest.professional.core.database.entity.CarePlanTaskEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
 )
 abstract class MediNestDatabase : RoomDatabase() {
     abstract fun auditLogDao(): AuditLogDao
     abstract fun activityDao(): com.medinest.professional.core.database.dao.ActivityDao
+    abstract fun careExpansionDao(): com.medinest.professional.core.database.dao.CareExpansionDao
     abstract fun recordChunkDao(): com.medinest.professional.core.database.dao.RecordChunkDao
     abstract fun clinicDao(): ClinicDao
     abstract fun staffDao(): StaffDao

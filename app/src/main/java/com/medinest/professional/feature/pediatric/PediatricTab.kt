@@ -2,6 +2,15 @@ package com.medinest.professional.feature.pediatric
 
 import com.medinest.professional.core.designsystem.component.DateTimeField
 import com.medinest.professional.core.designsystem.component.DateField
+import com.medinest.professional.core.designsystem.component.TimeField
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
+import com.medinest.professional.core.model.EntrySource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -123,7 +132,7 @@ fun PediatricTab(patient: Patient, vm: PediatricViewModel = hiltViewModel()) {
     when (section) {
         Section.GROWTH -> GrowthSection(patient, vm)
         Section.FEEDING -> FeedingSection(vm)
-        Section.SLEEP -> SleepSection(vm)
+        Section.SLEEP -> SleepTrackingSection(vm)
         Section.DIGESTION -> DigestionSection(vm)
         Section.VACCINES -> VaccineSection(vm)
         Section.MILESTONES -> MilestoneSection(vm)
@@ -250,40 +259,135 @@ private fun GrowthChart(who: WhoGrowth, sex: Sex, indicator: GrowthIndicator, po
     }
 }
 
-// ---------------- Feeding ----------------
+// ---------------- Feeding (Baby Care) ----------------
 
 @Composable
 private fun FeedingSection(vm: PediatricViewModel) {
     val feeding by vm.feeding.collectAsStateWithLifecycle()
+    val prefs by vm.alertPrefs.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
+    var remindersDialog by remember { mutableStateOf(false) }
+    var typeFilter by rememberSaveable { mutableStateOf<FeedType?>(null) }
     val list = (feeding as? LoadState.Ready)?.value.orEmpty()
-    val stats = PediatricStats.feeding24h(list, Instant.now())
+    val now = Instant.now()
+    val stats = PediatricStats.feeding24h(list, now)
+    val lastFeed = list.firstOrNull()
+    val context = LocalContext.current
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StatCard(stringResource(R.string.feeds_24h), stats.count.toString(), Icons.Filled.Favorite, MediNestTheme.colors.iconChipOrange, Modifier.weight(1f))
         StatCard(stringResource(R.string.ml_24h), fmt1(stats.totalMl), Icons.Filled.Favorite, MediNestTheme.colors.iconChipBlue, Modifier.weight(1f))
     }
-    if (vm.canRecord) MediNestButton(stringResource(R.string.log_feeding), { adding = true }, Modifier.fillMaxWidth())
-    LoadList(feeding, stringResource(R.string.none_recorded)) { f ->
-        LogRow(
-            "${f.type.label}${f.side?.let { " · ${it.name.lowercase()}" } ?: ""}" +
-                listOfNotNull(f.durationMin?.let { "$it min" }, f.quantityMl?.let { "${fmt1(it)} ml" }).joinToString(prefix = " · ", separator = " · ").takeIf { f.durationMin != null || f.quantityMl != null }.orEmpty(),
-            DATE_TIME.format(f.at), f.notes, vm.canRecord,
-        ) { vm.inError("feeding", f.id) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatCard(stringResource(R.string.baby_breast_min_24h), "${stats.breastMinutes} min", Icons.Filled.Favorite, MediNestTheme.colors.iconChipPurple, Modifier.weight(1f))
+        StatCard(stringResource(R.string.baby_solids_24h), stats.solidsCount.toString(), Icons.Filled.Favorite, MediNestTheme.colors.iconChipGreen, Modifier.weight(1f))
     }
+    if (lastFeed != null) {
+        val elapsedMin = java.time.Duration.between(lastFeed.at, now).toMinutes().coerceAtLeast(0)
+        val elapsedStr = if (elapsedMin >= 60) "${elapsedMin / 60}h ${elapsedMin % 60}m ago" else "${elapsedMin}m ago"
+        StatusChip(stringResource(R.string.last_feed_ago, "$elapsedStr (${lastFeed.type.label})"), ClinicalStatus.Info)
+    }
+    Text(stringResource(R.string.feed_safety_note), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (vm.canRecord) MediNestButton(stringResource(R.string.log_feeding), { adding = true }, Modifier.weight(1f))
+        if (vm.canRecord) MediNestButton(stringResource(R.string.caregiver_reminders), {
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            remindersDialog = true
+        }, Modifier.weight(1f), kind = ButtonKind.Secondary)
+    }
+
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FilterChip(typeFilter == null, { typeFilter = null }, { Text(stringResource(R.string.activity_all)) })
+        FeedType.entries.forEach { t -> FilterChip(typeFilter == t, { typeFilter = t }, { Text(t.label) }) }
+    }
+
+    val shown = list.filter { typeFilter == null || it.type == typeFilter }
+    when (feeding) {
+        LoadState.Loading -> SkeletonBlock()
+        is LoadState.Error -> ErrorState((feeding as LoadState.Error).message)
+        is LoadState.Ready -> if (shown.isEmpty()) Text(stringResource(R.string.none_recorded), color = MediNestTheme.scheme.onSurfaceVariant)
+        else shown.forEach { f ->
+            val unit = f.quantityUnit?.takeIf { it.isNotBlank() } ?: "ml"
+            val parts = listOfNotNull(
+                f.foodItem?.takeIf { it.isNotBlank() },
+                f.durationMin?.let { "$it min" },
+                f.quantityMl?.let { "${fmt1(it)} $unit" },
+                f.source.label,
+            ).joinToString(" · ")
+            LogRow(
+                "${f.type.label}${f.side?.let { " · ${it.name.lowercase()}" } ?: ""}" +
+                    if (parts.isNotEmpty()) " · $parts" else "",
+                DATE_TIME.format(f.at),
+                f.notes,
+                vm.canRecord,
+            ) { vm.inError("feeding", f.id) }
+        }
+    }
+
     if (adding) {
         var at by remember { mutableStateOf(nowInput()) }
         var type by remember { mutableStateOf(FeedType.BREAST) }
         var side by remember { mutableStateOf<BreastSide?>(BreastSide.LEFT) }
         var dur by remember { mutableStateOf("") }
         var qty by remember { mutableStateOf("") }
+        var unit by remember { mutableStateOf("ml") }
+        var foodItem by remember { mutableStateOf("") }
+        var source by remember { mutableStateOf(EntrySource.CAREGIVER) }
         var notes by remember { mutableStateOf("") }
-        EntryDialog(stringResource(R.string.log_feeding), { adding = false }, submit = { vm.addFeeding(at, type, side, dur, qty, notes) }) {
+        EntryDialog(stringResource(R.string.log_feeding), { adding = false }, submit = {
+            vm.addFeeding(at, type, side, dur, qty, notes, foodItem, unit, source)
+        }) {
             DateTimeField(stringResource(R.string.time_hint), at, { at = it })
-            Chips(FeedType.entries, type, { it.label }) { type = it }
+            Chips(FeedType.entries, type, { it.label }) {
+                type = it
+                unit = if (it == FeedType.SOLIDS) "g" else "ml"
+            }
             if (type == FeedType.BREAST) Chips(BreastSide.entries, side, { it.name.lowercase() }) { side = it }
+            if (type == FeedType.SOLIDS || type == FeedType.OTHER) {
+                FormField(stringResource(R.string.food_item_label), foodItem, { foodItem = it })
+            }
             FormField(stringResource(R.string.duration_min), dur, { dur = it })
-            FormField(stringResource(R.string.quantity_ml), qty, { qty = it })
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FormField(stringResource(R.string.quantity_ml), qty, { qty = it }, Modifier.weight(1f))
+                FormField(stringResource(R.string.quantity_unit_label), unit, { unit = it }, Modifier.weight(1f))
+            }
+            Text(stringResource(R.string.entry_source_label), style = MediNestTheme.typography.labelSmall)
+            Chips(listOf(EntrySource.CAREGIVER, EntrySource.CLINICIAN), source, { it.label }) { source = it }
             FormField(stringResource(R.string.observations), notes, { notes = it })
+        }
+    }
+
+    if (remindersDialog) {
+        var intervalMin by remember(prefs) { mutableStateOf(prefs?.feedIntervalMin) }
+        var schedTimes by remember(prefs) { mutableStateOf(prefs?.feedingReminderTimes.orEmpty()) }
+        var newTime by remember { mutableStateOf("08:00") }
+        EntryDialog(stringResource(R.string.caregiver_reminders), { remindersDialog = false }, submit = {
+            vm.saveFeedingReminders(intervalMin, schedTimes)
+        }) {
+            Text(stringResource(R.string.alerts_feed), style = MediNestTheme.typography.labelLarge)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FilterChip(intervalMin == null, { intervalMin = null }, { Text("Off") })
+                listOf(120, 180, 240, 360).forEach { m ->
+                    FilterChip(intervalMin == m, { intervalMin = m }, { Text(stringResource(R.string.hours_n, m / 60)) })
+                }
+            }
+            Text("Scheduled feeding times", style = MediNestTheme.typography.labelLarge)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                schedTimes.forEach { t ->
+                    val lbl = "%02d:%02d".format(t.hour, t.minute)
+                    FilterChip(true, { schedTimes = schedTimes - t }, { Text("$lbl ×") })
+                }
+            }
+            TimeField(stringResource(R.string.add_time), newTime, { newTime = it })
+            TextButton(onClick = {
+                runCatching { java.time.LocalTime.parse(newTime.trim()) }.getOrNull()?.let { t ->
+                    if (t !in schedTimes) schedTimes = (schedTimes + t).sorted()
+                }
+            }) { Text(stringResource(R.string.add_time)) }
         }
     }
 }
@@ -296,38 +400,6 @@ private fun LogRow(title: String, time: String, notes: String?, canFlag: Boolean
             Text(time + (notes?.let { " · $it" } ?: ""), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
         }
         if (canFlag) TextButton(onClick = onError) { Text(stringResource(R.string.entered_in_error)) }
-    }
-}
-
-// ---------------- Sleep ----------------
-
-@Composable
-private fun SleepSection(vm: PediatricViewModel) {
-    val sleep by vm.sleep.collectAsStateWithLifecycle()
-    var adding by remember { mutableStateOf(false) }
-    val list = (sleep as? LoadState.Ready)?.value.orEmpty()
-    val now = Instant.now()
-    val last24 = PediatricStats.sleepMinutes24h(list, now)
-    val week = (1..7).map { PediatricStats.sleepMinutes24h(list, now.minusSeconds(86_400L * (it - 1))) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatCard(stringResource(R.string.sleep_24h), "${last24 / 60}h ${last24 % 60}m", Icons.Filled.Favorite, MediNestTheme.colors.iconChipPurple, Modifier.weight(1f))
-        StatCard(stringResource(R.string.sleep_7d_avg), "${week.average().toLong() / 60}h", Icons.Filled.Favorite, MediNestTheme.colors.iconChipBlue, Modifier.weight(1f))
-    }
-    if (vm.canRecord) MediNestButton(stringResource(R.string.log_sleep), { adding = true }, Modifier.fillMaxWidth())
-    LoadList(sleep, stringResource(R.string.none_recorded)) { s ->
-        LogRow("${s.kind.name.lowercase().replaceFirstChar { it.uppercase() }} · ${s.minutes / 60}h ${s.minutes % 60}m", "${DATE_TIME.format(s.start)} → ${DATE_TIME.format(s.end)}", s.notes, vm.canRecord) { vm.inError("sleep", s.id) }
-    }
-    if (adding) {
-        var start by remember { mutableStateOf(nowInput()) }
-        var end by remember { mutableStateOf(nowInput()) }
-        var kind by remember { mutableStateOf(SleepKind.NAP) }
-        var notes by remember { mutableStateOf("") }
-        EntryDialog(stringResource(R.string.log_sleep), { adding = false }, submit = { vm.addSleep(start, end, kind, notes) }) {
-            FormField(stringResource(R.string.sleep_start), start, { start = it })
-            FormField(stringResource(R.string.wake_up), end, { end = it })
-            Chips(SleepKind.entries, kind, { it.name.lowercase() }) { kind = it }
-            FormField(stringResource(R.string.observations), notes, { notes = it })
-        }
     }
 }
 
