@@ -1,5 +1,10 @@
 package com.medinest.professional.feature.patients
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.togetherWith
+import com.medinest.professional.core.designsystem.component.staggeredEnter
+import com.medinest.professional.core.designsystem.component.glass
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -142,6 +147,15 @@ private fun Header(p: Patient, vm: PatientProfileViewModel) {
             InfoTile(stringResource(R.string.field_sex), sexLabel(p.sex), Modifier.weight(1f))
             InfoTile(stringResource(R.string.field_blood_group), p.bloodGroup?.label ?: "—", Modifier.weight(1f))
         }
+        // Vitals tiles: only readings that exist in the record are shown, with their units.
+        val vitals by vm.latestVitals.collectAsStateWithLifecycle()
+        val shown = listOf(
+            com.medinest.professional.core.model.VitalType.BLOOD_PRESSURE, com.medinest.professional.core.model.VitalType.HEART_RATE,
+            com.medinest.professional.core.model.VitalType.OXYGEN_SATURATION, com.medinest.professional.core.model.VitalType.TEMPERATURE,
+        ).mapNotNull { vitals[it] }
+        if (shown.isNotEmpty()) Row(Modifier.padding(top = sp.sm), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+            shown.forEachIndexed { i, v -> VitalTile(v, Modifier.weight(1f).staggeredEnter(i)) }
+        }
     }
 }
 
@@ -160,10 +174,18 @@ private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String
         add(R.string.tab_appointments)
     }
     var selected by rememberSaveable { mutableIntStateOf(0) }
-    ScrollableTabRow(selectedTabIndex = selected.coerceAtMost(tabs.lastIndex), edgePadding = 0.dp) {
-        tabs.forEachIndexed { i, t -> Tab(selected = i == selected, onClick = { selected = i }, text = { Text(stringResource(t)) }) }
-    }
-    when (tabs.getOrNull(selected)) {
+    com.medinest.professional.core.designsystem.component.GlassTabs(tabs.map { stringResource(it) }, selected.coerceAtMost(tabs.lastIndex), { selected = it })
+    val reduced = MediNestTheme.reducedMotion
+    androidx.compose.animation.AnimatedContent(
+        targetState = tabs.getOrNull(selected),
+        transitionSpec = {
+            val dir = if (tabs.indexOf(targetState) >= tabs.indexOf(initialState)) 1 else -1
+            if (reduced) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(0)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(0))
+            else (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, 60)) + androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { it / 8 * dir }) togetherWith
+                (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(200)) { -it / 8 * dir })
+        },
+        label = "profileTab",
+    ) { tab -> Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.md)) { when (tab) {
         R.string.tab_overview -> Overview(p, vm)
         R.string.tab_activity -> ActivityTab(openDailyReport = { openDailyReport(p.id) })
         R.string.tab_clinical -> Clinical(vm)
@@ -179,6 +201,23 @@ private fun Tabs(p: Patient, vm: PatientProfileViewModel, openEncounter: (String
             PatientAppointmentsTab(appts, zone, vm.canBook, { bookAppointment(p.id) }, openAppointment)
         }
         else -> Unit
+    } } }
+}
+
+@Composable
+private fun VitalTile(v: com.medinest.professional.core.model.VitalReading, modifier: Modifier = Modifier) {
+    val c = MediNestTheme.colors
+    val tint = when (v.type) {
+        com.medinest.professional.core.model.VitalType.BLOOD_PRESSURE -> c.iconChipPurple
+        com.medinest.professional.core.model.VitalType.HEART_RATE -> c.critical
+        com.medinest.professional.core.model.VitalType.OXYGEN_SATURATION -> c.iconChipBlue
+        else -> c.iconChipOrange
+    }
+    Column(modifier.glass(MediNestTheme.shapes.medium).padding(horizontal = 10.dp, vertical = 10.dp)) {
+        Box(Modifier.size(8.dp).background(tint, androidx.compose.foundation.shape.CircleShape))
+        Text(v.display, style = MediNestTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+        Text(v.type.unit, style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        Text(com.medinest.professional.feature.consultation.vitalLabel(v.type), style = MediNestTheme.typography.labelSmall, color = tint, maxLines = 1)
     }
 }
 
