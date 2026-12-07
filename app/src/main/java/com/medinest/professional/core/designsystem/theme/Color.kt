@@ -80,15 +80,15 @@ internal val LightExtendedColors = MediNestExtendedColors(
     iconChipOrange = Color(0xFFFF9F43),
     iconChipGreen = Color(0xFF17A89A),
     iconChipPurple = Color(0xFF8E6CF0),
-    glassFill = BrandPalette.White.copy(alpha = 0.56f),
+    glassFill = BrandPalette.White.copy(alpha = 0.40f),
     glassBorder = BrandPalette.White.copy(alpha = 0.85f),
     neuShadowDark = Color(0xFFA3B1C6).copy(alpha = 0.45f),
     neuShadowLight = BrandPalette.White,
     brutalBorder = BrandPalette.Navy,
     brutalShadow = BrandPalette.Navy,
-    gradientStart = Color(0xFFEFF5F7),
-    gradientEnd = Color(0xFFE6EDF3),
-    glassShadow = BrandPalette.Navy.copy(alpha = 0.16f),
+    gradientStart = Color(0xFFE2EEF1),
+    gradientEnd = Color(0xFFDDE5EE),
+    glassShadow = BrandPalette.Navy.copy(alpha = 0.22f),
 )
 
 internal val DarkExtendedColors = MediNestExtendedColors(
@@ -112,7 +112,7 @@ internal val DarkExtendedColors = MediNestExtendedColors(
     iconChipOrange = Color(0xFFFFB36B),
     iconChipGreen = Color(0xFF4FD1C1),
     iconChipPurple = Color(0xFFB39BFF),
-    glassFill = BrandPalette.NavySurfaceHigh.copy(alpha = 0.42f),
+    glassFill = BrandPalette.NavySurfaceHigh.copy(alpha = 0.36f),
     glassBorder = BrandPalette.White.copy(alpha = 0.12f),
     neuShadowDark = Color(0xFF050A11),
     neuShadowLight = Color(0xFF22354D).copy(alpha = 0.6f),

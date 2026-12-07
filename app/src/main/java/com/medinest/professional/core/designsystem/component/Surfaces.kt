@@ -36,15 +36,15 @@ import com.medinest.professional.core.designsystem.theme.MediNestTheme
  * the sheen and the edge, not from blurring what is behind.
  */
 @Composable
-private fun Modifier.glass(shape: Shape, elevated: Boolean): Modifier {
+fun Modifier.glass(shape: Shape, elevated: Boolean = false): Modifier {
     val c = MediNestTheme.colors
     val dark = MediNestTheme.isDark
     val edge = Brush.linearGradient(
         listOf(Color.White.copy(alpha = if (dark) 0.22f else 0.95f), Color.White.copy(alpha = if (dark) 0.04f else 0.35f)),
     )
-    val sheen = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.07f else 0.30f), Color.Transparent), endY = 220f)
+    val sheen = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.08f else 0.38f), Color.Transparent), endY = 220f)
     return this
-        .then(if (elevated) Modifier.shadow(if (dark) 10.dp else 14.dp, shape, ambientColor = c.glassShadow, spotColor = c.glassShadow) else Modifier)
+        .shadow(if (elevated) 18.dp else 8.dp, shape, ambientColor = c.glassShadow, spotColor = c.glassShadow)
         .clip(shape)
         .background(c.glassFill)
         .background(sheen)
@@ -142,9 +142,9 @@ fun GradientBackground(modifier: Modifier = Modifier, content: @Composable BoxSc
                     Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), center = Offset(x, y), radius = r),
                     radius = r, center = Offset(x, y),
                 )
-                field(accent, if (dark) 0.30f else 0.26f, w * 0.05f, h * 0.08f, w * 0.95f)
-                field(c.iconChipBlue, if (dark) 0.22f else 0.18f, w * 1.0f, h * 0.42f, w * 0.85f)
-                field(c.iconChipOrange, if (dark) 0.12f else 0.14f, w * 0.15f, h * 0.92f, w * 0.9f)
+                field(accent, if (dark) 0.34f else 0.42f, w * 0.05f, h * 0.06f, w * 1.05f)
+                field(c.iconChipBlue, if (dark) 0.26f else 0.32f, w * 1.0f, h * 0.40f, w * 0.95f)
+                field(c.iconChipOrange, if (dark) 0.14f else 0.24f, w * 0.10f, h * 0.88f, w * 0.95f)
             },
         content = content,
     )

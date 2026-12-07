@@ -137,16 +137,17 @@ fun QuickAction(label: String, icon: ImageVector, tint: Color, onClick: () -> Un
     Column(
         modifier
             .pressScale(interaction)
-            .clip(MediNestTheme.shapes.medium)
-            .background(MediNestTheme.colors.glassFill)
-            .border(MediNestTheme.depth.glassBorder, MediNestTheme.colors.glassBorder, MediNestTheme.shapes.medium)
+            .glass(MediNestTheme.shapes.medium)
             .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(40.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Box(
+            Modifier.size(40.dp).background(tint.copy(alpha = 0.16f), CircleShape).border(1.dp, tint.copy(alpha = 0.28f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
         }
         Text(label, style = MediNestTheme.typography.labelSmall, textAlign = TextAlign.Center, color = MediNestTheme.scheme.onSurface)
     }

@@ -71,7 +71,7 @@ internal fun DashboardContent(
     ) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(greetingRes()) + ",", style = MediNestTheme.typography.titleMedium, color = MediNestTheme.scheme.onSurfaceVariant)
+                Text(stringResource(greetingRes()), style = MediNestTheme.typography.titleMedium, color = MediNestTheme.scheme.onSurfaceVariant)
                 Text(actions.doctorName.ifBlank { stringResource(R.string.app_full_name) }, style = MediNestTheme.clinicalType.pageTitle)
             }
             com.medinest.professional.feature.patients.PatientAvatar(actions.doctorName.ifBlank { "M N" }, size = 52.dp)

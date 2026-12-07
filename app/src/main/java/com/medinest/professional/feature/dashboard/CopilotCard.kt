@@ -28,6 +28,7 @@ import com.medinest.professional.core.data.CopilotStatus
 import com.medinest.professional.core.designsystem.component.AiOrb
 import com.medinest.professional.core.designsystem.component.OrbState
 import com.medinest.professional.core.designsystem.theme.MediNestTheme
+import com.medinest.professional.core.designsystem.component.glass
 import com.medinest.professional.core.model.Permission
 import com.medinest.professional.core.security.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -58,25 +59,23 @@ private fun CopilotCardContent(s: CopilotStatus, canConfigure: Boolean, openAssi
     val on = s.settings.autoAnalyze || s.settings.dailyReport
     val c = MediNestTheme.colors
     Column(
-        Modifier.fillMaxWidth().clip(MediNestTheme.shapes.large)
-            .background(Brush.linearGradient(listOf(Color(0xFF2B1F6B), Color(0xFF4C2FA8), Color(0xFF1C3D7A))))
-            .padding(18.dp),
+        Modifier.fillMaxWidth().glass(MediNestTheme.shapes.large, elevated = true).padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AiOrb(if (on) OrbState.Idle else OrbState.Off, size = 56.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.copilot_title), color = Color.White, style = MediNestTheme.typography.titleMedium)
+                Text(stringResource(R.string.copilot_title), color = MediNestTheme.scheme.onSurface, style = MediNestTheme.typography.titleMedium)
                 Text(
                     if (on) stringResource(R.string.copilot_status_on, s.analyzed24h, s.draftsPending) else stringResource(R.string.copilot_status_off),
-                    color = Color.White.copy(alpha = 0.85f), style = MediNestTheme.typography.bodySmall,
+                    color = MediNestTheme.scheme.onSurfaceVariant, style = MediNestTheme.typography.bodySmall,
                 )
-                if (s.settings.dailyReport) Text(stringResource(R.string.copilot_daily_at, "%02d:00".format(s.settings.dailyHour)), color = c.heroStart, style = MediNestTheme.typography.labelMedium)
+                if (s.settings.dailyReport) Text(stringResource(R.string.copilot_daily_at, "%02d:00".format(s.settings.dailyHour)), color = MediNestTheme.scheme.primary, style = MediNestTheme.typography.labelMedium)
             }
         }
         Row {
-            TextButton(onClick = openAssistant) { Text(stringResource(R.string.copilot_open), color = Color.White) }
-            if (canConfigure) TextButton(onClick = openSettings) { Text(stringResource(R.string.copilot_settings), color = Color.White.copy(alpha = 0.8f)) }
+            TextButton(onClick = openAssistant) { Text(stringResource(R.string.copilot_open), color = MediNestTheme.scheme.primary) }
+            if (canConfigure) TextButton(onClick = openSettings) { Text(stringResource(R.string.copilot_settings), color = MediNestTheme.scheme.onSurfaceVariant) }
         }
     }
 }
