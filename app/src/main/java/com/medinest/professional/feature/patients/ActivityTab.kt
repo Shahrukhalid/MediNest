@@ -121,7 +121,7 @@ private val PRESET_TIMES = listOf(6, 8, 10, 12, 14, 16, 18, 20, 22).map { LocalT
 /** Activity feed for one patient: today's medicines, alerts, and everything recorded, newest first. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ActivityTab(vm: ActivityViewModel = hiltViewModel()) {
+fun ActivityTab(openDailyReport: () -> Unit = {}, vm: ActivityViewModel = hiltViewModel()) {
     val feed by vm.feed.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -139,7 +139,10 @@ fun ActivityTab(vm: ActivityViewModel = hiltViewModel()) {
         Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
             MediNestButton(stringResource(if (prefs?.muted == false) R.string.alerts_on else R.string.alerts_set), { showAlerts = true },
                 Modifier.weight(1f), kind = ButtonKind.Secondary, icon = Icons.Filled.Notifications)
-            if (vm.canRecordDose) MediNestButton(stringResource(R.string.reminders_set), { showReminders = true }, Modifier.weight(1f), kind = ButtonKind.Secondary, icon = Icons.Filled.DateRange)
+            MediNestButton(stringResource(R.string.daily_report_short), openDailyReport, Modifier.weight(1f), kind = ButtonKind.Secondary, icon = Icons.Filled.List)
+        }
+        if (vm.canRecordDose) Row {
+            MediNestButton(stringResource(R.string.reminders_set), { showReminders = true }, Modifier.weight(1f), kind = ButtonKind.Secondary, icon = Icons.Filled.DateRange)
         }
 
         if (today.isNotEmpty()) GlassPanel(Modifier.fillMaxWidth().staggeredEnter(0).animateContentSize()) {

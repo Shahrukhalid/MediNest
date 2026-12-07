@@ -150,6 +150,7 @@ fun MediNestAppShell(session: Session) {
                             openPatient = { id -> nav.navigate("patient/$id") },
                             openAiSettings = { nav.navigate(AI_SETTINGS_ROUTE) },
                             openSettings = { nav.navigateTopLevel(TopLevelDestination.MORE) },
+                            openClinicReport = { nav.navigate("report/daily") },
                             doctorName = session.displayName,
                         ),
                     )
@@ -192,6 +193,7 @@ fun MediNestAppShell(session: Session) {
                         openAppointment = { id -> nav.navigate("appointment/$id") },
                         openTrends = { id -> nav.navigate("patient/$id/trends") },
                         openAssistant = { id -> nav.navigate("assistant?patientId=$id") },
+                        openDailyReport = { id -> nav.navigate("report/daily?patientId=$id") },
                     )
                 }
                 composable(TopLevelDestination.ANALYTICS.route) { ClinicAnalyticsScreen() }
@@ -252,6 +254,9 @@ fun MediNestAppShell(session: Session) {
                 composable(ARCHIVED_ROUTE) { com.medinest.professional.feature.patients.ArchivedPatientsScreen() }
                 composable(INFO_ROUTE, arguments = listOf(navArgument("page") { type = NavType.StringType })) { e ->
                     com.medinest.professional.feature.settings.InfoScreen(e.arguments?.getString("page").orEmpty())
+                }
+                composable("report/daily?patientId={patientId}", arguments = listOf(navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null })) {
+                    com.medinest.professional.feature.reports.DailyReportScreen()
                 }
                 composable(REFERENCE_ROUTE) { com.medinest.professional.feature.reference.ReferenceScreen() }
             }
