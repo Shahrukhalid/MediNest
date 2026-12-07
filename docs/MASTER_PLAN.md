@@ -38,8 +38,8 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Motion | Floating tab bar, create menu, overflow menu, MediNest Assist, Ocean and Rose pink themes | ✅ | #28 |
 | I | Patient activity feed (all record types, filters, by day), medicine reminders with given/skipped log, per-patient alerts (medicines due, new reports/AI drafts, feed overdue), latest activity on the dashboard, open patient from an alert | ✅ | #29 |
 | J | Record history timeline (draws itself in), medication timeline (animated bars per medicine), smoother animated charts with drag-to-read values and growing bars | ✅ | #30 |
-| K | Daily reports for a patient (Activity tab) and the clinic (dashboard ⋯ menu), day by day, from recorded data only; PDF with 7-day vital charts; viewing and export audited | ✅ awaiting merge | #31 |
-| L | Nearby hospitals with Google Places (clinic's own API key) | ⏳ | — |
+| K | Daily reports for a patient (Activity tab) and the clinic (dashboard ⋯ menu), day by day, from recorded data only; PDF with 7-day vital charts; viewing and export audited | ✅ | #31 |
+| L | Nearby hospitals, pharmacies, doctors and labs via Google Places (New) with the clinic's own key (encrypted, checked before saving); location only on Search; call and directions; Google Maps attribution; nothing cached | ✅ awaiting merge | #32 |
 | M | Desktop app (Windows / Mac) | ⏳ | — |
 | G (part 4) | Speed and load checks on real phones (needs devices) | ⏳ | — |
 
