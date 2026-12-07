@@ -81,6 +81,16 @@ fun MedicationsTab(openPrescription: (String) -> Unit, vm: PatientMedicationsVie
         if (vm.canRecordExternal) MediNestButton(stringResource(R.string.add_external_med), { addExternal = true }, kind = ButtonKind.Secondary)
     }
 
+    (meds as? LoadState.Ready)?.value
+        ?.mapNotNull { m -> m.startedOn?.let { com.medinest.professional.core.designsystem.component.TimelineSpan(m.medicineName, it, m.stoppedOn, m.status == com.medinest.professional.core.model.MedicationStatus.ACTIVE) } }
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { spans ->
+            com.medinest.professional.core.designsystem.component.GlassPanel(Modifier.fillMaxWidth()) {
+                SectionHeading(stringResource(R.string.medication_timeline))
+                com.medinest.professional.core.designsystem.component.MedicationTimeline(spans, java.time.LocalDate.now())
+            }
+        }
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         SectionHeading(stringResource(R.string.current_medications), Modifier.weight(1f))
         if (vm.canPrescribe) TextButton(onClick = { reconcile = true }) { Text(stringResource(R.string.reconcile)) }
