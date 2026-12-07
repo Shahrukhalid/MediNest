@@ -68,7 +68,7 @@ fun SavedConfirmation(visible: Boolean, text: String, modifier: Modifier = Modif
 fun Modifier.pressScale(interaction: androidx.compose.foundation.interaction.MutableInteractionSource): Modifier {
     val reduced = MediNestTheme.reducedMotion
     val pressed by interaction.collectIsPressedAsState()
-    val s by androidx.compose.animation.core.animateFloatAsState(if (pressed && !reduced) 0.96f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "press")
+    val s by androidx.compose.animation.core.animateFloatAsState(if (pressed && !reduced) 0.97f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "press")
     return this.graphicsLayer { scaleX = s; scaleY = s }
 }
 
@@ -95,16 +95,17 @@ fun AiOrb(state: OrbState, modifier: Modifier = Modifier, size: androidx.compose
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "orb")
     val breath by t.animateFloat(0.92f, 1.04f, androidx.compose.animation.core.infiniteRepeatable(tween(1800), androidx.compose.animation.core.RepeatMode.Reverse), label = "breath")
     val b = if (reduced || state == OrbState.Off) 1f else breath
-    // A quiet glass bead in the accent colour: a slow pulse ring while working, still otherwise. No rainbow glow.
+    // A glass bead lit by the AI Glow gradient (Ocean to Rose): a slow pulse ring while working, still otherwise.
     val accent = MediNestTheme.scheme.primary
     val tint = if (state == OrbState.Off) MediNestTheme.scheme.outline else accent
     val ring = if (state == OrbState.Working && !reduced) (b - 0.92f) / 0.12f else 0f
     Canvas(modifier.size(size).semantics { contentDescription = "AI ${state.name.lowercase()}" }) {
         val r = this.size.minDimension / 2 * 0.86f
         if (ring > 0f) drawCircle(tint.copy(alpha = 0.25f * (1f - ring)), r * (1f + 0.14f * ring), style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.08f))
-        drawCircle(tint.copy(alpha = 0.22f), r)
+        if (state == OrbState.Off) drawCircle(tint.copy(alpha = 0.22f), r)
+        else drawCircle(androidx.compose.ui.graphics.Brush.linearGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.AiGlow.map { it.copy(alpha = 0.55f) }), r)
         drawCircle(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f), androidx.compose.ui.graphics.Color.Transparent), startY = center.y - r, endY = center.y + r * 0.2f), r)
-        drawCircle(tint, r * 0.36f)
+        drawCircle(if (state == OrbState.Off) tint else androidx.compose.ui.graphics.Color.White, r * 0.30f)
         drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.7f), r, style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.05f))
     }
 }

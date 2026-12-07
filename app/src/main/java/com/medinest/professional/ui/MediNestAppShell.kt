@@ -134,8 +134,8 @@ fun MediNestAppShell(session: Session) {
                             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
                         )
                     },
-                enterTransition = { if (reduced) fadeIn(snapSpec()) else fadeIn(androidx.compose.animation.core.tween(260, 60)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(320), initialScale = 0.98f) },
-                exitTransition = { if (reduced) fadeOut(snapSpec()) else fadeOut(androidx.compose.animation.core.tween(160)) },
+                enterTransition = { if (reduced) fadeIn(snapSpec()) else fadeIn(androidx.compose.animation.core.tween(280, 40)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(280), initialScale = 0.97f) },
+                exitTransition = { if (reduced) fadeOut(snapSpec()) else fadeOut(androidx.compose.animation.core.tween(180)) },
             ) {
                 composable(TopLevelDestination.DASHBOARD.route) {
                     DashboardScreen(

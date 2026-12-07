@@ -39,8 +39,13 @@ import com.medinest.professional.core.designsystem.theme.MediNestTheme
 fun Modifier.glass(shape: Shape, elevated: Boolean = false): Modifier {
     val c = MediNestTheme.colors
     val dark = MediNestTheme.isDark
+    // Gradient edge: bright top-left highlight fading through a faint brand tint, so sheets read as lit glass.
     val edge = Brush.linearGradient(
-        listOf(Color.White.copy(alpha = if (dark) 0.22f else 0.95f), Color.White.copy(alpha = if (dark) 0.04f else 0.35f)),
+        listOf(
+            Color.White.copy(alpha = if (dark) 0.26f else 0.95f),
+            MediNestTheme.scheme.primary.copy(alpha = if (dark) 0.10f else 0.18f),
+            Color.White.copy(alpha = if (dark) 0.05f else 0.4f),
+        ),
     )
     val sheen = Brush.verticalGradient(listOf(Color.White.copy(alpha = (if (dark) 0.08f else 0.38f) + (if (elevated) 0.06f else 0f)), Color.Transparent), endY = 220f)
     return this
@@ -103,23 +108,27 @@ fun BrutalButton(
     containerColor: Color = MediNestTheme.scheme.primary,
     contentColor: Color = MediNestTheme.scheme.onPrimary,
 ) {
-    val shape = MediNestTheme.shapes.small
+    val shape = androidx.compose.foundation.shape.CircleShape
     val interaction = remember { MutableInteractionSource() }
     val body = if (enabled) containerColor else MediNestTheme.scheme.surfaceVariant
+    // Default (primary-coloured) calls get the brand Ocean-to-Mint gradient; explicit colours stay solid.
+    val fill = if (enabled && containerColor == MediNestTheme.scheme.primary) Brush.horizontalGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary)
+        else androidx.compose.ui.graphics.SolidColor(body)
+    val fg = if (enabled && containerColor == MediNestTheme.scheme.primary) Color.White else contentColor
     Box(
         modifier
             .defaultMinSize(minHeight = MediNestTheme.spacing.minTouchTarget)
             .pressScale(interaction)
-            .then(if (enabled) Modifier.shadow(10.dp, shape, ambientColor = body, spotColor = body) else Modifier)
+            .then(if (enabled) Modifier.shadow(12.dp, shape, ambientColor = body, spotColor = body) else Modifier)
             .clip(shape)
-            .background(body)
+            .background(fill)
             .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)))
             .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f))), shape)
             .clickable(interaction, androidx.compose.material3.ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalContentColor provides if (enabled) contentColor else MediNestTheme.scheme.onSurfaceVariant) {
+        CompositionLocalProvider(LocalContentColor provides if (enabled) fg else MediNestTheme.scheme.onSurfaceVariant) {
             Text(text, style = MediNestTheme.typography.labelLarge)
         }
     }
@@ -143,9 +152,9 @@ fun GradientBackground(modifier: Modifier = Modifier, content: @Composable BoxSc
                     Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), center = Offset(x, y), radius = r),
                     radius = r, center = Offset(x, y),
                 )
-                field(accent, if (dark) 0.34f else 0.42f, w * 0.05f, h * 0.06f, w * 1.05f)
-                field(c.iconChipBlue, if (dark) 0.26f else 0.32f, w * 1.0f, h * 0.40f, w * 0.95f)
-                field(c.iconChipOrange, if (dark) 0.14f else 0.24f, w * 0.10f, h * 0.88f, w * 0.95f)
+                field(accent, if (dark) 0.30f else 0.34f, w * 0.05f, h * 0.04f, w * 1.05f)
+                field(c.iconChipGreen, if (dark) 0.18f else 0.24f, w * 1.0f, h * 0.42f, w * 0.95f)
+                field(c.iconChipPurple, if (dark) 0.14f else 0.16f, w * 0.10f, h * 0.90f, w * 0.95f)
             },
         content = content,
     )

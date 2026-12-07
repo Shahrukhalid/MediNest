@@ -44,7 +44,7 @@ Reference datasheets: `docs/design/*.png` (owner-supplied). The tokens and compo
 
 All values live in `core/designsystem/theme`; screens access them only via `MediNestTheme.*`.
 - **Colors:** brand palette from the spec mapped to Material 3 light and dark schemes, plus `MediNestExtendedColors` for success / warning / info / critical, AI-generated content, glass, neumorphic shadows and brutalist borders. Status colors are always paired with an icon or label.
-- **Typography:** Plus Jakarta Sans, bundled in `res/font` (latin subset; OFL licence in `docs/licenses`). Scale from the reference: H1 32/40 Bold, H2 24/32 Semibold/Bold, Body 16/24 Regular, Caption 14/20 Medium. Clinical roles: `pageTitle`, `sectionHeading`, `patientName`, `medicalValue` (tabular figures), `medicalUnit`, `fieldLabel`, `document`.
+- **Typography:** Manrope, bundled in `res/font` (latin subset; OFL licence in `docs/licenses`). Scale from the reference: H1 32/40 Bold, H2 24/32 Semibold/Bold, Body 16/24 Regular, Caption 14/20 Medium. Clinical roles: `pageTitle`, `sectionHeading`, `patientName`, `medicalValue` (tabular figures), `medicalUnit`, `fieldLabel`, `document`.
 - **Spacing/shape/depth:** 4dp grid, 48dp minimum touch targets, rounded shapes 6–30dp.
 - **One style language: glassmorphism.** Every surface is a translucent glass sheet: a fill, a faint top sheen, a hairline edge light and a soft ambient shadow. Sheets float over `GradientBackground`, a quiet base gradient lit by three wide, static light fields (accent, cool blue, warm coral).
   - `GlassPanel`: large sheets for headers, forms and grouped content.

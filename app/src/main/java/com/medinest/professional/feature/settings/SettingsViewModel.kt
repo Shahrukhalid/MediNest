@@ -31,7 +31,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     val accent: StateFlow<com.medinest.professional.core.model.AccentTheme> =
-        prefs.accent.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.medinest.professional.core.model.AccentTheme.EMERALD)
+        prefs.accent.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.medinest.professional.core.model.AccentTheme.OCEAN)
 
     fun onAccentSelected(a: com.medinest.professional.core.model.AccentTheme) {
         viewModelScope.launch { prefs.setAccent(a) }
