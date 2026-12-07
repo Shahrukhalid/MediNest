@@ -423,15 +423,19 @@ class CareExpansionRepository @Inject constructor(
     // ---------- Mental Wellness (Strict Consent + Privacy Controls) ----------
 
     fun observeMentalWellness(patientId: String): Flow<List<MentalWellnessLog>> = flow {
-        requireCareView(patientId)
+        val (s, _) = requireCareView(patientId)
+        // Private entries keep their free text (triggers, coping, journal) for clinicians only;
+        // staff who can only record vitals see the scores.
+        val canReadPrivate = s.has(Permission.VIEW_CLINICAL_NOTES)
         emitAll(patients.observeLatestConsent(patientId, ConsentType.MENTAL_WELLNESS_TRACKING.name).flatMapLatest { consented ->
             if (consented != true) flowOf(emptyList())
             else dao.observeMentalWellness(patientId).map { l ->
                 l.map {
+                    val hide = it.isPrivate && !canReadPrivate
                     MentalWellnessLog(
                         it.id, Instant.ofEpochMilli(it.loggedAt), it.moodScore,
                         MoodLevel.fromScore(it.moodScore), it.stressLevel, it.sleepQualityRating,
-                        it.triggers, it.copingNotes, it.journalNote, it.isPrivate,
+                        if (hide) null else it.triggers, if (hide) null else it.copingNotes, if (hide) null else it.journalNote, it.isPrivate,
                         EntrySource.valueOf(it.recordedSource),
                     )
                 }

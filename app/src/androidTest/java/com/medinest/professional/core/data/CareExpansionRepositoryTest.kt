@@ -68,6 +68,7 @@ class CareExpansionRepositoryTest {
     private lateinit var doctor: Session
     private lateinit var nurse: Session
     private lateinit var reception: Session
+    private lateinit var assistant: Session
     private lateinit var patientId: String
     private val clock = Clock.systemUTC()
 
@@ -96,6 +97,7 @@ class CareExpansionRepositoryTest {
         fun s(m: StaffMember) = Session(m.id, doctor.clinicId, m.fullName, m.username, m.role, false)
         nurse = s(staff.createStaff(NewStaff("Nurse Amy", "nur", "pass1234", StaffRole.NURSE, false)))
         reception = s(staff.createStaff(NewStaff("Rec Bob", "rec", "pass1234", StaffRole.RECEPTIONIST, false)))
+        assistant = s(staff.createStaff(NewStaff("MA Kim", "ma", "pass1234", StaffRole.MEDICAL_ASSISTANT, false)))
 
         sessions.start(doctor)
         patientId = (patients.register(PatientDraft(fullName = "Elena Stone", dateOfBirth = LocalDate.now().minusYears(28), sex = Sex.FEMALE), false) as RegistrationResult.Created).patient.id
@@ -202,6 +204,14 @@ class CareExpansionRepositoryTest {
         val timeline = care.observeUnifiedTimeline(patientId, includeAudit = false).first()
         val wellnessItem = timeline.first { it.kindLabel == "Mental wellness" }
         assertFalse(wellnessItem.detail.orEmpty().contains("Secret journal text"))
+
+        // A medical assistant (vitals only) sees private wellness scores but never the private text
+        sessions.start(assistant)
+        val maView = care.observeMentalWellness(patientId).first().single()
+        assertEquals(null, maView.journalNote)
+        assertEquals(null, maView.triggers)
+        sessions.start(nurse)
+        assertEquals("Secret journal text", care.observeMentalWellness(patientId).first().single().journalNote)
 
         // Care Plan requires Doctor approval
         val planId = care.createCarePlan(
