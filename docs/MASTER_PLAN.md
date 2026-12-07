@@ -37,8 +37,8 @@ Legend: ✅ done · 🟡 partial · ⏳ not started
 | Design | One glassmorphism language for the whole app: glass cards, panels, tiles and bars over a calm colour-lit backdrop; accent glass hero; tinted glass primary button; quiet AI indicator (no rainbow glow) | ✅ | #27 |
 | Motion | Floating tab bar, create menu, overflow menu, MediNest Assist, Ocean and Rose pink themes | ✅ | #28 |
 | I | Patient activity feed (all record types, filters, by day), medicine reminders with given/skipped log, per-patient alerts (medicines due, new reports/AI drafts, feed overdue), latest activity on the dashboard, open patient from an alert | ✅ | #29 |
-| J | Record history timeline (draws itself in), medication timeline (animated bars per medicine), smoother animated charts with drag-to-read values and growing bars | ✅ awaiting merge | #30 |
-| K | Daily reports (patient and clinic) with PDF export | ⏳ | — |
+| J | Record history timeline (draws itself in), medication timeline (animated bars per medicine), smoother animated charts with drag-to-read values and growing bars | ✅ | #30 |
+| K | Daily reports for a patient (Activity tab) and the clinic (dashboard ⋯ menu), day by day, from recorded data only; PDF with 7-day vital charts; viewing and export audited | ✅ awaiting merge | #31 |
 | L | Nearby hospitals with Google Places (clinic's own API key) | ⏳ | — |
 | M | Desktop app (Windows / Mac) | ⏳ | — |
 | G (part 4) | Speed and load checks on real phones (needs devices) | ⏳ | — |

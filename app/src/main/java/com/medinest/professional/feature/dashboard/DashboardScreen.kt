@@ -50,6 +50,7 @@ data class DashboardActions(
     val openPatient: (String) -> Unit = {},
     val openAiSettings: () -> Unit = {},
     val openSettings: () -> Unit = {},
+    val openClinicReport: () -> Unit = {},
     val doctorName: String = "",
 )
 
@@ -88,6 +89,7 @@ internal fun DashboardContent(
                 }
                 com.medinest.professional.core.designsystem.component.GlassMenu(menuOpen, { menuOpen = false }, listOf(
                     com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.menu_calendar), Icons.Filled.DateRange, actions.openCalendar),
+                    com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.daily_report_clinic), Icons.Filled.List, actions.openClinicReport),
                     com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.menu_ai_settings), Icons.Filled.Star, actions.openAiSettings),
                     com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.menu_settings), Icons.Filled.Settings, actions.openSettings),
                 ))
