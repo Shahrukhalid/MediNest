@@ -131,6 +131,18 @@ fun SettingsScreen(
                 }
             }
         }
+        // MediNest follows the phone's animation setting; when the phone turns animations off, say so here.
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val motionOff = androidx.compose.runtime.remember {
+            runCatching { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+        }
+        if (motionOff) NeuCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.motion_off_title), style = MediNestTheme.typography.titleMedium)
+            Text(stringResource(R.string.motion_off_body), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+            androidx.compose.material3.TextButton(onClick = {
+                runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }) { Text(stringResource(R.string.motion_off_open)) }
+        }
         SectionHeading(stringResource(R.string.security_section))
         NeuCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {

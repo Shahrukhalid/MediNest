@@ -1,5 +1,11 @@
 package com.medinest.professional.core.designsystem.component
 
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -70,6 +76,63 @@ fun Modifier.pressScale(interaction: androidx.compose.foundation.interaction.Mut
     val pressed by interaction.collectIsPressedAsState()
     val s by androidx.compose.animation.core.animateFloatAsState(if (pressed && !reduced) 0.97f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "press")
     return this.graphicsLayer { scaleX = s; scaleY = s }
+}
+
+/**
+ * Premium touch response for tappable cards: the card tilts in 3D toward the finger (up to 7 degrees), sinks
+ * slightly, and catches a light glare where it is pressed; on release it springs back flat. The gesture is only
+ * observed, never consumed, so the card's own click still works. Still with reduced motion.
+ */
+@Composable
+fun Modifier.pressTilt(): Modifier {
+    if (MediNestTheme.reducedMotion) return this
+    val rx = remember { Animatable(0f) }
+    val ry = remember { Animatable(0f) }
+    val sink = remember { Animatable(1f) }
+    val glare = remember { Animatable(0f) }
+    var touch by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val soft = spring<Float>(0.5f, Spring.StiffnessMediumLow)
+    return this
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                fun aim(p: androidx.compose.ui.geometry.Offset) {
+                    touch = p
+                    val nx = ((p.x / size.width) - 0.5f).coerceIn(-0.5f, 0.5f)
+                    val ny = ((p.y / size.height) - 0.5f).coerceIn(-0.5f, 0.5f)
+                    scope.launch { ry.animateTo(nx * 14f, spring(0.8f, Spring.StiffnessMedium)) }
+                    scope.launch { rx.animateTo(-ny * 14f, spring(0.8f, Spring.StiffnessMedium)) }
+                }
+                aim(down.position)
+                scope.launch { sink.animateTo(0.975f, spring(0.8f, Spring.StiffnessMedium)) }
+                scope.launch { glare.animateTo(1f, tween(140)) }
+                while (true) {
+                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!c.pressed) break
+                    aim(c.position)
+                }
+                scope.launch { rx.animateTo(0f, soft) }
+                scope.launch { ry.animateTo(0f, soft) }
+                scope.launch { sink.animateTo(1f, soft) }
+                scope.launch { glare.animateTo(0f, tween(380)) }
+            }
+        }
+        .graphicsLayer {
+            rotationX = rx.value; rotationY = ry.value
+            scaleX = sink.value; scaleY = sink.value
+            cameraDistance = 14f * density
+        }
+        .drawWithContent {
+            drawContent()
+            if (glare.value > 0f) drawRect(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.22f * glare.value), androidx.compose.ui.graphics.Color.Transparent),
+                    center = touch, radius = size.maxDimension * 0.6f,
+                ),
+            )
+        }
 }
 
 /** Counts up to a number that came from the database (never animates past it). Plain text for non-numbers. */
