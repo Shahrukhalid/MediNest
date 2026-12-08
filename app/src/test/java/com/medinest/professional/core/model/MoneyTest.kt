@@ -11,5 +11,6 @@ class MoneyTest {
     @Test(expected = ValidationException::class) fun rejectsNegative() { Money.parse("-5", "PKR", "amount") }
     @Test(expected = ValidationException::class) fun rejectsText() { Money.parse("abc", "PKR", "amount") }
     @Test fun formatsMinorUnits() = assertEquals("PKR 1250.50", Money.format(125050L, "PKR"))
+    @Test fun knownCurrencies() { org.junit.Assert.assertTrue(Money.isKnownCurrency("PKR")); org.junit.Assert.assertFalse(Money.isKnownCurrency("XYZ")) }
     @Test fun invoiceNumberIsPadded() = assertEquals("INV-000042", formatInvoiceNumber(42))
 }

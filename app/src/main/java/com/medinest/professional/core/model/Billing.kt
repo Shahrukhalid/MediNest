@@ -79,6 +79,10 @@ data class InvoiceInput(
 object Money {
     fun defaultCurrency(): String = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrDefault("PKR")
 
+    /** Android's Currency.getInstance accepts some unassigned codes, so check against the available set. */
+    fun isKnownCurrency(code: String): Boolean =
+        code.length == 3 && runCatching { Currency.getAvailableCurrencies().any { it.currencyCode == code } }.getOrDefault(false)
+
     private fun digits(currency: String) = runCatching { Currency.getInstance(currency).defaultFractionDigits }.getOrDefault(2).coerceAtLeast(0)
 
     /** "1,250.50" → 125050 for a 2-digit currency. Throws [ValidationException] on bad input or too many decimals. */
