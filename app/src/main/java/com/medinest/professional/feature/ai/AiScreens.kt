@@ -1,5 +1,9 @@
 package com.medinest.professional.feature.ai
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Star
@@ -234,10 +238,26 @@ fun AssistantScreen(
         if (setupNeeded) AiSetupCard(openOffline, openAiSettings)
         st.error?.takeUnless { setupNeeded }?.let { ErrorState(it) }
         st.info?.let { StatusChip(it, ClinicalStatus.Info) }
+        // Enter sends (keyboard Send key, or Enter on a hardware keyboard); Shift+Enter adds a new line.
+        fun submit() { if (!st.busy && input.isNotBlank()) { vm.send(input.trim()); input = "" } }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            com.medinest.professional.core.designsystem.component.GlassTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.ai_ask)) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+            com.medinest.professional.core.designsystem.component.GlassTextField(
+                input, { input = it },
+                Modifier.weight(1f).onPreviewKeyEvent { e ->
+                    val enter = e.key == androidx.compose.ui.input.key.Key.Enter || e.key == androidx.compose.ui.input.key.Key.NumPadEnter
+                    if (enter && !e.isShiftPressed) {
+                        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) submit()
+                        true
+                    } else false
+                },
+                placeholder = { Text(stringResource(R.string.ai_ask)) },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { submit() }),
+                maxLines = 5,
+            )
             androidx.compose.material3.FilledIconButton(
-                onClick = { vm.send(input); input = "" }, enabled = !st.busy && input.isNotBlank(),
+                onClick = { submit() }, enabled = !st.busy && input.isNotBlank(),
                 modifier = Modifier.padding(start = 8.dp).size(52.dp),
             ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Send, stringResource(R.string.ai_send)) }
         }
