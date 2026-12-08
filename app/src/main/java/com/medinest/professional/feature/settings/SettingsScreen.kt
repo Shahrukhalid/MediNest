@@ -119,6 +119,18 @@ fun SettingsScreen(
                 }
             }
         }
+        if (session.has(Permission.MANAGE_CLINIC)) {
+            val country by viewModel.country.collectAsStateWithLifecycle()
+            val clinic by viewModel.clinic.collectAsStateWithLifecycle()
+            NeuCard(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.region_title), style = MediNestTheme.typography.titleMedium)
+                Text(stringResource(R.string.region_hint), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.medinest.professional.core.designsystem.component.CountryField(country, viewModel::setCountry)
+                    clinic?.let { c -> com.medinest.professional.core.designsystem.component.TimeZoneField(c.timezone, viewModel::setTimezone) }
+                }
+            }
+        }
         SectionHeading(stringResource(R.string.security_section))
         NeuCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {

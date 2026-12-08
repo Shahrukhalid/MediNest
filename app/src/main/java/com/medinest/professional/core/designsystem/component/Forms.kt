@@ -1,5 +1,9 @@
 package com.medinest.professional.core.designsystem.component
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -46,8 +50,29 @@ fun FormField(
         keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboardType, imeAction = ImeAction.Next),
         shape = MediNestTheme.shapes.medium,
         colors = glassFieldColors(),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().focusGlow(error != null),
     )
+}
+
+/**
+ * Focus feedback for text fields: the focused field lifts slightly and gains a soft accent glow; when an error
+ * appears it gives a short side-to-side shake. Skipped with reduced motion.
+ */
+@Composable
+fun Modifier.focusGlow(hasError: Boolean): Modifier {
+    if (MediNestTheme.reducedMotion) return this
+    var focused by androidx.compose.runtime.remember { mutableStateOf(false) }
+    val glow by androidx.compose.animation.core.animateDpAsState(if (focused) 14.dp else 0.dp, androidx.compose.animation.core.spring(0.7f, androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "glow")
+    val lift by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.015f else 1f, androidx.compose.animation.core.spring(0.55f, androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "lift")
+    val shake = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(hasError) {
+        if (hasError) for (x in listOf(10f, -8f, 6f, -4f, 0f)) shake.animateTo(x, androidx.compose.animation.core.tween(45))
+    }
+    val color = if (hasError) MediNestTheme.scheme.error else MediNestTheme.scheme.primary
+    return this
+        .graphicsLayer { scaleX = lift; scaleY = lift; translationX = shake.value * density }
+        .shadow(glow, MediNestTheme.shapes.medium, ambientColor = color, spotColor = color, clip = false)
+        .onFocusChanged { focused = it.isFocused }
 }
 
 @Composable
@@ -71,7 +96,7 @@ fun PasswordField(
         trailingIcon = { TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") } },
         shape = MediNestTheme.shapes.medium,
         colors = glassFieldColors(),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().focusGlow(error != null),
     )
 }
 

@@ -1,5 +1,7 @@
 package com.medinest.professional.feature.settings
 
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.medinest.professional.core.data.AuthRepository
@@ -18,7 +20,28 @@ class SettingsViewModel @Inject constructor(
     private val prefs: UserPreferencesRepository,
     private val auth: AuthRepository,
     private val sessions: SessionManager,
+    private val clinics: com.medinest.professional.core.data.ClinicRepository,
 ) : ViewModel() {
+    val country: StateFlow<String> = prefs.country.map { it ?: java.util.Locale.getDefault().country }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), java.util.Locale.getDefault().country)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val clinic: StateFlow<com.medinest.professional.core.model.Clinic?> = sessions.session
+        .flatMapLatest { s -> s?.let { clinics.observeClinic(it.clinicId) } ?: kotlinx.coroutines.flow.flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Changing the country also moves the time zone to that country's main one. */
+    fun setCountry(cc: String) = viewModelScope.launch {
+        prefs.setCountry(cc)
+        com.medinest.professional.core.designsystem.component.PickerData.zoneForCountry(cc)?.let { setTimezoneNow(it) }
+    }
+
+    fun setTimezone(tz: String) = viewModelScope.launch { setTimezoneNow(tz) }
+
+    private suspend fun setTimezoneNow(tz: String) {
+        val c = clinic.value ?: return
+        runCatching { clinics.updateClinic(c.copy(timezone = tz)) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+    }
     val workspaceMode: StateFlow<com.medinest.professional.core.model.WorkspaceMode> =
         prefs.workspaceMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.medinest.professional.core.model.WorkspaceMode.CLINIC)
 

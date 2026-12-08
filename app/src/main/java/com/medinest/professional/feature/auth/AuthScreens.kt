@@ -1,5 +1,10 @@
 package com.medinest.professional.feature.auth
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import com.medinest.professional.core.designsystem.component.StatusChip
+import androidx.compose.material.icons.filled.AccountCircle
+import kotlinx.coroutines.launch
 import com.medinest.professional.feature.security.Biometrics
 import com.medinest.professional.feature.security.findFragmentActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +100,9 @@ private fun WorkspaceChooser(onPick: (WorkspaceMode) -> Unit) {
     ModeCard(0, stringResource(R.string.setup_mode_clinic), stringResource(R.string.setup_mode_clinic_desc), androidx.compose.material.icons.Icons.Filled.Home, androidx.compose.ui.graphics.Color(0xFF17A89A), primary = true) { onPick(WorkspaceMode.CLINIC) }
     ModeCard(1, stringResource(R.string.setup_mode_individual), stringResource(R.string.setup_mode_individual_desc), androidx.compose.material.icons.Icons.Filled.Person, androidx.compose.ui.graphics.Color(0xFF2B7FE0)) { onPick(WorkspaceMode.INDIVIDUAL) }
     ModeCard(2, stringResource(R.string.setup_mode_family), stringResource(R.string.setup_mode_family_desc), androidx.compose.material.icons.Icons.Filled.Favorite, androidx.compose.ui.graphics.Color(0xFFE0603E)) { onPick(WorkspaceMode.FAMILY) }
+    // Existing users: records live only on their phone (encrypted), so a new phone starts by restoring them.
+    SectionHeading(stringResource(R.string.setup_existing_title))
+    Text(stringResource(R.string.setup_existing_hint), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
     // A clean installation can start from an encrypted backup instead of a new setup.
     val backupVm: com.medinest.professional.feature.security.BackupViewModel = hiltViewModel()
     val bui by backupVm.ui.collectAsStateWithLifecycle()
@@ -167,11 +175,11 @@ private fun SetupDetails(f: SetupForm, viewModel: SetupViewModel) {
             FormField(stringResource(R.string.field_phone), f.phone, { v -> viewModel.edit { copy(phone = v) } }, error = err("phone"), keyboardType = KeyboardType.Phone)
             FormField(stringResource(R.string.field_email), f.email, { v -> viewModel.edit { copy(email = v) } }, error = err("email"), keyboardType = KeyboardType.Email)
             if (!individual) FormField(stringResource(R.string.field_working_hours), f.workingHours, { v -> viewModel.edit { copy(workingHours = v) } })
-            com.medinest.professional.core.designsystem.component.CountryField(f.country, { cc ->
-                // Picking a country also suggests its time zone (the first one ICU lists for it).
-                viewModel.edit { copy(country = cc, timezone = com.medinest.professional.core.designsystem.component.PickerData.zoneForCountry(cc) ?: timezone) }
-            })
-            com.medinest.professional.core.designsystem.component.TimeZoneField(f.timezone, { v -> viewModel.edit { copy(timezone = v) } }, error = err("timezone"))
+            // Country and time zone come from the phone; they can be changed later in Settings.
+            Text(
+                stringResource(R.string.setup_region_auto, com.medinest.professional.core.designsystem.component.PickerData.countryName(f.country), f.timezone),
+                style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant,
+            )
         }
     }
     GlassPanel(Modifier.fillMaxWidth()) {
@@ -181,22 +189,66 @@ private fun SetupDetails(f: SetupForm, viewModel: SetupViewModel) {
                 stringResource(when { family -> R.string.setup_family_hint; individual -> R.string.setup_individual_hint; else -> R.string.setup_admin_hint }),
                 style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant,
             )
+            if (individual) GoogleLinkButton(f, viewModel)
             FormField(stringResource(R.string.field_full_name), f.fullName, { v -> viewModel.edit { copy(fullName = v) } }, error = err("fullName"), capitalization = KeyboardCapitalization.Words)
-            FormField(stringResource(R.string.field_username), f.username, { v -> viewModel.edit { copy(username = v) } }, error = err("username"))
-            if (!individual) RolePicker(f.role) { r -> viewModel.edit { copy(role = r) } }
-            PasswordField(stringResource(R.string.field_password), f.password, { v -> viewModel.edit { copy(password = v) } }, error = err("password"))
-            PasswordField(stringResource(R.string.field_confirm_password), f.confirmPassword, { v -> viewModel.edit { copy(confirmPassword = v) } }, error = err("confirmPassword"))
+            if (individual) Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.setup_use_password), style = MediNestTheme.typography.titleSmall)
+                    Text(stringResource(R.string.setup_use_password_hint), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(f.usePassword, { v -> viewModel.edit { copy(usePassword = v) } })
+            }
+            androidx.compose.animation.AnimatedVisibility(!individual || f.usePassword) {
+                Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
+                    FormField(stringResource(R.string.field_username), f.username, { v -> viewModel.edit { copy(username = v) } }, error = err("username"))
+                    if (!individual) RolePicker(f.role) { r -> viewModel.edit { copy(role = r) } }
+                    PasswordField(stringResource(R.string.field_password), f.password, { v -> viewModel.edit { copy(password = v) } }, error = err("password"))
+                    PasswordField(stringResource(R.string.field_confirm_password), f.confirmPassword, { v -> viewModel.edit { copy(confirmPassword = v) } }, error = err("confirmPassword"))
+                }
+            }
         }
     }
     FormMessage(f.error?.takeIf { it.field == null }?.message)
     MediNestButton(
-        if (f.saving) stringResource(R.string.saving) else stringResource(R.string.setup_finish),
+        if (f.saving) stringResource(R.string.saving) else stringResource(when { family -> R.string.setup_finish_family; individual -> R.string.setup_finish_doctor; else -> R.string.setup_finish }),
         viewModel::submit, Modifier.fillMaxWidth(), enabled = !f.saving,
     )
     MediNestButton(
         stringResource(R.string.setup_change_type), { viewModel.edit { copy(mode = null) } }, Modifier.fillMaxWidth(),
         enabled = !f.saving, kind = com.medinest.professional.core.designsystem.component.ButtonKind.Secondary,
     )
+}
+
+/** "Continue with Google": Google's account sheet, then name and email are filled in and Drive backup is linked. */
+@Composable
+private fun GoogleLinkButton(f: SetupForm, viewModel: SetupViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) runCatching { com.medinest.professional.core.cloud.GoogleDriveAuth.tokenFrom(context, r.data) }
+            .onSuccess(viewModel::googleLinked).onFailure { viewModel.googleFailed(it.message ?: "Google sign-in failed") }
+        else viewModel.googleFailed("Google sign-in was cancelled")
+    }
+    if (f.google != null) {
+        StatusChip(stringResource(R.string.setup_google_linked, f.google), com.medinest.professional.core.designsystem.component.ClinicalStatus.Healthy)
+        return
+    }
+    MediNestButton(
+        if (f.googleBusy) stringResource(R.string.setup_google_busy) else stringResource(R.string.setup_google),
+        {
+            scope.launch {
+                try {
+                    when (val step = com.medinest.professional.core.cloud.GoogleDriveAuth.authorize(context)) {
+                        is com.medinest.professional.core.cloud.DriveAuthStep.Token -> viewModel.googleLinked(step.accessToken)
+                        is com.medinest.professional.core.cloud.DriveAuthStep.NeedsUser -> launcher.launch(androidx.activity.result.IntentSenderRequest.Builder(step.intent.intentSender).build())
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { viewModel.googleFailed(e.message ?: "Google sign-in failed") }
+            }
+        },
+        Modifier.fillMaxWidth(), kind = com.medinest.professional.core.designsystem.component.ButtonKind.Secondary, enabled = !f.googleBusy,
+        icon = androidx.compose.material.icons.Icons.Filled.AccountCircle,
+    )
+    Text(stringResource(R.string.setup_google_hint), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
 }
 
 @Composable
@@ -212,6 +264,13 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
         Biometrics.prompt(activity, title, usePassword, viewModel::biometricSucceeded, viewModel::biometricFailed)
     }
     androidx.compose.runtime.LaunchedEffect(canBio) { if (canBio) promptBio() }
+    if (viewModel.quick && f.busy) {
+        AuthFrame {
+            com.medinest.professional.core.designsystem.component.SkeletonBlock()
+            Text(stringResource(R.string.opening_medinest), style = MediNestTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        return
+    }
     AuthFrame {
         GlassPanel(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
@@ -227,5 +286,6 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
         )
         if (canBio) MediNestButton(stringResource(R.string.biometric_unlock), { promptBio() }, Modifier.fillMaxWidth(), kind = com.medinest.professional.core.designsystem.component.ButtonKind.Secondary)
         Text(stringResource(R.string.forgot_password_hint), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        Text(stringResource(R.string.login_where_data), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
     }
 }
