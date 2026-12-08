@@ -47,7 +47,7 @@ fun Modifier.glass(shape: Shape, elevated: Boolean = false): Modifier {
             Color.White.copy(alpha = if (dark) 0.05f else 0.4f),
         ),
     )
-    val sheen = Brush.verticalGradient(listOf(Color.White.copy(alpha = (if (dark) 0.08f else 0.38f) + (if (elevated) 0.06f else 0f)), Color.Transparent), endY = 220f)
+    val sheen = Brush.verticalGradient(listOf(Color.White.copy(alpha = (if (dark) 0.05f else 0.30f) + (if (elevated) 0.05f else 0f)), Color.Transparent), endY = 220f)
     return this
         // No elevation shadow: on a translucent sheet Android draws it through the fill as a dark inner box.
         // Depth comes from the edge light and the sheen instead; [elevated] sheets get a slightly stronger sheen.
@@ -152,9 +152,16 @@ fun GradientBackground(modifier: Modifier = Modifier, content: @Composable BoxSc
                     Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), center = Offset(x, y), radius = r),
                     radius = r, center = Offset(x, y),
                 )
-                field(accent, if (dark) 0.30f else 0.34f, w * 0.05f, h * 0.04f, w * 1.05f)
-                field(c.iconChipGreen, if (dark) 0.18f else 0.24f, w * 1.0f, h * 0.42f, w * 0.95f)
-                field(c.iconChipPurple, if (dark) 0.14f else 0.16f, w * 0.10f, h * 0.90f, w * 0.95f)
+                // Teal light top-right, a cool blue wash mid-left and a faint violet at the bottom (light theme);
+                // in the dark theme a deep ocean glow sits behind the header, as in the design references.
+                if (dark) {
+                    field(Color(0xFF1B5C8C), 0.55f, w * 0.95f, 0f, w * 1.1f)
+                    field(accent, 0.10f, w * 0.0f, h * 0.55f, w * 0.9f)
+                } else {
+                    field(accent, 0.22f, w * 1.0f, h * 0.02f, w * 1.0f)
+                    field(c.iconChipBlue, 0.10f, w * 0.0f, h * 0.45f, w * 0.9f)
+                    field(c.iconChipPurple, 0.10f, w * 0.9f, h * 0.98f, w * 0.9f)
+                }
             },
         content = content,
     )

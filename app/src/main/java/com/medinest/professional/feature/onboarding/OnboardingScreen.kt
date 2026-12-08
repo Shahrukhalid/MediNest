@@ -29,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -64,6 +66,23 @@ fun OnboardingScreen(onDone: () -> Unit) {
             }
             HorizontalPager(pager, Modifier.weight(1f)) { i ->
                 val p = PAGES[i]
+                if (i == 0) {
+                    // Brand splash, as in the design references: animated mark, wordmark, tagline and a stethoscope
+                    // that draws itself in.
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        com.medinest.professional.core.designsystem.component.BrandLockup(markSize = 104.dp)
+                        Spacer(Modifier.height(sp.md))
+                        Text(
+                            stringResource(R.string.tagline),
+                            style = MediNestTheme.typography.bodyLarge,
+                            color = MediNestTheme.scheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(sp.lg))
+                        Stethoscope(active = pager.currentPage == 0)
+                    }
+                    return@HorizontalPager
+                }
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Art(p.art, active = pager.currentPage == i)
                     Spacer(Modifier.height(sp.lg))
@@ -126,5 +145,39 @@ private fun Art(kind: Int, active: Boolean) {
                 rotate(360f * phase, c) { drawCircle(accent, r * 0.1f, Offset(c.x + r * 0.7f, c.y)) }
             }
         }
+    }
+}
+
+/** A stethoscope traced stroke by stroke (static when motion is reduced). */
+@Composable
+private fun Stethoscope(active: Boolean) {
+    val reduced = MediNestTheme.reducedMotion
+    val progress = remember { androidx.compose.animation.core.Animatable(if (reduced) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(active) {
+        if (active && !reduced) { progress.snapTo(0f); progress.animateTo(1f, tween(1600, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    }
+    val navy = if (MediNestTheme.isDark) Color(0xFFCFE3EE) else Color(0xFF14315A)
+    val teal = Color(0xFF17A89A)
+    Canvas(Modifier.size(width = 190.dp, height = 150.dp)) {
+        val k = size.width / 190f
+        val upper = Path().apply {
+            moveTo(70 * k, 10 * k); lineTo(70 * k, 50 * k)
+            cubicTo(70 * k, 84 * k, 120 * k, 84 * k, 120 * k, 50 * k); lineTo(120 * k, 10 * k)
+        }
+        val lower = Path().apply {
+            moveTo(95 * k, 75 * k); lineTo(95 * k, 100 * k)
+            cubicTo(95 * k, 140 * k, 155 * k, 140 * k, 155 * k, 100 * k); lineTo(155 * k, 84 * k)
+        }
+        listOf(upper, lower).forEach { p ->
+            val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(p, false) }
+            val part = Path()
+            m.getSegment(0f, m.length * progress.value, part, true)
+            drawPath(part, navy, style = Stroke(6 * k, cap = StrokeCap.Round))
+        }
+        val a = progress.value
+        drawCircle(teal.copy(alpha = a), 5 * k, Offset(70 * k, 10 * k))
+        drawCircle(teal.copy(alpha = a), 5 * k, Offset(120 * k, 10 * k))
+        drawCircle(Color(0xFFE6F7F5).copy(alpha = a), 14 * k, Offset(155 * k, 70 * k))
+        drawCircle(teal.copy(alpha = a), 14 * k, Offset(155 * k, 70 * k), style = Stroke(6 * k))
     }
 }

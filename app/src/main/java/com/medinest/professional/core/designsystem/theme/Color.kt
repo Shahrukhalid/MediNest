@@ -21,15 +21,17 @@ internal object BrandPalette {
     val White = Color(0xFFFFFFFF)
 
     // MediNest Professional identity: Ocean Blue x Green Mint x Rose Pink on Deep Navy glass.
-    val OceanBlue = Color(0xFF0EA5E9)
-    val OceanBlueDeep = Color(0xFF0284C7)
-    val GreenMint = Color(0xFF10B981)
-    val GreenMintDeep = Color(0xFF059669)
-    val RosePink = Color(0xFFEC4899)
-    val RosePinkDeep = Color(0xFFDB2777)
-    val DeepNavy = Color(0xFF0B1E3F)
-    val DeepNavy2 = Color(0xFF102D50)
-    val SoftGlass = Color(0xFF1F2937)
+    // 2026 redesign: teal and navy, mint highlights, violet reserved for AI. Names kept so call sites don't change.
+    val OceanBlue = Color(0xFF2B7FE0)
+    val OceanBlueDeep = Color(0xFF1F66C2)
+    val GreenMint = Color(0xFF2DD4BF)
+    val GreenMintDeep = Color(0xFF0E7C86)
+    val RosePink = Color(0xFF8B5CF6)
+    val RosePinkDeep = Color(0xFF6D3FE0)
+    val DeepNavy = Color(0xFF14315A)
+    val DeepNavy2 = Color(0xFF0B1B2F)
+    val Ink = Color(0xFF07111F)
+    val SoftGlass = Color(0xFF16263A)
     val CloudWhite = Color(0xFFF8FAFC)
     val MutedText = Color(0xFF94A3B8)
     val WarningAmber = Color(0xFFF59E0B)
@@ -90,21 +92,21 @@ internal val LightExtendedColors = MediNestExtendedColors(
     criticalContainer = Color(0xFFFEE2E2),
     aiGenerated = BrandPalette.RosePinkDeep,
     aiGeneratedContainer = Color(0xFFFCE7F3),
-    heroStart = Color(0xFF1FB5A5),
-    heroEnd = Color(0xFF0E8C80),
+    heroStart = Color(0xFF2DD4BF),
+    heroEnd = Color(0xFF0E7C86),
     iconChipBlue = BrandPalette.OceanBlue,
     iconChipOrange = BrandPalette.WarningAmber,
-    iconChipGreen = BrandPalette.GreenMint,
+    iconChipGreen = BrandPalette.Teal,
     iconChipPurple = BrandPalette.RosePink,
-    glassFill = BrandPalette.White.copy(alpha = 0.55f),
-    glassBorder = BrandPalette.White.copy(alpha = 0.9f),
+    glassFill = BrandPalette.White.copy(alpha = 0.82f),
+    glassBorder = BrandPalette.White.copy(alpha = 0.95f),
     neuShadowDark = Color(0xFFA3B1C6).copy(alpha = 0.45f),
     neuShadowLight = BrandPalette.White,
     brutalBorder = BrandPalette.Navy,
     brutalShadow = BrandPalette.Navy,
-    gradientStart = Color(0xFFE6F3FB),
-    gradientEnd = Color(0xFFF3F7FB),
-    glassShadow = BrandPalette.DeepNavy.copy(alpha = 0.18f),
+    gradientStart = Color(0xFFE6F5F7),
+    gradientEnd = Color(0xFFF3EFFA),
+    glassShadow = BrandPalette.DeepNavy.copy(alpha = 0.10f),
 )
 
 internal val DarkExtendedColors = MediNestExtendedColors(
@@ -122,20 +124,20 @@ internal val DarkExtendedColors = MediNestExtendedColors(
     criticalContainer = Color(0xFF3F1420),
     aiGenerated = BrandPalette.RosePink,
     aiGeneratedContainer = Color(0xFF3B1638),
-    heroStart = Color(0xFF22C2B1),
-    heroEnd = Color(0xFF0B6F66),
+    heroStart = Color(0xFF14B8A6),
+    heroEnd = Color(0xFF155E75),
     iconChipBlue = BrandPalette.OceanBlue,
     iconChipOrange = BrandPalette.WarningAmber,
-    iconChipGreen = BrandPalette.GreenMint,
+    iconChipGreen = BrandPalette.Teal,
     iconChipPurple = BrandPalette.RosePink,
-    glassFill = BrandPalette.SoftGlass.copy(alpha = 0.52f),
+    glassFill = Color(0xFFFFFFFF).copy(alpha = 0.06f),
     glassBorder = BrandPalette.BorderGlass,
     neuShadowDark = Color(0xFF050A11),
     neuShadowLight = Color(0xFF22354D).copy(alpha = 0.6f),
     brutalBorder = BrandPalette.TealLight,
     brutalShadow = Color(0xFF000000),
-    gradientStart = BrandPalette.DeepNavy,
-    gradientEnd = BrandPalette.DeepNavy2,
+    gradientStart = BrandPalette.DeepNavy2,
+    gradientEnd = BrandPalette.Ink,
     glassShadow = Color(0xFF000000).copy(alpha = 0.5f),
 )
 
@@ -156,8 +158,8 @@ internal fun accentPalette(a: com.medinest.professional.core.model.AccentTheme):
         Color(0xFF2E9BF0), Color(0xFF1659C7), Color(0xFF3AA6F5), Color(0xFF123F8A))
     // The MediNest identity (default): Ocean Blue primary, Ocean Blue to Green Mint gradient.
     com.medinest.professional.core.model.AccentTheme.OCEAN -> AccentPalette(
-        BrandPalette.OceanBlueDeep, Color(0xFFE0F2FE), BrandPalette.OceanBlue, Color(0xFF0C4A6E),
-        BrandPalette.OceanBlue, BrandPalette.GreenMint, BrandPalette.OceanBlue, BrandPalette.GreenMint)
+        Color(0xFF0E8F84), Color(0xFFD9F4EB), BrandPalette.GreenMint, Color(0xFF0E4F52),
+        Color(0xFF2DD4BF), Color(0xFF0E7C86), Color(0xFF14B8A6), Color(0xFF155E75))
     com.medinest.professional.core.model.AccentTheme.ROSE_PINK -> AccentPalette(
         Color(0xFFC72C67), Color(0xFFFFE0EB), Color(0xFFFF8FB6), Color(0xFF7A1E43),
         Color(0xFFF2689A), Color(0xFFC2185B), Color(0xFFFF7EAA), Color(0xFF8E1A48))
@@ -172,8 +174,14 @@ internal fun accentPalette(a: com.medinest.professional.core.model.AccentTheme):
 
 /** Brand gradients from the MediNest Professional identity. */
 object BrandGradients {
-    val Primary = listOf(BrandPalette.OceanBlue, BrandPalette.GreenMint)
-    val Accent = listOf(BrandPalette.RosePink, BrandPalette.OceanBlue)
+    /** Primary actions: teal into navy, as on Get Started. */
+    val Primary = listOf(Color(0xFF17A89A), Color(0xFF14315A))
+    /** Hero cards: light teal to deep teal. */
+    val Hero = listOf(Color(0xFF2DD4BF), Color(0xFF17A89A), Color(0xFF0E7C86))
+    val Accent = listOf(Color(0xFF2DD4BF), Color(0xFF2B7FE0))
     val Background = listOf(BrandPalette.DeepNavy, BrandPalette.DeepNavy2)
-    val AiGlow = listOf(BrandPalette.OceanBlue, BrandPalette.RosePink)
+    /** The AI assistant's violet glow. */
+    val AiGlow = listOf(Color(0xFF8B5CF6), Color(0xFF2563EB))
+    /** Logo mark stroke. */
+    val Mark = listOf(Color(0xFF2DD4BF), Color(0xFF0E7C86))
 }
