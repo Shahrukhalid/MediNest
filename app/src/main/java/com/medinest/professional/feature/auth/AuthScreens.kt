@@ -193,6 +193,10 @@ private fun SetupDetails(f: SetupForm, viewModel: SetupViewModel) {
             )
             if (individual) GoogleLinkButton(f, viewModel)
             FormField(stringResource(R.string.field_full_name), f.fullName, { v -> viewModel.edit { copy(fullName = v) } }, error = err("fullName"), capitalization = KeyboardCapitalization.Words)
+            if (family) {
+                com.medinest.professional.core.designsystem.component.DateField(stringResource(R.string.setup_owner_dob), f.ownerBirthDate, { v -> viewModel.edit { copy(ownerBirthDate = v) } }, error = err("ownerBirthDate"))
+                Text(stringResource(R.string.setup_owner_dob_hint), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+            }
             if (individual) Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.setup_use_password), style = MediNestTheme.typography.titleSmall)

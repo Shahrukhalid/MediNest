@@ -79,7 +79,8 @@ fun PatientDirectoryScreen(
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(s.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.sort_by), style = MediNestTheme.clinicalType.fieldLabel)
-                PatientSort.entries.forEach { o ->
+                // Record numbers mean nothing at home, so that sort is clinic-only.
+                PatientSort.entries.filter { !(com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current && it == PatientSort.NUMBER) }.forEach { o ->
                     FilterChip(filter.sort == o, { viewModel.update { copy(sort = o) } }, {
                         Text(stringResource(when (o) { PatientSort.NAME -> R.string.sort_name; PatientSort.NEWEST -> R.string.sort_newest; PatientSort.NUMBER -> R.string.sort_number }))
                     })
