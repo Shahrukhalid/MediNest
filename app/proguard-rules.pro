@@ -12,3 +12,7 @@
 # LiteRT-LM: classes are reached from native code (JNI callbacks).
 -keep class com.google.ai.edge.litertlm.** { *; }
 -dontwarn com.google.ai.edge.litertlm.**
+
+# Credential Manager: Play Services provider is loaded by reflection.
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }
