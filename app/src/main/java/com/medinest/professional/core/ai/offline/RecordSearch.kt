@@ -129,7 +129,8 @@ class RecordIndex @Inject constructor(
         }
         val existing = chunks.forPatient(patientId).associateBy { it.id }
         val stale = existing.keys - wanted.map { it.id }.toSet()
-        if (stale.isNotEmpty()) chunks.delete(stale.toList())
+        // Batches stay under SQLite's 999-parameter limit on older Android versions.
+        stale.toList().chunked(500).forEach { chunks.delete(it) }
         val keep = mutableListOf<RecordChunkEntity>()
         val todo = mutableListOf<RecordChunkEntity>()
         for (w in wanted) {

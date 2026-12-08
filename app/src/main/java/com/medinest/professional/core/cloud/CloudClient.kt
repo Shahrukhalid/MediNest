@@ -128,16 +128,19 @@ class CloudClient internal constructor(
         val url = snapshotsUrl(s.uid).addQueryParameter("orderBy", "createdAt desc").addQueryParameter("pageSize", limit.toString()).build()
         val r = execute(authed(s, url).get().build())
         val arr = r.optJSONArray("documents") ?: return emptyList()
-        return (0 until arr.length()).map { i ->
-            val d = arr.getJSONObject(i)
-            val f = d.getJSONObject("fields")
-            CloudSnapshot(
-                id = d.getString("name").substringAfterLast('/'),
-                createdAt = Instant.parse(f.getJSONObject("createdAt").getString("timestampValue")),
-                sizeBytes = f.getJSONObject("size").getString("integerValue").toLong(),
-                chunks = f.getJSONObject("chunks").getString("integerValue").toInt(),
-                device = f.optJSONObject("device")?.optString("stringValue").orEmpty(),
-            )
+        // A record that is incomplete or malformed is skipped rather than breaking the whole list.
+        return (0 until arr.length()).mapNotNull { i ->
+            runCatching {
+                val d = arr.getJSONObject(i)
+                val f = d.getJSONObject("fields")
+                CloudSnapshot(
+                    id = d.getString("name").substringAfterLast('/'),
+                    createdAt = Instant.parse(f.getJSONObject("createdAt").getString("timestampValue")),
+                    sizeBytes = f.getJSONObject("size").getString("integerValue").toLong(),
+                    chunks = f.getJSONObject("chunks").getString("integerValue").toInt(),
+                    device = f.optJSONObject("device")?.optString("stringValue").orEmpty(),
+                )
+            }.getOrNull()
         }
     }
 

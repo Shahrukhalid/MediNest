@@ -19,6 +19,7 @@ import com.medinest.professional.core.security.FileCipher
 import com.medinest.professional.core.security.SessionManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.json.JSONArray
@@ -119,7 +120,15 @@ class BackupRepository(
         fun hex() = digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    suspend fun createBackup(out: OutputStream, password: CharArray): BackupSummary = withContext(Dispatchers.IO) {
+    /**
+     * Local, Google Drive and MediNest Cloud backups and every restore share one work folder and the database file,
+     * so they run one at a time.
+     */
+    private companion object { val lock = kotlinx.coroutines.sync.Mutex() }
+
+    suspend fun createBackup(out: OutputStream, password: CharArray): BackupSummary = lock.withLock { createBackupLocked(out, password) }
+
+    private suspend fun createBackupLocked(out: OutputStream, password: CharArray): BackupSummary = withContext(Dispatchers.IO) {
         val s = sessions.require(Permission.MANAGE_BACKUP)
         BackupCrypto.validatePassword(password)?.let { throw ValidationException("password", it) }
         val dir = work()
@@ -198,7 +207,9 @@ class BackupRepository(
      * Verifies and installs a backup. Returns only after the new database is in place; the live database is closed
      * and the caller must restart the app. On any failure before the swap, the current data is left untouched.
      */
-    suspend fun restore(input: InputStream, password: CharArray): BackupSummary = withContext(Dispatchers.IO) {
+    suspend fun restore(input: InputStream, password: CharArray): BackupSummary = lock.withLock { restoreLocked(input, password) }
+
+    private suspend fun restoreLocked(input: InputStream, password: CharArray): BackupSummary = withContext(Dispatchers.IO) {
         if (!canRestore()) throw AccessDeniedException(Permission.MANAGE_BACKUP)
         val actor = sessions.current()?.staffId
         val dir = work()
@@ -287,8 +298,11 @@ class BackupRepository(
             database.close()
             DatabaseEncryption.deleteWithSidecars(live)
             if (!encrypted.renameTo(live)) encrypted.copyTo(live, overwrite = true)
-            store.deleteAllExcept(newPaths)
+            // The restored database now points at newPaths: they must survive whatever happens next. Removing the
+            // old files is only housekeeping, so a failure there must not undo the restore.
+            val keep = newPaths.toSet()
             newPaths.clear()
+            runCatching { store.deleteAllExcept(keep) }
             summary
         } finally {
             newPaths.forEach { store.rawFile(it).delete() } // only non-empty if restore failed before the swap

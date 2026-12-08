@@ -75,7 +75,7 @@ class DriveBackupClient internal constructor(
             val arr = JSONObject(body).optJSONArray("files")
             (0 until (arr?.length() ?: 0)).map { i ->
                 val f = arr!!.getJSONObject(i)
-                DriveBackupFile(f.getString("id"), f.getString("name"), f.optString("size").toLongOrNull() ?: 0L, Instant.parse(f.getString("modifiedTime")))
+                DriveBackupFile(f.getString("id"), f.getString("name"), f.optString("size").toLongOrNull() ?: 0L, runCatching { Instant.parse(f.getString("modifiedTime")) }.getOrDefault(Instant.EPOCH))
             }
         }
     }

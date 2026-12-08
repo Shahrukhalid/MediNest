@@ -470,7 +470,11 @@ class ActivityRepository @Inject constructor(
             }
             if (p.refillAlerts) {
                 val lowMeds = meds.lowRefillMedications(p.patientId)
-                if (lowMeds.isNotEmpty()) {
+                // At most one refill reminder per patient per day (the check itself runs every 15 minutes).
+                val refillSent = context.getSharedPreferences("refill_alerts", android.content.Context.MODE_PRIVATE)
+                val today = now.atZone(zone()).toLocalDate().toString()
+                if (lowMeds.isNotEmpty() && refillSent.getString(p.patientId, null) != today) {
+                    refillSent.edit().putString(p.patientId, today).apply()
                     notify(
                         p.patientId,
                         context.getString(R.string.alert_refill_title, patient.fullName),

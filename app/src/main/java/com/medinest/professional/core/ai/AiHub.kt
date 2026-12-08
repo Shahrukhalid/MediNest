@@ -145,7 +145,8 @@ class DataStoreActiveProvider @Inject constructor(
 ) : ActiveProviderSource {
     private fun key(staffId: String) = stringPreferencesKey("ai_active_provider_$staffId")
     override val activeId: Flow<String> = kotlinx.coroutines.flow.combine(dataStore.data, sessions.session) { p, s ->
-        s?.let { p[key(it.staffId)] } ?: AiProviders.CLINIC_GATEWAY
+        // A background job acting for an account (SessionManager.actingAs) uses that account's choice too.
+        (s ?: sessions.current())?.let { p[key(it.staffId)] } ?: AiProviders.CLINIC_GATEWAY
     }
     override suspend fun setActive(id: String) {
         val s = sessions.current() ?: throw com.medinest.professional.core.model.AccessDeniedException(com.medinest.professional.core.model.Permission.USE_AI)
