@@ -12,6 +12,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MainViewModel @Inject constructor(prefs: UserPreferencesRepository) : ViewModel() {
+    val workspaceMode: StateFlow<com.medinest.professional.core.model.WorkspaceMode> =
+        prefs.workspaceMode.stateIn(viewModelScope, SharingStarted.Eagerly, com.medinest.professional.core.model.WorkspaceMode.CLINIC)
     val themeMode: StateFlow<ThemeMode> =
         prefs.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
     val accent: StateFlow<com.medinest.professional.core.model.AccentTheme> =

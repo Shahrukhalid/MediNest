@@ -33,6 +33,15 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { it[BIOMETRIC_KEY] = enabled }
     }
 
+    /** Missing on installs made before workspace modes existed; those are clinics. */
+    val workspaceMode: Flow<com.medinest.professional.core.model.WorkspaceMode> = dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { p -> com.medinest.professional.core.model.WorkspaceMode.entries.firstOrNull { it.name == p[WORKSPACE_KEY] } ?: com.medinest.professional.core.model.WorkspaceMode.CLINIC }
+
+    suspend fun setWorkspaceMode(mode: com.medinest.professional.core.model.WorkspaceMode) {
+        dataStore.edit { it[WORKSPACE_KEY] = mode.name }
+    }
+
     val onboardingSeen: Flow<Boolean> = dataStore.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { it[ONBOARDING_KEY] == true }
@@ -57,6 +66,7 @@ class UserPreferencesRepository @Inject constructor(
         val THEME_KEY = stringPreferencesKey("theme_mode")
         val ACCENT_KEY = stringPreferencesKey("accent_theme")
         val ONBOARDING_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("onboarding_seen")
+        val WORKSPACE_KEY = stringPreferencesKey("workspace_mode")
         val BIOMETRIC_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("biometric_unlock")
     }
 }

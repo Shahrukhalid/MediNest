@@ -19,6 +19,11 @@ class SettingsViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val sessions: SessionManager,
 ) : ViewModel() {
+    val workspaceMode: StateFlow<com.medinest.professional.core.model.WorkspaceMode> =
+        prefs.workspaceMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.medinest.professional.core.model.WorkspaceMode.CLINIC)
+
+    fun setWorkspaceMode(mode: com.medinest.professional.core.model.WorkspaceMode) = viewModelScope.launch { prefs.setWorkspaceMode(mode) }
+
     val themeMode: StateFlow<ThemeMode> =
         prefs.themeMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.SYSTEM)
 

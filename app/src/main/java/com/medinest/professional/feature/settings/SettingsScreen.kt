@@ -54,6 +54,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val mode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val workspace by viewModel.workspaceMode.collectAsStateWithLifecycle()
+    val individual = workspace == com.medinest.professional.core.model.WorkspaceMode.INDIVIDUAL
     val bio by viewModel.biometricUnlock.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val bioAvailable = remember { com.medinest.professional.feature.security.Biometrics.available(context) }
@@ -98,9 +100,23 @@ fun SettingsScreen(
                 Text(stringResource(R.string.ai_settings), style = MediNestTheme.typography.titleMedium)
             }
         }
-        if (session.has(Permission.MANAGE_STAFF)) {
+        if (session.has(Permission.MANAGE_STAFF) && !individual) {
             NeuCard(Modifier.fillMaxWidth(), onClick = openStaff) {
                 Text(stringResource(R.string.staff_title), style = MediNestTheme.typography.titleMedium)
+            }
+        }
+        if (session.has(Permission.MANAGE_CLINIC)) {
+            NeuCard(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.workspace_title), style = MediNestTheme.typography.titleMedium)
+                Text(
+                    stringResource(if (individual) R.string.workspace_individual_status else R.string.workspace_clinic_status),
+                    style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant,
+                )
+                androidx.compose.material3.TextButton(onClick = {
+                    viewModel.setWorkspaceMode(
+                        if (individual) com.medinest.professional.core.model.WorkspaceMode.CLINIC else com.medinest.professional.core.model.WorkspaceMode.INDIVIDUAL,
+                    )
+                }) { Text(stringResource(if (individual) R.string.workspace_switch_clinic else R.string.workspace_switch_individual)) }
             }
         }
         SectionHeading(stringResource(R.string.security_section))

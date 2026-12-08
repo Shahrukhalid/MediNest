@@ -48,6 +48,8 @@ import java.time.LocalTime
 
 /** Navigation callbacks are routes owned by the app shell. */
 data class DashboardActions(
+    /** Hidden for an individual practitioner, who has no front desk or waiting room. */
+    val showClinicQueue: Boolean = true,
     val openPatients: () -> Unit = {},
     val openCalendar: () -> Unit = {},
     val openConsultation: () -> Unit = {},
@@ -166,7 +168,7 @@ internal fun DashboardContent(
         Row(Modifier.staggeredEnter(4 + activity.size), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             QuickAction(stringResource(R.string.qa_add_patient), Icons.Filled.Person, c.iconChipBlue, actions.openPatients, Modifier.weight(1f))
             QuickAction(stringResource(R.string.qa_new_consult), Icons.Filled.Edit, c.iconChipGreen, actions.openConsultation, Modifier.weight(1f))
-            QuickAction(stringResource(R.string.qa_clinic_queue), Icons.Filled.List, c.iconChipOrange, actions.openClinicQueue, Modifier.weight(1f))
+            if (actions.showClinicQueue) QuickAction(stringResource(R.string.qa_clinic_queue), Icons.Filled.List, c.iconChipOrange, actions.openClinicQueue, Modifier.weight(1f))
             QuickAction(stringResource(R.string.nav_assistant), Icons.Filled.Star, c.iconChipPurple, actions.openAssistant, Modifier.weight(1f))
         }
 
