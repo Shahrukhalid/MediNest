@@ -32,7 +32,6 @@ import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
-import java.util.Currency
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -124,7 +123,7 @@ class BillingRepository @Inject constructor(
         val (s, p) = requirePatient(patientId, Permission.MANAGE_APPOINTMENTS, Permission.WRITE_CLINICAL_NOTES)
         checkActive(p)
         val currency = input.currency.trim().uppercase()
-        if (runCatching { Currency.getInstance(currency) }.isFailure) throw ValidationException("currency", "Unknown currency code")
+        if (!Money.isKnownCurrency(currency)) throw ValidationException("currency", "Unknown currency code")
         val lines = input.lines.filterNot { it.description.isBlank() && it.unitPrice.isBlank() }
         if (lines.isEmpty()) throw ValidationException("lines", "Add at least one item")
         if (lines.size > MAX_LINES) throw ValidationException("lines", "At most $MAX_LINES items per invoice")
