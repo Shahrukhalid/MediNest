@@ -102,7 +102,7 @@ fun AssistPresence(greeting: String, subtitle: String, mood: AssistMood, modifie
             val base = size.minDimension * 0.24f
 
             // Ambient glow behind the core.
-            drawCircle(Brush.radialGradient(listOf(core.copy(alpha = 0.32f * a), Color.Transparent), center = c, radius = base * 2.6f), base * 2.6f, c)
+            if (base > 1f) drawCircle(Brush.radialGradient(listOf(core.copy(alpha = 0.32f * a), Color.Transparent), center = c, radius = base * 2.6f), base * 2.6f, c)
 
             // Drifting particles: they orbit the core slowly and rise, denser near it; they twinkle.
             particles.forEach { p ->
@@ -136,8 +136,10 @@ fun AssistPresence(greeting: String, subtitle: String, mood: AssistMood, modifie
 
             // Energy core: breathes when ready, pulses faster while thinking, flickers with "speech" when responding.
             val pulse = 1f + 0.06f * sin(t * (1.4f + energy * 4f)) + if (energy > 0.8f) 0.05f * sin(t * 13f) * sin(t * 7f) else 0f
+            // A radial gradient must have a positive radius (Android throws otherwise), so the core is skipped until it
+            // has grown past a pixel during the entrance.
             val coreR = base * 0.55f * pulse * a
-            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), core, core.copy(alpha = 0f)), center = c, radius = coreR), coreR, c)
+            if (coreR > 1f) drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), core, core.copy(alpha = 0f)), center = c, radius = coreR), coreR, c)
 
             // Outward rings while thinking or responding.
             if (energy > 0.4f) for (i in 0 until 3) {

@@ -40,6 +40,27 @@ jobs:
             app/build/reports
             app/build/test-results
           retention-days: 7
+      - name: Room schemas are committed
+        # The build exports app/schemas/<version>.json; migration tests need every version in git.
+        if: always()
+        run: |
+          new=$(git status --porcelain app/schemas)
+          if [ -n "$new" ]; then
+            echo "Room schema files changed or missing from git:"; echo "$new"
+            { echo '### Room schemas not committed'; echo '```'; echo "$new"; echo '```'; echo 'Download the room-schemas artifact and commit it.'; } >> "$GITHUB_STEP_SUMMARY"
+            # Also print each new file (base64) so it can be recovered from the log.
+            for f in $(git status --porcelain --untracked-files=all app/schemas | awk '{print $2}'); do
+              echo "::group::SCHEMA $f"; echo "SCHEMA-BEGIN $f"; base64 -w0 "$f"; echo; echo "SCHEMA-END $f"; echo "::endgroup::"
+            done
+            exit 1
+          fi
+      - name: Upload Room schemas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: app/schemas
+          retention-days: 7
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

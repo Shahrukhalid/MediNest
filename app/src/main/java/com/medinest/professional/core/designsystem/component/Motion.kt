@@ -126,7 +126,7 @@ fun Modifier.pressTilt(): Modifier {
         }
         .drawWithContent {
             drawContent()
-            if (glare.value > 0f) drawRect(
+            if (glare.value > 0f && size.maxDimension > 1f) drawRect(
                 androidx.compose.ui.graphics.Brush.radialGradient(
                     listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.22f * glare.value), androidx.compose.ui.graphics.Color.Transparent),
                     center = touch, radius = size.maxDimension * 0.6f,

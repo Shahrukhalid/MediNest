@@ -38,11 +38,16 @@ jobs:
           if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
             # APK for direct installs; Android App Bundle (AAB) for Google Play uploads.
             ./gradlew --no-daemon assembleRelease bundleRelease
-            cp app/build/outputs/apk/release/*.apk "MediNest-${GITHUB_REF_NAME}.apk"
+            # One APK per chip type (smaller downloads) plus a universal APK that runs on every phone.
+            d=app/build/outputs/apk/release
+            cp $d/*-universal-release.apk "MediNest-${GITHUB_REF_NAME}.apk"
+            cp $d/*-arm64-v8a-release.apk "MediNest-${GITHUB_REF_NAME}-arm64.apk"
+            cp $d/*-armeabi-v7a-release.apk "MediNest-${GITHUB_REF_NAME}-arm32.apk"
+            cp $d/*-x86_64-release.apk "MediNest-${GITHUB_REF_NAME}-x86_64.apk"
             cp app/build/outputs/bundle/release/*.aab "MediNest-${GITHUB_REF_NAME}.aab"
           else
             ./gradlew --no-daemon assembleDebug
-            cp app/build/outputs/apk/debug/*.apk "MediNest-${GITHUB_REF_NAME}-preview.apk"
+            cp app/build/outputs/apk/debug/*-universal-debug.apk "MediNest-${GITHUB_REF_NAME}-preview.apk"
           fi
       - uses: softprops/action-gh-release@v2
         with:

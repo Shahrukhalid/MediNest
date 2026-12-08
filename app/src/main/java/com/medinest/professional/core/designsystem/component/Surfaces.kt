@@ -178,10 +178,12 @@ fun GradientBackground(modifier: Modifier = Modifier, content: @Composable BoxSc
             .drawBehind {
                 val k = if (reduced) 0.5f else t
                 val w = size.width; val h = size.height
-                fun field(color: Color, alpha: Float, x: Float, y: Float, r: Float) = drawCircle(
-                    Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), center = Offset(x, y), radius = r),
-                    radius = r, center = Offset(x, y),
-                )
+                fun field(color: Color, alpha: Float, x: Float, y: Float, r: Float) {
+                    if (r > 1f) drawCircle(
+                        Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), center = Offset(x, y), radius = r),
+                        radius = r, center = Offset(x, y),
+                    )
+                }
                 if (dark) {
                     field(Color(0xFF1B5C8C), 0.55f, w * (0.85f + 0.15f * k), 0f, w * 1.1f)
                     field(accent, 0.14f, w * (0.05f - 0.1f * k), h * (0.45f + 0.1f * k), w * 0.9f)
