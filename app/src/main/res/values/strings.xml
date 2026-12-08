@@ -613,7 +613,7 @@
     <string name="ndm_learn_more">Learn more</string>
     <string name="about_title">About MediNest</string>
     <string name="about_version">Version %1$s (%2$d)</string>
-    <string name="about_body">MediNest Professional is an offline-first clinical record and decision-support tool for licensed healthcare professionals. It does not diagnose or prescribe. Clinical decisions remain the responsibility of the treating clinician.\n\nYour data stays on this device, encrypted, unless you create a backup, export data or use the optional MediNest Assist, MediNest Cloud or reference lookups.\n\nLanguage: MediNest is currently available in English and follows the device language once more translations are added.\n\nOpen-source components: Jetpack Compose, Room, Hilt, WorkManager, OkHttp, SQLCipher for Android, ML Kit Text Recognition and the Plus Jakarta Sans font (SIL Open Font License). WHO Child Growth Standards data © World Health Organization.</string>
+    <string name="about_body">MediNest Professional is an offline-first clinical record and decision-support tool for licensed healthcare professionals. It does not diagnose or prescribe. Clinical decisions remain the responsibility of the treating clinician.\n\nYour data stays on this device, encrypted, unless you create a backup, export data or use the optional MediNest Assist, MediNest Cloud or reference lookups.\n\nLanguage: MediNest is currently available in English and follows the device language once more translations are added.\n\nOpen-source components: Jetpack Compose, Room, Hilt, WorkManager, OkHttp, SQLCipher for Android, ML Kit Text Recognition and the Instrument Sans font (SIL Open Font License). WHO Child Growth Standards data © World Health Organization.</string>
     <string name="privacy_title">Privacy policy</string>
     <string name="terms_title">Terms and conditions</string>
     <string name="template_notice">Template. The clinic must review and adapt this text with its own legal adviser before use.</string>
@@ -1250,4 +1250,7 @@
     <string name="assist_hello_name">Hello, %1$s</string>
     <string name="assist_help">How can I help you today?</string>
     <string name="assist_with_patient">Ready to help with %1$s</string>
+    <string name="motion_off_title">Animations are off on this phone</string>
+    <string name="motion_off_body">Android\'s "Remove animations" (or Animator duration scale 0) is on, so MediNest shows no motion. Turn it off to see the app\'s transitions and effects.</string>
+    <string name="motion_off_open">Open accessibility settings</string>
 </resources>
