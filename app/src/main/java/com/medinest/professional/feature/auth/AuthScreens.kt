@@ -103,6 +103,8 @@ private fun WorkspaceChooser(onPick: (WorkspaceMode) -> Unit) {
     // Existing users: records live only on their phone (encrypted), so a new phone starts by restoring them.
     SectionHeading(stringResource(R.string.setup_existing_title))
     Text(stringResource(R.string.setup_existing_hint), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+    // MediNest Cloud: sign in with the cloud account used on the other phone and bring everything back.
+    com.medinest.professional.feature.security.CloudPanel(newPhone = true)
     // A clean installation can start from an encrypted backup instead of a new setup.
     val backupVm: com.medinest.professional.feature.security.BackupViewModel = hiltViewModel()
     val bui by backupVm.ui.collectAsStateWithLifecycle()

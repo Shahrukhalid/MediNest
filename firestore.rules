@@ -1,0 +1,23 @@
+rules_version = '2';
+// MediNest Cloud: each signed-in account can read and write only its own encrypted snapshots.
+// Nothing else in the database is reachable from the app.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/snapshots/{snapshot} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['createdAt', 'size', 'chunks', 'device', 'format'])
+        && request.resource.data.size is int && request.resource.data.size <= 200 * 1024 * 1024
+        && request.resource.data.chunks is int && request.resource.data.chunks <= 400;
+      match /chunks/{chunk} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is bytes;
+      }
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

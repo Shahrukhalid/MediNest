@@ -17,6 +17,10 @@ android {
         versionName = "1.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+        // MediNest Cloud (Firebase Auth + Firestore, Doha). The Web API key is a public project identifier, not a
+        // secret: access is enforced by Firestore security rules per signed-in account.
+        buildConfigField("String", "CLOUD_PROJECT_ID", "\"medinest-nexonic\"")
+        buildConfigField("String", "CLOUD_API_KEY", "\"${(project.findProperty("medinestCloudApiKey") as String?) ?: ""}\"")
     }
 
     // Release signing is read from the environment (CI secrets or the release machine), never from the repository.

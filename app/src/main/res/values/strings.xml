@@ -1220,4 +1220,22 @@
     <string name="region_title">Country and time zone</string>
     <string name="region_hint">Used for dates, appointment times and invoice currency.</string>
     <string name="ai_no_internet">This phone could not reach %1$s. Check Wi-Fi or mobile data, turn off any Private DNS, VPN or ad-blocker, then try again.</string>
+    <string name="cloud_title">MediNest Cloud</string>
+    <string name="cloud_explain">Use the same records on any phone. Sign in with one account, and your workspace is encrypted on this phone before it is uploaded to Google Cloud (Doha). Only someone with your encryption password can read it.</string>
+    <string name="cloud_restore_title">Sign in to MediNest Cloud</string>
+    <string name="cloud_restore_explain">Moving to this phone? Sign in with your MediNest Cloud account and enter your encryption password to bring back all your records. Then sign in with your usual MediNest username and password.</string>
+    <string name="cloud_not_configured">MediNest Cloud is being set up and will be available in an update.</string>
+    <string name="cloud_account_password">Cloud account password</string>
+    <string name="cloud_sign_in">Sign in</string>
+    <string name="cloud_create">Create cloud account</string>
+    <string name="cloud_forgot">Forgot cloud password?</string>
+    <string name="cloud_signed_in_as">Signed in as %1$s</string>
+    <string name="cloud_sign_out">Sign out</string>
+    <string name="cloud_last_sync">Last synced %1$s</string>
+    <string name="cloud_encryption_password">Encryption password</string>
+    <string name="cloud_restore_now">Restore my records</string>
+    <string name="cloud_auto">Sync automatically</string>
+    <string name="cloud_auto_hint">Uploads an encrypted copy when you leave the app (at most every 15 minutes). The encryption password is kept on this phone only, locked with the device key.</string>
+    <string name="cloud_sync_now">Sync now</string>
+    <string name="cloud_e2e_note">End-to-end encrypted. If you forget the encryption password, the cloud copy cannot be recovered by anyone, including us.</string>
 </resources>
