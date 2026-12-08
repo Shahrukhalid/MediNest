@@ -1068,4 +1068,20 @@
 
     <string name="ai_voice_soap">Dictate SOAP note</string>
     <string name="ai_rx_ocr_parse">Parse Rx OCR (draft)</string>
+    <string name="setup_choose_title">How will you use MediNest?</string>
+    <string name="setup_choose_hint">Choose the setup that fits how you work. You can change this later in Settings.</string>
+    <string name="setup_mode_clinic">Clinic or practice</string>
+    <string name="setup_mode_clinic_desc">For a team. Set up your clinic, an administrator account and staff roles for doctors, nurses and reception, with a clinic queue and per-patient access control.</string>
+    <string name="setup_mode_individual">Individual practitioner</string>
+    <string name="setup_mode_individual_desc">For working on your own. One account with full access to your patients, records, prescriptions and reports. No staff to manage.</string>
+    <string name="setup_practice">Your practice</string>
+    <string name="setup_your_account">Your account</string>
+    <string name="setup_individual_hint">This is the only account on this device. It has full clinical and administrator access.</string>
+    <string name="field_practice_name_optional">Practice name (optional)</string>
+    <string name="setup_change_type">Change setup type</string>
+    <string name="workspace_title">Workspace</string>
+    <string name="workspace_individual_status">Individual practitioner: staff management and the clinic queue are hidden.</string>
+    <string name="workspace_clinic_status">Clinic: staff accounts, roles and the clinic queue are available.</string>
+    <string name="workspace_switch_clinic">Switch to clinic mode</string>
+    <string name="workspace_switch_individual">Switch to individual mode</string>
 </resources>
