@@ -39,6 +39,11 @@ First complete release candidate. It covers all 13 phases of the specification.
 - Phase C hardening: rehab sessions and chronic metrics must reference the same patient's active plan or target; no re-approval of targets or rehab plans; discharge requires a summary and discharged visits are locked; archived patients stay read-only for referrals and rehab exercises.
 - Exported Room schemas (v18, v19, v22) are now tracked.
 
+## Unreleased
+- Redesign, part 1 (design system): Plus Jakarta Sans replaces Manrope; teal-and-navy palette with mint highlights and violet reserved for AI; lighter light-theme backdrop and a deep ocean glow in the dark theme; teal-to-navy primary buttons and teal hero cards.
+- New Nest logo (home outline holding a one-stroke heart that ends in a stethoscope bell) as the launcher icon (with a themed-icon layer), sign-in header and splash.
+- First-run intro opens on a branded splash: pulsing logo, wordmark, tagline and a stethoscope that draws itself in.
+
 ## 1.6.0
 - Optional Google Drive backup and restore (Settings > Backup, and on the first-launch screen): uses Google's AuthorizationClient with the `drive.appdata` scope only, uploads the same password-encrypted backup as a local backup, keeps the newest 5, and never stores the access token. Can be skipped entirely.
 - About page: contact and queries go to info@nexonictechnologies.com; the privacy notice lists the same address and explains the Drive backup.

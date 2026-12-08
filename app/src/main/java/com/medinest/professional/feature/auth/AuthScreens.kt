@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,8 +45,17 @@ private fun AuthFrame(content: @Composable () -> Unit) {
                 .padding(MediNestTheme.spacing.screenPadding),
             verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.md),
         ) {
-            Text(stringResource(R.string.app_full_name), style = MediNestTheme.typography.displaySmall)
-            Text(stringResource(R.string.tagline), style = MediNestTheme.clinicalType.supporting, color = MediNestTheme.scheme.onSurfaceVariant)
+            com.medinest.professional.core.designsystem.component.BrandLockup(
+                Modifier.fillMaxWidth().padding(top = MediNestTheme.spacing.lg),
+                markSize = 76.dp,
+            )
+            Text(
+                stringResource(R.string.tagline),
+                style = MediNestTheme.clinicalType.supporting,
+                color = MediNestTheme.scheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = MediNestTheme.spacing.sm),
+            )
             content()
         }
     }
