@@ -50,6 +50,8 @@ import java.time.LocalTime
 data class DashboardActions(
     /** Hidden for an individual practitioner, who has no front desk or waiting room. */
     val showClinicQueue: Boolean = true,
+    /** Personal & family workspace: family wording, no clinic statistics, reports or registration charts. */
+    val family: Boolean = false,
     val openPatients: () -> Unit = {},
     val openCalendar: () -> Unit = {},
     val openConsultation: () -> Unit = {},
@@ -100,9 +102,10 @@ internal fun DashboardContent(
                 androidx.compose.material3.IconButton(onClick = { menuOpen = true }) {
                     androidx.compose.material3.Icon(Icons.Filled.MoreVert, stringResource(R.string.menu_more_options))
                 }
-                com.medinest.professional.core.designsystem.component.GlassMenu(menuOpen, { menuOpen = false }, listOf(
+                com.medinest.professional.core.designsystem.component.GlassMenu(menuOpen, { menuOpen = false }, listOfNotNull(
                     com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.menu_calendar), Icons.Filled.DateRange, actions.openCalendar),
-                    com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.daily_report_clinic), Icons.Filled.List, actions.openClinicReport),
+                    // The clinic's daily report has no meaning for a family workspace.
+                    if (actions.family) null else com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.daily_report_clinic), Icons.Filled.List, actions.openClinicReport),
                     com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.nearby_title), Icons.Filled.LocationOn, actions.openNearby),
                     com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.menu_ai_settings), Icons.Filled.Star, actions.openAiSettings),
                     com.medinest.professional.core.designsystem.component.GlassMenuItem(stringResource(R.string.menu_settings), Icons.Filled.Settings, actions.openSettings),
@@ -146,11 +149,11 @@ internal fun DashboardContent(
             is DashboardUiState.Ready -> {
                 // A count that cannot be computed shows "—", never a made-up number.
                 Row(Modifier.staggeredEnter(2), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-                    StatCard(stringResource(R.string.stat_total_patients), state.totalPatients?.toString(), Icons.Filled.Person, c.iconChipBlue, Modifier.weight(1f))
+                    StatCard(stringResource(if (actions.family) R.string.stat_family_members else R.string.stat_total_patients), state.totalPatients?.toString(), Icons.Filled.Person, c.iconChipBlue, Modifier.weight(1f))
                     StatCard(stringResource(R.string.stat_follow_ups), state.pendingFollowUps?.toString(), Icons.Filled.Refresh, c.iconChipOrange, Modifier.weight(1f))
-                    StatCard(stringResource(R.string.stat_ai_drafts), state.aiDraftsToReview?.toString(), Icons.Filled.List, c.iconChipPurple, Modifier.weight(1f))
+                    if (!actions.family) StatCard(stringResource(R.string.stat_ai_drafts), state.aiDraftsToReview?.toString(), Icons.Filled.List, c.iconChipPurple, Modifier.weight(1f))
                 }
-                Text(stringResource(R.string.stat_new_patients_line, state.newPatients30d?.toString() ?: "—"), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                if (!actions.family) Text(stringResource(R.string.stat_new_patients_line, state.newPatients30d?.toString() ?: "—"), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
             }
         }
 
@@ -166,13 +169,13 @@ internal fun DashboardContent(
 
         SectionHeading(stringResource(R.string.quick_actions))
         Row(Modifier.staggeredEnter(4 + activity.size), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
-            QuickAction(stringResource(R.string.qa_add_patient), Icons.Filled.Person, c.iconChipBlue, actions.openPatients, Modifier.weight(1f))
-            QuickAction(stringResource(R.string.qa_new_consult), Icons.Filled.Edit, c.iconChipGreen, actions.openConsultation, Modifier.weight(1f))
+            QuickAction(stringResource(if (actions.family) R.string.qa_add_member else R.string.qa_add_patient), Icons.Filled.Person, c.iconChipBlue, actions.openPatients, Modifier.weight(1f))
+            QuickAction(stringResource(if (actions.family) R.string.qa_log_visit else R.string.qa_new_consult), Icons.Filled.Edit, c.iconChipGreen, actions.openConsultation, Modifier.weight(1f))
             if (actions.showClinicQueue) QuickAction(stringResource(R.string.qa_clinic_queue), Icons.Filled.List, c.iconChipOrange, actions.openClinicQueue, Modifier.weight(1f))
             QuickAction(stringResource(R.string.nav_assistant), Icons.Filled.Star, c.iconChipPurple, actions.openAssistant, Modifier.weight(1f))
         }
 
-        if (monthly.any { it.count > 0 }) {
+        if (!actions.family && monthly.any { it.count > 0 }) {
             SectionHeading(stringResource(R.string.dash_monthly_registrations))
             com.medinest.professional.core.designsystem.component.NeuCard(Modifier.fillMaxWidth()) {
                 com.medinest.professional.core.designsystem.component.BarChart(monthly, java.time.format.DateTimeFormatter.ofPattern("MMM"), unitLabel = stringResource(R.string.patients_unit))
