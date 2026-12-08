@@ -488,7 +488,7 @@
     <string name="ai_stop">Stop</string>
     <string name="ai_ask">Ask a question…</string>
     <string name="ai_send">Send</string>
-    <string name="ai_disclaimer">AI output can be wrong or incomplete. It is decision support only and never replaces clinical judgement. AI cannot prescribe or change doses.</string>
+    <string name="ai_disclaimer">Decision support only. Check every answer; MediNest Assist never prescribes or changes doses.</string>
     <string name="ai_drafts">AI drafts</string>
     <string name="ai_approve">Approve</string>
     <string name="ai_reject">Reject</string>
@@ -1246,4 +1246,8 @@
     <string name="cloud_e2e_note">End-to-end encrypted. If you forget the encryption password, the cloud copy cannot be recovered by anyone, including us.</string>
     <string name="cloud_google">Continue with Google</string>
     <string name="cloud_or_email">or use email and password</string>
+    <string name="assist_hello">Hello!</string>
+    <string name="assist_hello_name">Hello, %1$s</string>
+    <string name="assist_help">How can I help you today?</string>
+    <string name="assist_with_patient">Ready to help with %1$s</string>
 </resources>
