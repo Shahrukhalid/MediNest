@@ -12,22 +12,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 
 /**
- * Manrope (SIL OFL, bundled static weights 400–800) per the MediNest reference design.
+ * Plus Jakarta Sans (SIL OFL, static weights 400–800 instanced from the variable font) per the MediNest design system.
  * Missing glyphs fall back to the system font. Medical values use tabular figures so columns align.
  */
 private val Brand = FontFamily(
-    Font(R.font.manrope_regular, FontWeight.Normal),
-    Font(R.font.manrope_medium, FontWeight.Medium),
-    Font(R.font.manrope_semibold, FontWeight.SemiBold),
-    Font(R.font.manrope_bold, FontWeight.Bold),
-    Font(R.font.manrope_extrabold, FontWeight.ExtraBold),
-    Font(R.font.manrope_extrabold, FontWeight.Black),
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold),
+    Font(R.font.plus_jakarta_sans_extrabold, FontWeight.ExtraBold),
+    Font(R.font.plus_jakarta_sans_extrabold, FontWeight.Black),
 )
 private const val TABULAR = "tnum"
 
 /**
  * Every Material slot is set so no text ever falls back to the system font: the whole app, charts and printed
- * documents use Manrope.
+ * documents use Plus Jakarta Sans.
  */
 internal val MediNestTypography = Typography(
     displayLarge = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 52.sp, lineHeight = 58.sp, letterSpacing = (-1).sp, fontFeatureSettings = TABULAR),
@@ -78,7 +78,7 @@ object BrandTypeface {
     @Volatile private var regular: android.graphics.Typeface? = null
     @Volatile private var bold: android.graphics.Typeface? = null
     fun regular(ctx: android.content.Context): android.graphics.Typeface =
-        regular ?: (runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.manrope_regular) }.getOrNull() ?: android.graphics.Typeface.DEFAULT).also { regular = it }
+        regular ?: (runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.plus_jakarta_sans_regular) }.getOrNull() ?: android.graphics.Typeface.DEFAULT).also { regular = it }
     fun bold(ctx: android.content.Context): android.graphics.Typeface =
-        bold ?: (runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.manrope_bold) }.getOrNull() ?: android.graphics.Typeface.DEFAULT_BOLD).also { bold = it }
+        bold ?: (runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.plus_jakarta_sans_bold) }.getOrNull() ?: android.graphics.Typeface.DEFAULT_BOLD).also { bold = it }
 }
