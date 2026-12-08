@@ -15,7 +15,7 @@ Read this first, then `CONTRIBUTING.md` (owner rules, no AI attribution in commi
 ## Design system (use these, do not hand-roll styles)
 `core/designsystem/`:
 - `theme/Color.kt` — `BrandPalette` (Teal #17A89A, Mint #2DD4BF, Navy #14315A, Ink #07111F, AI violet #8B5CF6 …) and `BrandGradients` (Primary, Accent, Background, AiGlow).
-- `theme/Type.kt` — Plus Jakarta Sans (bundled OFL, `docs/licenses/PlusJakartaSans-OFL.txt`).
+- `theme/Type.kt` — Instrument Sans (bundled OFL, `docs/licenses/InstrumentSans-OFL.txt`).
 - `component/Surfaces.kt` — `Modifier.glass()`, `GlassPanel`, `NeuCard`, `BrutalButton`, `GradientBackground`.
 - `component/Clinical.kt` — `MediNestButton` (kinds Primary, Secondary, Critical, **Ai**), `StatusChip`, `StatCard`, `HeroCard`.
 - `component/Premium.kt` — `GlassTabs`, `GlassSearchBar`, `TimeChip`, `LivePill`, `Modifier.shimmerSweep()`.

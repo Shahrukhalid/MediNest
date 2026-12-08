@@ -103,7 +103,7 @@ fun NeuCard(
     Column(
         modifier
             .appear()
-            .then(if (onClick != null) Modifier.pressScale(interaction) else Modifier)
+            .then(if (onClick != null) Modifier.pressTilt() else Modifier)
             .glass(shape, elevated = false)
             .then(if (onClick != null) Modifier.clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick) else Modifier)
             .padding(MediNestTheme.spacing.lg),
