@@ -66,9 +66,9 @@ class OpenRouterClient(private val client: OkHttpClient, private val base: HttpU
         .apply { if (key != null) header("Authorization", "Bearer $key") }
 
     private fun fail(r: Response, model: String? = null): Nothing = throw when (r.code) {
-        401 -> AiError.Unauthorized()
+        401 -> AiError.Unauthorized(providerReason(r))
         402 -> AiError.InsufficientCredits()
-        403 -> if (model != null) AiError.ModelUnavailable(model) else AiError.Unauthorized()
+        403 -> if (model != null) AiError.ModelUnavailable(model) else AiError.Unauthorized(providerReason(r))
         404 -> if (model != null) AiError.ModelUnavailable(model) else AiError.Upstream(404)
         429 -> AiError.RateLimited(r.header("Retry-After")?.toIntOrNull())
         else -> AiError.Upstream(r.code)

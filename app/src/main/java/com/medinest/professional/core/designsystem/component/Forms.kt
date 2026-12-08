@@ -137,9 +137,12 @@ fun GlassTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     singleLine: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = MediNestTheme.shapes.medium,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
+    maxLines: Int = Int.MAX_VALUE,
 ) = OutlinedTextField(
     value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled, label = label, placeholder = placeholder,
     leadingIcon = leadingIcon, trailingIcon = trailingIcon, supportingText = supportingText, isError = isError,
     visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, singleLine = singleLine, shape = shape,
+    keyboardActions = keyboardActions, maxLines = if (singleLine) 1 else maxLines,
     colors = glassFieldColors(),
 )

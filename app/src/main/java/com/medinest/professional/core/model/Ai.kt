@@ -30,7 +30,10 @@ sealed class AiError(message: String) : Exception(message) {
     class ConsentRequired : AiError("Record the patient's consent to AI processing before sharing their data.")
     class RateLimited(val retryAfterSec: Int?) : AiError("The AI service is busy. Try again" + (retryAfterSec?.let { " in $it s" } ?: " shortly") + ".")
     class ModelUnavailable(val model: String) : AiError("Model $model is not available.")
-    class Unauthorized : AiError("The AI service rejected the key or access token.")
+    /** [detail] is the provider's own reason (for example "Missing scopes: api.model.read"), shown to help fix the key. */
+    class Unauthorized(detail: String? = null) : AiError(
+        "The AI service rejected the key or access token." + (detail?.takeIf { it.isNotBlank() }?.let { " Provider says: ${it.take(220)}" } ?: ""),
+    )
     class InsufficientCredits : AiError("Your AI account has no credits left, or this key reached its spending limit.")
     class Network(msg: String) : AiError(friendly(msg)) {
         private companion object {
@@ -159,7 +162,7 @@ enum class QuickAction(val label: String, val prompt: String, val needsPatient: 
 }
 
 object PromptBuilder {
-    const val SYSTEM = """You are MediNest Assistant, a clinical documentation and decision-support aid for licensed healthcare professionals.
+    const val SYSTEM = """You are MediNest Assist, the assistant built into the MediNest app: a clinical documentation and decision-support aid for licensed healthcare professionals.
 Rules:
 - Use ONLY the patient context provided. If information is missing, say it is not recorded. Never invent values, dates, results or history.
 - You do not diagnose, prescribe, or change doses. Offer possible explanations and considerations for the clinician to evaluate.
