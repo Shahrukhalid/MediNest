@@ -73,73 +73,123 @@ data class TabItem(val label: String, val icon: ImageVector)
 private val Bouncy = spring<androidx.compose.ui.unit.Dp>(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)
 
 /**
- * Floating glass tab bar with a liquid selection pill. The pill's leading edge springs ahead and its trailing edge
- * follows, so it stretches toward the new tab and settles back; the selected icon turns white, lifts and bounces,
- * and a light haptic tick confirms the change. Reduced motion: the pill jumps and nothing bounces.
+ * "Magic" navigation bar. A frosted bar with a smooth liquid notch carries a floating gradient orb; tapping a tab
+ * springs the orb and the notch to it together. The orb stretches slightly in the direction of travel and settles
+ * round; the chosen icon rises into the orb and turns white, and its label fades in beneath. A light haptic tick
+ * confirms each change. Reduced motion: everything moves instantly.
  */
 @Composable
 fun GlassTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val reduced = MediNestTheme.reducedMotion
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val shape = RoundedCornerShape(32.dp)
-    val glow = MediNestTheme.scheme.primary
-    var previous by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(selected) }
-    val forward = selected >= previous
-    LaunchedEffect(selected) { previous = selected }
-    BoxWithConstraints(
-        modifier
-            .fillMaxWidth()
-            .height(68.dp)
-            .shadow(24.dp, shape, ambientColor = glow.copy(alpha = 0.35f), spotColor = glow.copy(alpha = 0.35f))
-            .glass(shape, elevated = true)
-            .padding(6.dp),
-    ) {
-        val slot = maxWidth / items.size
-        val sel = selected.coerceAtLeast(0)
-        fun edge(fast: Boolean) = if (reduced) snap<androidx.compose.ui.unit.Dp>() else
-            spring<androidx.compose.ui.unit.Dp>(if (fast) 0.72f else 0.85f, if (fast) Spring.StiffnessMedium else Spring.StiffnessLow)
-        val left by animateDpAsState(slot * sel, edge(fast = !forward), label = "pillL")
-        val right by animateDpAsState(slot * (sel + 1), edge(fast = forward), label = "pillR")
-        if (selected >= 0) Box(
-            Modifier.offset(x = left + 2.dp).width((right - left - 4.dp).coerceAtLeast(0.dp)).fillMaxHeight()
-                .shadow(10.dp, RoundedCornerShape(26.dp), ambientColor = glow, spotColor = glow)
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary))
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)))
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.05f))), RoundedCornerShape(26.dp)),
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val primary = MediNestTheme.scheme.primary
+    val dark = MediNestTheme.isDark
+    val barFill = if (dark) Color(0xFF13233A).copy(alpha = 0.94f) else Color.White.copy(alpha = 0.94f)
+    val orbSize = 56.dp
+    val barHeight = 66.dp
+    val rise = 28.dp // how far the orb floats above the bar
+    BoxWithConstraints(modifier.fillMaxWidth().height(barHeight + rise)) {
+        val n = items.size.coerceAtLeast(1)
+        val widthPx = with(density) { maxWidth.toPx() }
+        val slotPx = widthPx / n
+        val sel = selected.coerceIn(0, n - 1)
+        val target = slotPx * (sel + 0.5f)
+        val x = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(target) }
+        LaunchedEffect(target) {
+            if (reduced) x.snapTo(target) else x.animateTo(target, spring(0.62f, Spring.StiffnessMediumLow))
+        }
+        // Stretch with speed: wider and flatter while travelling, round at rest.
+        val speed = (kotlin.math.abs(x.velocity) / 4000f).coerceIn(0f, 0.28f)
+        val notchX = x.value
+        val notch = androidx.compose.runtime.remember(notchX, widthPx) { NotchedBarShape(notchX, with(density) { 40.dp.toPx() }, with(density) { 35.dp.toPx() }, with(density) { 28.dp.toPx() }) }
+        val edge = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.28f else 1f), primary.copy(alpha = 0.18f)))
+
+        // Bar with the liquid notch.
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barHeight)
+                .shadow(22.dp, notch, ambientColor = primary.copy(alpha = 0.45f), spotColor = primary.copy(alpha = 0.45f))
+                .background(barFill, notch)
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.06f else 0.5f), Color.Transparent)), notch)
+                .border(1.dp, edge, notch),
         )
+
+        // Floating orb.
+        val orbPx = with(density) { orbSize.toPx() }
+        Box(
+            Modifier
+                .offset { androidx.compose.ui.unit.IntOffset((notchX - orbPx / 2).toInt(), 0) }
+                .size(orbSize)
+                .graphicsLayer { scaleX = 1f + speed; scaleY = 1f - speed * 0.5f }
+                .shadow(16.dp, CircleShape, ambientColor = primary, spotColor = primary)
+                .background(Brush.linearGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary), CircleShape)
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)), CircleShape)
+                .border(2.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), Color.White.copy(alpha = 0.15f))), CircleShape),
+        )
+
+        // Tabs.
         Row(Modifier.fillMaxSize()) {
             items.forEachIndexed { i, item ->
-                val on = i == selected
-                val tint by animateColorAsState(
-                    if (on) Color.White else MediNestTheme.scheme.onSurfaceVariant,
-                    if (reduced) tween(0) else tween(220),
-                    label = "tabTint",
-                )
-                val scale by animateFloatAsState(if (on && !reduced) 1.15f else 1f, if (reduced) tween(0) else spring(0.45f, Spring.StiffnessMediumLow), label = "tabScale")
-                val lift by animateDpAsState(if (on && !reduced) (-2).dp else 0.dp, if (reduced) snap() else spring(0.5f, Spring.StiffnessMediumLow), label = "tabLift")
+                val on = i == sel
+                val lift by animateDpAsState(if (on) -(barHeight + rise - 42.dp - orbSize / 2) else 0.dp,
+                    if (reduced) snap() else spring(0.55f, Spring.StiffnessMediumLow), label = "tabLift")
+                val tint by animateColorAsState(if (on) Color.White else MediNestTheme.scheme.onSurfaceVariant, if (reduced) tween(0) else tween(260), label = "tabTint")
+                val labelAlpha by animateFloatAsState(if (on) 1f else 0f, if (reduced) tween(0) else tween(260, delayMillis = 80), label = "tabLabel")
+                val iconScale by animateFloatAsState(if (on) 1.12f else 1f, if (reduced) tween(0) else spring(0.45f, Spring.StiffnessMediumLow), label = "tabScale")
                 val interaction = androidx.compose.runtime.remember { MutableInteractionSource() }
-                Column(
+                Box(
                     Modifier.weight(1f).fillMaxHeight()
                         .pressScale(interaction)
-                        .clip(RoundedCornerShape(26.dp))
                         .clickable(interaction, indication = null, role = Role.Tab) {
-                            if (i != selected) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            if (i != sel) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                             onSelect(i)
                         }
-                        .semantics { this.selected = on },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                        .semantics { this.selected = on; contentDescription = item.label },
                 ) {
-                    Icon(item.icon, null, tint = tint, modifier = Modifier.offset(y = lift).size(22.dp).graphicsLayer { scaleX = scale; scaleY = scale })
-                    Text(item.label, color = tint, style = MediNestTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset(y = lift))
+                    Icon(
+                        item.icon, null, tint = tint,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp).offset(y = lift).size(24.dp)
+                            .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
+                    )
+                    Text(
+                        item.label, color = primary, style = MediNestTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp)
+                            .graphicsLayer { alpha = labelAlpha; translationY = (1f - labelAlpha) * 8.dp.toPx() },
+                    )
                 }
             }
         }
     }
 }
 
-data class SpeedDialAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+/**
+ * Bar outline with rounded ends and a smooth notch centred at [cx]: [radius] is the notch's half-width at the top,
+ * [depth] how far it dips, [corner] the bar's corner radius.
+ */
+private class NotchedBarShape(private val cx: Float, private val radius: Float, private val depth: Float, private val corner: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val w = size.width; val h = size.height
+        val c = corner.coerceAtMost(h / 2)
+        val x = cx.coerceIn(c + radius, w - c - radius)
+        val shoulder = radius * 0.42f
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(c, 0f)
+            lineTo(x - radius - shoulder, 0f)
+            cubicTo(x - radius, 0f, x - radius * 0.86f, depth, x, depth)
+            cubicTo(x + radius * 0.86f, depth, x + radius, 0f, x + radius + shoulder, 0f)
+            lineTo(w - c, 0f)
+            quadraticBezierTo(w, 0f, w, c)
+            lineTo(w, h - c)
+            quadraticBezierTo(w, h, w - c, h)
+            lineTo(c, h)
+            quadraticBezierTo(0f, h, 0f, h - c)
+            lineTo(0f, c)
+            quadraticBezierTo(0f, 0f, c, 0f)
+            close()
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(p)
+    }
+}
 
 /** Dimmed layer behind an open menu; tapping it closes the menu. */
 @Composable
