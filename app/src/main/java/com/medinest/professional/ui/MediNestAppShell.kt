@@ -88,6 +88,8 @@ private const val INFO_ROUTE = "info/{page}"
 
 @Composable
 fun MediNestAppShell(session: Session) {
+    val cloudAuto = androidx.hilt.navigation.compose.hiltViewModel<com.medinest.professional.feature.security.CloudAutoSyncViewModel>()
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { cloudAuto.onBackground() }
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination
