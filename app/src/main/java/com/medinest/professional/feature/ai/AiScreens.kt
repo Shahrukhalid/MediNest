@@ -211,10 +211,14 @@ fun AssistantScreen(
         messages.forEach { m ->
             NeuCard(Modifier.fillMaxWidth()) {
                 if (m.role == AiRole.ASSISTANT) {
-                    AiGeneratedBadge()
+                    // Assistant replies are labelled with its name, like "You" on the user's messages; the model, token
+                    // and cost details stay in AI settings (usage) rather than on every message.
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.assist_name), style = MediNestTheme.typography.labelLarge, color = MediNestTheme.colors.aiGenerated)
+                        AiGeneratedBadge()
+                    }
                     Text(m.content, style = MediNestTheme.clinicalType.document, modifier = Modifier.padding(top = 6.dp))
-                    Text(listOfNotNull(m.model, m.usage?.let { "${it.promptTokens}+${it.completionTokens} tokens" + (it.cost?.let { c -> " · cost %.6f".format(c) } ?: "") }, DATE_TIME.format(m.createdAt)).joinToString(" · "),
-                        style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                    Text(DATE_TIME.format(m.createdAt), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
                     if (m.sources.isNotEmpty()) {
                         var open by remember(m.id) { mutableStateOf(false) }
                         TextButton(onClick = { open = !open }) { Text(stringResource(R.string.ai_sources, m.sources.size)) }
