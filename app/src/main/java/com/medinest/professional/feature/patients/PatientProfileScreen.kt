@@ -12,6 +12,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
+import com.medinest.professional.core.designsystem.component.heroSurface
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -152,8 +154,8 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
 @Composable
 private fun Header(p: Patient, vm: PatientProfileViewModel) {
     val sp = MediNestTheme.spacing
-    GlassPanel(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(sp.xs)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Column(Modifier.heroSurface(com.medinest.professional.core.designsystem.component.HeroTones.Teal).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(sp.xs)) {
             val photo by vm.photo.collectAsStateWithLifecycle()
             val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
                 if (uri != null) vm.setPhoto(uri)
@@ -161,18 +163,18 @@ private fun Header(p: Patient, vm: PatientProfileViewModel) {
             val bmp = photo
             if (bmp != null) androidx.compose.foundation.Image(
                 bmp.asImageBitmap(), stringResource(R.string.patient_photo),
-                Modifier.size(84.dp).clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            ) else PatientAvatar(p.fullName, size = 84.dp)
-            if (vm.canEdit) Row {
-                TextButton(onClick = { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                    Text(stringResource(if (bmp == null) R.string.add_photo else R.string.change_photo))
-                }
-                if (bmp != null) TextButton(onClick = { vm.setPhoto(null) }) { Text(stringResource(R.string.remove)) }
+                Modifier.size(92.dp).border(3.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape).padding(3.dp).clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            ) else Box(Modifier.border(3.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape).padding(3.dp)) { PatientAvatar(p.fullName, size = 86.dp) }
+            Text(p.fullName, style = MediNestTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White)
+            Text(stringResource(R.string.patient_id_label, p.displayId), style = MediNestTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
+            if (vm.canEdit) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.medinest.professional.core.designsystem.component.HeroButton(stringResource(if (bmp == null) R.string.add_photo else R.string.change_photo), {
+                    picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                })
+                if (bmp != null) com.medinest.professional.core.designsystem.component.HeroButton(stringResource(R.string.remove), { vm.setPhoto(null) })
             }
-            Text(p.fullName, style = MediNestTheme.typography.headlineSmall)
-            Text(stringResource(R.string.patient_id_label, p.displayId), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
         }
-        Row(Modifier.padding(top = sp.md), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+        Row(Modifier.padding(top = sp.md).staggeredEnter(1), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
             InfoTile(stringResource(R.string.age), PatientAge.describe(p.dateOfBirth, vm.today()), Modifier.weight(1f))
             InfoTile(stringResource(R.string.field_sex), sexLabel(p.sex), Modifier.weight(1f))
             InfoTile(stringResource(R.string.field_blood_group), p.bloodGroup?.label ?: "—", Modifier.weight(1f))
