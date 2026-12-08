@@ -101,6 +101,18 @@ class AssistantViewModel @Inject constructor(
         emit(byok.providers().firstOrNull { it.id == id }?.let { !it.sendsDataOffDevice })
     }.catch { emit(null) }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
 
+    /** True when the selected AI provider isn't enabled and configured yet, so the screen offers the one-step setup. */
+    private val _setupNeeded = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val setupNeeded: StateFlow<Boolean> = _setupNeeded
+
+    /** Re-checked whenever the screen resumes, so returning from setup clears the card. */
+    fun recheckSetup() = viewModelScope.launch {
+        _setupNeeded.value = runCatching {
+            val id = byok.activeProviderId()
+            byok.providers().firstOrNull { it.id == id }?.let { !(it.configured && it.enabled) } ?: true
+        }.getOrDefault(true)
+    }
+
     val patientId: String? = savedState.get<String>("patientId")?.takeIf { it.isNotBlank() }
     val canUse = sessions.current()?.has(Permission.USE_AI) == true
     val canReview = sessions.current()?.has(Permission.WRITE_CLINICAL_NOTES) == true
