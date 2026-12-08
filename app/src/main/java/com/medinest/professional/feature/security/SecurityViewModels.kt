@@ -94,11 +94,20 @@ class BackupViewModel @Inject constructor(
         _ui.update { it.copy(restored = s) }
     }
 
-    fun exportCsv(uri: Uri) = run("Exporting…") {
+    /** Patient list as CSV inside an AES-256 password-protected ZIP. The password is held in [pending] and cleared by [run]. */
+    fun exportCsv(uri: Uri, entryName: String) = run("Exporting…") {
+        val pw = pending ?: throw IOException("Enter the export password again")
         val csv = interop.patientsCsv()
-        withContext(Dispatchers.IO) { (context.contentResolver.openOutputStream(uri, "w") ?: throw IOException("Cannot open the file")).use { it.write(csv.toByteArray()) } }
-        _ui.update { it.copy(info = "Patient list exported as CSV") }
+        withContext(Dispatchers.IO) {
+            (context.contentResolver.openOutputStream(uri, "w") ?: throw IOException("Cannot open the file")).use {
+                com.medinest.professional.core.files.ProtectedExport.write(it, entryName, csv.toByteArray(), pw)
+            }
+        }
+        _ui.update { it.copy(info = "Patient list exported as a password-protected ZIP") }
     }
+
+    fun holdChars(password: CharArray) { pending?.fill('\u0000'); pending = password }
+    fun clearHeld() { pending?.fill('\u0000'); pending = null }
 
     fun rotateDatabaseKey() = run("Rotating local SQLCipher key…") {
         backups.rotateDatabaseKey()

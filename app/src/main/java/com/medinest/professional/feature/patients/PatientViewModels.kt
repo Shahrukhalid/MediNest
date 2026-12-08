@@ -197,16 +197,31 @@ class PatientProfileViewModel @Inject constructor(
     private val _info = MutableStateFlow<String?>(null)
     val info: StateFlow<String?> = _info.asStateFlow()
 
-    /** Writes an HL7 FHIR R4 bundle to a file the user chose. Success is reported only after the bytes were written. */
-    fun exportFhir(uri: android.net.Uri) = viewModelScope.launch {
+    private var exportPassword: CharArray? = null
+
+    /** Holds the export password until the user has chosen where to save; cleared after the write or on cancel. */
+    fun holdExportPassword(password: CharArray?) { exportPassword?.fill('\u0000'); exportPassword = password }
+
+    /**
+     * Writes an HL7 FHIR R4 bundle inside an AES-256 password-protected ZIP to a file the user chose.
+     * Success is reported only after the bytes were written.
+     */
+    fun exportFhir(uri: android.net.Uri, entryName: String) = viewModelScope.launch {
+        val pw = exportPassword
         try {
+            if (pw == null) throw java.io.IOException("Enter the export password again")
             val json = interop.exportFhirBundle(patientId)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                (context.contentResolver.openOutputStream(uri) ?: throw java.io.IOException("Cannot open file")).use { it.write(json.toByteArray()) }
+                (context.contentResolver.openOutputStream(uri, "w") ?: throw java.io.IOException("Cannot open file")).use {
+                    com.medinest.professional.core.files.ProtectedExport.write(it, entryName, json.toByteArray(), pw)
+                }
             }
-            _info.value = "FHIR R4 bundle exported"
+            _info.value = "FHIR R4 bundle exported (password-protected)"
         } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
+        finally { holdExportPassword(null) }
     }
+
+    override fun onCleared() { holdExportPassword(null) }
     /** Imports an HL7 FHIR R4 Bundle into this patient chart after previewing/parsing. */
     fun importFhir(uri: android.net.Uri) = viewModelScope.launch {
         try {

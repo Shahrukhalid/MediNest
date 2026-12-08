@@ -50,7 +50,15 @@ fun BackupScreen(vm: BackupViewModel = hiltViewModel()) {
     var pwError by remember { mutableStateOf<String?>(null) }
     var confirmRotate by remember { mutableStateOf(false) }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let(vm::createBackup) }
-    val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri -> uri?.let(vm::exportCsv) }
+    val csvEntry = remember { "medinest-patients-${LocalDate.now()}.csv" }
+    val csv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(com.medinest.professional.core.files.ProtectedExport.MIME)) { uri ->
+        if (uri != null) vm.exportCsv(uri, csvEntry) else vm.clearHeld()
+    }
+    var csvPassword by remember { mutableStateOf(false) }
+    if (csvPassword) ExportPasswordDialog(
+        onConfirm = { chars -> vm.holdChars(chars); csvPassword = false; csv.launch(com.medinest.professional.core.files.ProtectedExport.fileName(csvEntry)) },
+        onDismiss = { csvPassword = false },
+    )
 
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
         Text(stringResource(R.string.backup_title), style = MediNestTheme.clinicalType.pageTitle)
@@ -73,7 +81,7 @@ fun BackupScreen(vm: BackupViewModel = hiltViewModel()) {
             NeuCard(Modifier.fillMaxWidth()) {
                 SectionHeading(stringResource(R.string.export_title))
                 Text(stringResource(R.string.export_explain), style = MediNestTheme.typography.bodySmall)
-                MediNestButton(stringResource(R.string.export_patients_csv), { csv.launch("medinest-patients-${LocalDate.now()}.csv") }, kind = ButtonKind.Secondary, enabled = ui.busy == null)
+                MediNestButton(stringResource(R.string.export_patients_csv), { csvPassword = true }, kind = ButtonKind.Secondary, enabled = ui.busy == null)
             }
             NeuCard(Modifier.fillMaxWidth()) {
                 SectionHeading(stringResource(R.string.rotate_db_key_title))
