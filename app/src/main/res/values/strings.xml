@@ -1204,4 +1204,20 @@
     <string name="profile_allergies">Allergies</string>
     <string name="consult_hero_sub">Notes, vitals, diagnosis and plan</string>
     <string name="peds_hero_sub">Growth, milestones, vaccines and sleep</string>
+    <string name="setup_region_auto">Country and time zone set from this phone: %1$s · %2$s. Change them any time in Settings.</string>
+    <string name="setup_use_password">Protect with a password</string>
+    <string name="setup_use_password_hint">Optional. Turn on if other people use this phone. Without it, MediNest opens straight away and your records stay encrypted on this phone.</string>
+    <string name="setup_finish_family">Start using MediNest</string>
+    <string name="setup_finish_doctor">Create my practice</string>
+    <string name="setup_existing_title">Already use MediNest?</string>
+    <string name="setup_existing_hint">Your records are kept only on your phone, encrypted. On a new or reset phone, bring them back from Google Drive or from a backup file below, then sign in as before.</string>
+    <string name="setup_google">Continue with Google</string>
+    <string name="setup_google_busy">Connecting to Google…</string>
+    <string name="setup_google_hint">Optional. Fills in your name and email and turns on Google Drive backup. Your records are not uploaded unless you back up.</string>
+    <string name="setup_google_linked">Linked to %1$s</string>
+    <string name="opening_medinest">Opening MediNest…</string>
+    <string name="login_where_data">Your data is stored encrypted on this phone. If you moved to a new phone, uninstall and reinstall, then choose Restore on the first screen.</string>
+    <string name="region_title">Country and time zone</string>
+    <string name="region_hint">Used for dates, appointment times and invoice currency.</string>
+    <string name="ai_no_internet">This phone could not reach %1$s. Check Wi-Fi or mobile data, turn off any Private DNS, VPN or ad-blocker, then try again.</string>
 </resources>

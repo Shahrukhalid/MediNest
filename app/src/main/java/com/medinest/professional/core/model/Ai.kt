@@ -32,7 +32,18 @@ sealed class AiError(message: String) : Exception(message) {
     class ModelUnavailable(val model: String) : AiError("Model $model is not available.")
     class Unauthorized : AiError("The AI service rejected the key or access token.")
     class InsufficientCredits : AiError("Your AI account has no credits left, or this key reached its spending limit.")
-    class Network(msg: String) : AiError("Could not reach the AI proxy: $msg")
+    class Network(msg: String) : AiError(friendly(msg)) {
+        private companion object {
+            fun friendly(msg: String): String {
+                val host = Regex("host \"([^\"]+)\"").find(msg)?.groupValues?.get(1)
+                return when {
+                    host != null -> "This phone could not reach $host (no internet or DNS blocked). Check Wi-Fi or mobile data, turn off Private DNS, VPN or ad-blockers, then try again."
+                    "timeout" in msg.lowercase() -> "The AI service took too long to answer. Check your connection and try again."
+                    else -> "Could not reach the AI service: $msg"
+                }
+            }
+        }
+    }
     class Upstream(val code: Int) : AiError("The AI service returned an error ($code).")
 }
 
