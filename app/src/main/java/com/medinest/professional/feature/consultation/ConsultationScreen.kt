@@ -145,6 +145,29 @@ private fun Body(e: Encounter, vm: ConsultationViewModel, openPrescription: (Str
             val am = (amendments as? LoadState.Ready)?.value.orEmpty()
             ConsultationPrinter.print(context, p, e, dx, am)
         }, kind = ButtonKind.Secondary)
+        if (finalized) {
+            var askLanguage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            MediNestButton(stringResource(R.string.visit_summary_print), { askLanguage = true }, kind = ButtonKind.Secondary)
+            if (askLanguage) com.medinest.professional.core.designsystem.component.GlassAlertDialog(
+                onDismissRequest = { askLanguage = false },
+                title = { Text(stringResource(R.string.visit_summary_print)) },
+                text = { Text(stringResource(R.string.visit_summary_explain)) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        askLanguage = false
+                        val p = patient ?: return@TextButton
+                        VisitSummaryPrinter.print(context, p, e, (diagnoses as? LoadState.Ready)?.value.orEmpty(), SummaryLanguage.ENGLISH)
+                    }) { Text(stringResource(R.string.language_english)) }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        askLanguage = false
+                        val p = patient ?: return@TextButton
+                        VisitSummaryPrinter.print(context, p, e, (diagnoses as? LoadState.Ready)?.value.orEmpty(), SummaryLanguage.URDU)
+                    }) { Text(stringResource(R.string.language_urdu)) }
+                },
+            )
+        }
     }
 
     // Diagnoses

@@ -39,7 +39,9 @@ First complete release candidate. It covers all 13 phases of the specification.
 - Phase C hardening: rehab sessions and chronic metrics must reference the same patient's active plan or target; no re-approval of targets or rehab plans; discharge requires a summary and discharged visits are locked; archived patients stay read-only for referrals and rehab exercises.
 - Exported Room schemas (v18, v19, v22) are now tracked.
 
-## Unreleased
+## 1.5.0
+- Insurance and billing (DB v24): patient insurance coverage with validity and a primary payer; invoices with line items, discount, per-clinic invoice numbers (INV-000001), payments (cash, card, bank, mobile wallet, insurance) with partial/paid status, admin-only void with reason, and printable invoices. Amounts are stored in minor units.
+- Patient visit summary: a plain-language printout for the patient after a finalized consultation, with English or Urdu headings; leaves out examination findings, assessment, internal notes, codes and unconfirmed diagnoses.
 - Patient profile (DB v23): emergency information and identifiers (national ID/CNIC, passport, masked by default), preferred language, organ donor, advance directive and a critical alert banner; patient tags and red alert flags; surgical history with entered-in-error; social history (smoking with pack-years, alcohol, substances, occupation, activity, diet, living situation).
 - Security: FHIR and patient CSV exports are written as AES-256 password-protected ZIP files (zip4j); the password is never stored and is cleared from memory after the write.
 - Security: front-desk check-in no longer stores clinical triage notes; completed or cancelled referrals can't change status; backend audit log records rate-limit rejections; removed unsafe `!!` in config parsing, model state and staff screen.
