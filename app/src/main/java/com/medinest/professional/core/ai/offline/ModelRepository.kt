@@ -141,7 +141,7 @@ class ModelRepository @Inject constructor(
         audit.log(s.staffId, "OFFLINE_MODEL_IMPORTED", "device", model.id)
     }
 
-    internal fun unloadRuntime(slot: String = ModelStore.CHAT) = if (slot == ModelStore.SEARCH) embedderUnload() else runtime.unload()
+    internal suspend fun unloadRuntime(slot: String = ModelStore.CHAT) = if (slot == ModelStore.SEARCH) embedderUnload() else runtime.unload()
 
     /** Set by the embedder so removing or replacing its file releases it first (avoids a dependency cycle). */
     @Volatile var embedderUnload: () -> Unit = {}

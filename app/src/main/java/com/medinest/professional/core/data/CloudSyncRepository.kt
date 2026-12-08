@@ -14,7 +14,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -39,6 +38,7 @@ data class CloudState(
  */
 @Singleton
 class CloudSyncRepository @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val client: CloudClient,
     private val secrets: SecretStore,
     private val backups: BackupRepository,
@@ -106,8 +106,12 @@ class CloudSyncRepository @Inject constructor(
         mutex.withLock {
             sessions.require(com.medinest.professional.core.model.Permission.MANAGE_BACKUP)
             val s = fresh()
-            val bytes = ByteArrayOutputStream().use { out -> backups.createBackup(out, password); out.toByteArray() }
-            val snap = client.uploadSnapshot(s, UUID.randomUUID().toString(), bytes, "${Build.MANUFACTURER} ${Build.MODEL}")
+            // The encrypted backup goes through a private temporary file, never into memory whole.
+            val tmp = temp("upload")
+            val snap = try {
+                tmp.outputStream().use { out -> backups.createBackup(out, password) }
+                client.uploadSnapshot(s, UUID.randomUUID().toString(), tmp, "${Build.MANUFACTURER} ${Build.MODEL}")
+            } finally { tmp.delete() }
             runCatching { client.listSnapshots(s, 20).drop(KEEP).forEach { client.deleteSnapshot(s, it) } }
             secrets.put(LAST_SYNC, snap.createdAt.toString())
             secrets.put(SYNC_PW, if (remember) String(password) else null)
@@ -133,11 +137,20 @@ class CloudSyncRepository @Inject constructor(
 
     /** Downloads and installs a snapshot (newest by default). The app must restart afterwards, as for any restore. */
     suspend fun restore(password: CharArray, snapshot: CloudSnapshot? = null): BackupSummary = withContext(Dispatchers.IO) {
-        val s = fresh()
-        val snap = snapshot ?: client.listSnapshots(s, 1).firstOrNull() ?: throw CloudException("There is no cloud copy for this account yet. Sync from your other phone first.")
-        val bytes = client.downloadSnapshot(s, snap)
-        bytes.inputStream().use { backups.restore(it, password) }
+        // Same lock as syncing: an automatic upload can't run while the database is being replaced.
+        mutex.withLock {
+            val s = fresh()
+            val snap = snapshot ?: client.listSnapshots(s, 1).firstOrNull() ?: throw CloudException("There is no cloud copy for this account yet. Sync from your other phone first.")
+            val tmp = temp("download")
+            try {
+                client.downloadSnapshot(s, snap, tmp)
+                tmp.inputStream().use { backups.restore(it, password) }
+            } finally { tmp.delete() }
+        }
     }
+
+    /** Private, never-backed-up temporary file for one transfer. */
+    private fun temp(name: String) = java.io.File(context.noBackupFilesDir, "cloud-$name.tmp").also { it.delete() }
 
     fun turnOffAutoSync() { secrets.put(SYNC_PW, null); _state.value = load() }
 

@@ -164,15 +164,18 @@ class BillingRepository @Inject constructor(
     }
 
     suspend fun recordPayment(invoiceId: String, amount: String, method: PaymentMethod, reference: String) {
-        val inv = dao.getInvoice(invoiceId) ?: throw ConflictException("Invoice not found")
-        val (s, _) = requirePatient(inv.patientId, Permission.MANAGE_APPOINTMENTS, Permission.WRITE_CLINICAL_NOTES)
-        if (inv.status == InvoiceStatus.VOID.name) throw ConflictException("A void invoice can't take payments")
-        val minor = Money.parse(amount, inv.currency, "amount")
+        val first = dao.getInvoice(invoiceId) ?: throw ConflictException("Invoice not found")
+        val (s, _) = requirePatient(first.patientId, Permission.MANAGE_APPOINTMENTS, Permission.WRITE_CLINICAL_NOTES)
+        val minor = Money.parse(amount, first.currency, "amount")
         if (minor <= 0) throw ValidationException("amount", "Enter an amount above zero")
-        val balance = inv.totalMinor - inv.paidMinor
-        if (minor > balance) throw ValidationException("amount", "More than the balance of ${Money.format(balance, inv.currency)}")
         val now = clock.millis()
+        // Read, check and write in one transaction: two quick taps (or two staff) can't both pass the balance check
+        // against the same old total and overpay or lose a payment.
         tx.run {
+            val inv = dao.getInvoice(invoiceId) ?: throw ConflictException("Invoice not found")
+            if (inv.status == InvoiceStatus.VOID.name) throw ConflictException("A void invoice can't take payments")
+            val balance = inv.totalMinor - inv.paidMinor
+            if (minor > balance) throw ValidationException("amount", "More than the balance of ${Money.format(balance, inv.currency)}")
             dao.insertPayment(InvoicePaymentEntity(UUID.randomUUID().toString(), invoiceId, minor, method.name, Validators.optionalText(reference, 80), now, s.staffId))
             val paid = inv.paidMinor + minor
             dao.updateInvoice(inv.copy(paidMinor = paid, status = (if (paid >= inv.totalMinor) InvoiceStatus.PAID else InvoiceStatus.PARTIAL).name))

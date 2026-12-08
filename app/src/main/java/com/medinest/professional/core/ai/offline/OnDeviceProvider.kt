@@ -36,7 +36,7 @@ interface LlmRuntime {
     /** Streams text pieces for the last user turn, with earlier turns as history. [maxTokens] is advisory (not supported by every runtime version). */
     fun generate(system: String?, history: List<ChatTurn>, prompt: String, maxTokens: Int?): Flow<String>
     fun loadedPath(): String?
-    fun unload()
+    suspend fun unload()
 }
 
 /** LiteRT-LM engine. Tries the GPU first and falls back to the CPU; one engine stays loaded until removed. */
@@ -57,13 +57,21 @@ class LiteRtLmRuntime @Inject constructor() : LlmRuntime {
                 try {
                     e.initialize(); engine = e; path = model.path; backend = name
                     return@withContext name
-                } catch (t: Throwable) { last = t }
+                } catch (t: Throwable) {
+                    // A failed GPU start still holds native resources: release them before trying the CPU.
+                    runCatching { e.close() }
+                    last = t
+                }
             }
             throw AiError.ModelUnavailable("offline model (${last?.javaClass?.simpleName ?: "load failed"})")
         }
     }
 
-    override fun generate(system: String?, history: List<ChatTurn>, prompt: String, maxTokens: Int?): Flow<String> = flow {
+    /**
+     * One lock guards load, generate and unload, so the engine is never closed while an answer is being written
+     * (unloading waits for the answer to finish or be cancelled).
+     */
+    override fun generate(system: String?, history: List<ChatTurn>, prompt: String, maxTokens: Int?): Flow<String> = flow { lock.withLock {
         val e = engine ?: throw AiError.ModelUnavailable("offline model")
         val config = ConversationConfig(
             systemInstruction = system?.let { Contents.of(it) },
@@ -77,11 +85,11 @@ class LiteRtLmRuntime @Inject constructor() : LlmRuntime {
             runCatching { if (conversation.isAlive) conversation.cancelProcess() }
             runCatching { conversation.close() }
         }
-    }.flowOn(Dispatchers.Default)
+    } }.flowOn(Dispatchers.Default)
 
     override fun loadedPath(): String? = path
 
-    override fun unload() { synchronized(this) { unloadLocked() } }
+    override suspend fun unload() { lock.withLock { unloadLocked() } }
 
     private fun unloadLocked() {
         runCatching { engine?.close() }

@@ -69,3 +69,11 @@ test('audit lines carry metadata only', () => {
   const line = JSON.parse(auditLine({ time: 0, client: 'tab1', method: 'POST', path: '/v1/chat', status: 200, model: 'm' }));
   assert.deepStrictEqual(Object.keys(line).sort(), ['client', 'method', 'model', 'path', 'status', 'time']);
 });
+
+test('max_tokens is clamped to 1..limit', () => {
+  const at = (v) => buildUpstream({ model: 'm', messages: [{ role: 'user', content: 'hi' }], max_tokens: v }, { maxTokens: 1000 }).body.max_tokens;
+  assert.strictEqual(at(-50), 1);
+  assert.strictEqual(at(300), 300);
+  assert.strictEqual(at(99999), 1000);
+  assert.strictEqual(at('abc'), 1000);
+});

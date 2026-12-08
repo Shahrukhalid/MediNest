@@ -53,7 +53,7 @@ function buildUpstream(req, { allowed = [], maxChars = 60000, maxTokens = 1500 }
       model,
       messages: messages.map((m) => ({ role: m.role, content: m.content })),
       stream: true,
-      max_tokens: Math.min(Number(req.max_tokens) || maxTokens, maxTokens),
+      max_tokens: Math.max(1, Math.min(Math.floor(Number(req.max_tokens)) || maxTokens, maxTokens)),
       temperature: 0.2,
       usage: { include: true },
     },

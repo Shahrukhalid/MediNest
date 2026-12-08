@@ -117,8 +117,16 @@ class EmergencyCardViewModel @Inject constructor(
     private val id: String = checkNotNull(savedState["patientId"])
     private val contact = flow { emit(runCatching { patients.emergencyContact(id) }.getOrNull()) }
 
+    private val _error = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** Set when the record can't be opened (no access, or it was removed), so the screen says so instead of crashing. */
+    val error: StateFlow<String?> = _error
+
     val card: StateFlow<EmergencyCardData?> = combine(
-        patients.observePatient(id),
+        patients.observePatient(id).catch { e ->
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            _error.value = e.message ?: "This record can't be opened."
+            emit(null)
+        },
         profile.observeEmergency(id).catch { emit(null) },
         patients.observeAllergies(id).catch { emit(emptyList()) },
         patients.observeConditions(id).catch { emit(emptyList()) },
@@ -156,9 +164,13 @@ private val Crimson = listOf(Color(0xFFFF6B6B), Color(0xFFE11D48), Color(0xFF7F1
 @Composable
 fun EmergencyCardScreen(vm: EmergencyCardViewModel = hiltViewModel()) {
     val data by vm.card.collectAsStateWithLifecycle()
+    val error by vm.error.collectAsStateWithLifecycle()
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MediNestTheme.spacing.screenPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        val d = data ?: run { SkeletonBlock(); return@Column }
+        val d = data ?: run {
+            error?.let { com.medinest.professional.core.designsystem.component.ErrorState(it) } ?: SkeletonBlock()
+            return@Column
+        }
         val text = remember(d) { EmergencyCardText.render(d) }
         val code = remember(text) { runCatching { qr(text) }.getOrNull() }
         val white = Color.White
