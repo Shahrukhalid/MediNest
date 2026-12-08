@@ -46,7 +46,7 @@ class OkHttpAiTransport(private val client: OkHttpClient) : AiTransport {
         Request.Builder().url(url(base, path)).header("Authorization", "Bearer $token").header("Accept", "application/json")
 
     private fun fail(r: Response, model: String? = null): Nothing = throw when (r.code) {
-        401, 403 -> if (r.code == 403 && model != null) AiError.ModelUnavailable(model) else AiError.Unauthorized()
+        401, 403 -> if (r.code == 403 && model != null) AiError.ModelUnavailable(model) else AiError.Unauthorized(providerReason(r))
         404 -> if (model != null) AiError.ModelUnavailable(model) else AiError.Upstream(404)
         429 -> AiError.RateLimited(r.header("Retry-After")?.toIntOrNull())
         else -> AiError.Upstream(r.code)

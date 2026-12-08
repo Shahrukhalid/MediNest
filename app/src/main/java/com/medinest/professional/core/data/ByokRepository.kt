@@ -91,7 +91,9 @@ class ByokRepository(
     suspend fun saveKey(key: String, provider: String = AiProviders.OPENROUTER): CredentialCheck {
         val s = sessions.require(Permission.USE_AI)
         if (!settings.byokAllowed.first()) throw ValidationException("key", "Your clinic administrator has turned off personal AI keys")
-        val k = key.trim()
+        // Keys copied from web pages or password managers often carry invisible characters (zero-width spaces,
+        // byte-order marks, non-breaking spaces); providers then reject an otherwise correct key.
+        val k = key.filterNot { it.isWhitespace() || it == '\u200B' || it == '\u200C' || it == '\u200D' || it == '\uFEFF' || it == '\u00A0' || it.isISOControl() }
         if (k.length < 16 || k.any { it.isWhitespace() }) throw ValidationException("key", "This does not look like an API key")
         val check = byok(provider).check(k)
         record(provider, check)
