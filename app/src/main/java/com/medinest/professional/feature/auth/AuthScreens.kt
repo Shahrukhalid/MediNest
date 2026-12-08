@@ -25,6 +25,8 @@ import com.medinest.professional.core.designsystem.component.FormField
 import com.medinest.professional.core.designsystem.component.GlassPanel
 import com.medinest.professional.core.designsystem.component.GradientBackground
 import com.medinest.professional.core.designsystem.component.MediNestButton
+import com.medinest.professional.core.designsystem.component.NeuCard
+import com.medinest.professional.core.model.WorkspaceMode
 import com.medinest.professional.core.designsystem.component.PasswordField
 import com.medinest.professional.core.designsystem.component.SectionHeading
 import com.medinest.professional.core.designsystem.theme.MediNestTheme
@@ -57,43 +59,80 @@ private fun FormMessage(text: String?) {
 @Composable
 fun SetupScreen(viewModel: SetupViewModel = hiltViewModel()) {
     val f by viewModel.form.collectAsStateWithLifecycle()
-    fun err(field: String) = f.error?.takeIf { it.field == field }?.message
     AuthFrame {
-        GlassPanel(Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
-                SectionHeading(stringResource(R.string.setup_clinic))
-                FormField(stringResource(R.string.field_clinic_name), f.clinicName, { v -> viewModel.edit { copy(clinicName = v) } }, error = err("clinicName"), capitalization = KeyboardCapitalization.Words)
-                FormField(stringResource(R.string.field_address), f.address, { v -> viewModel.edit { copy(address = v) } }, singleLine = false)
-                FormField(stringResource(R.string.field_phone), f.phone, { v -> viewModel.edit { copy(phone = v) } }, error = err("phone"), keyboardType = KeyboardType.Phone)
-                FormField(stringResource(R.string.field_email), f.email, { v -> viewModel.edit { copy(email = v) } }, error = err("email"), keyboardType = KeyboardType.Email)
-                FormField(stringResource(R.string.field_working_hours), f.workingHours, { v -> viewModel.edit { copy(workingHours = v) } })
-                FormField(stringResource(R.string.field_timezone), f.timezone, { v -> viewModel.edit { copy(timezone = v) } }, error = err("timezone"))
-            }
+        when (f.mode) {
+            null -> WorkspaceChooser { m -> viewModel.edit { copy(mode = m) } }
+            else -> SetupDetails(f, viewModel)
         }
-        GlassPanel(Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
-                SectionHeading(stringResource(R.string.setup_admin))
-                Text(stringResource(R.string.setup_admin_hint), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
-                FormField(stringResource(R.string.field_full_name), f.fullName, { v -> viewModel.edit { copy(fullName = v) } }, error = err("fullName"), capitalization = KeyboardCapitalization.Words)
-                FormField(stringResource(R.string.field_username), f.username, { v -> viewModel.edit { copy(username = v) } }, error = err("username"))
-                RolePicker(f.role) { r -> viewModel.edit { copy(role = r) } }
-                PasswordField(stringResource(R.string.field_password), f.password, { v -> viewModel.edit { copy(password = v) } }, error = err("password"))
-                PasswordField(stringResource(R.string.field_confirm_password), f.confirmPassword, { v -> viewModel.edit { copy(confirmPassword = v) } }, error = err("confirmPassword"))
-            }
-        }
-        FormMessage(f.error?.takeIf { it.field == null }?.message)
-        MediNestButton(
-            if (f.saving) stringResource(R.string.saving) else stringResource(R.string.setup_finish),
-            viewModel::submit, Modifier.fillMaxWidth(), enabled = !f.saving,
-        )
-        // A clean installation can start from an encrypted backup instead of a new clinic.
-        val backupVm: com.medinest.professional.feature.security.BackupViewModel = hiltViewModel()
-        val bui by backupVm.ui.collectAsStateWithLifecycle()
-        bui.busy?.let { Text(it, style = MediNestTheme.typography.bodySmall) }
-        bui.error?.let { FormMessage(it) }
-        com.medinest.professional.feature.security.RestorePanel(backupVm, bui)
-        com.medinest.professional.feature.security.RestartDialog(backupVm, bui)
     }
+}
+
+@Composable
+private fun WorkspaceChooser(onPick: (WorkspaceMode) -> Unit) {
+    SectionHeading(stringResource(R.string.setup_choose_title))
+    Text(stringResource(R.string.setup_choose_hint), style = MediNestTheme.typography.bodyMedium, color = MediNestTheme.scheme.onSurfaceVariant)
+    WorkspaceOption(stringResource(R.string.setup_mode_clinic), stringResource(R.string.setup_mode_clinic_desc)) { onPick(WorkspaceMode.CLINIC) }
+    WorkspaceOption(stringResource(R.string.setup_mode_individual), stringResource(R.string.setup_mode_individual_desc)) { onPick(WorkspaceMode.INDIVIDUAL) }
+    // A clean installation can start from an encrypted backup instead of a new setup.
+    val backupVm: com.medinest.professional.feature.security.BackupViewModel = hiltViewModel()
+    val bui by backupVm.ui.collectAsStateWithLifecycle()
+    bui.busy?.let { Text(it, style = MediNestTheme.typography.bodySmall) }
+    bui.error?.let { FormMessage(it) }
+    com.medinest.professional.feature.security.RestorePanel(backupVm, bui)
+    com.medinest.professional.feature.security.RestartDialog(backupVm, bui)
+}
+
+@Composable
+private fun WorkspaceOption(title: String, description: String, onClick: () -> Unit) {
+    NeuCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.xs)) {
+            Text(title, style = MediNestTheme.typography.titleMedium)
+            Text(description, style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun SetupDetails(f: SetupForm, viewModel: SetupViewModel) {
+    val individual = f.mode == WorkspaceMode.INDIVIDUAL
+    fun err(field: String) = f.error?.takeIf { it.field == field }?.message
+    GlassPanel(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
+            SectionHeading(stringResource(if (individual) R.string.setup_practice else R.string.setup_clinic))
+            FormField(
+                stringResource(if (individual) R.string.field_practice_name_optional else R.string.field_clinic_name),
+                f.clinicName, { v -> viewModel.edit { copy(clinicName = v) } }, error = err("clinicName"), capitalization = KeyboardCapitalization.Words,
+            )
+            if (!individual) FormField(stringResource(R.string.field_address), f.address, { v -> viewModel.edit { copy(address = v) } }, singleLine = false)
+            FormField(stringResource(R.string.field_phone), f.phone, { v -> viewModel.edit { copy(phone = v) } }, error = err("phone"), keyboardType = KeyboardType.Phone)
+            FormField(stringResource(R.string.field_email), f.email, { v -> viewModel.edit { copy(email = v) } }, error = err("email"), keyboardType = KeyboardType.Email)
+            if (!individual) FormField(stringResource(R.string.field_working_hours), f.workingHours, { v -> viewModel.edit { copy(workingHours = v) } })
+            FormField(stringResource(R.string.field_timezone), f.timezone, { v -> viewModel.edit { copy(timezone = v) } }, error = err("timezone"))
+        }
+    }
+    GlassPanel(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(MediNestTheme.spacing.sm)) {
+            SectionHeading(stringResource(if (individual) R.string.setup_your_account else R.string.setup_admin))
+            Text(
+                stringResource(if (individual) R.string.setup_individual_hint else R.string.setup_admin_hint),
+                style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant,
+            )
+            FormField(stringResource(R.string.field_full_name), f.fullName, { v -> viewModel.edit { copy(fullName = v) } }, error = err("fullName"), capitalization = KeyboardCapitalization.Words)
+            FormField(stringResource(R.string.field_username), f.username, { v -> viewModel.edit { copy(username = v) } }, error = err("username"))
+            if (!individual) RolePicker(f.role) { r -> viewModel.edit { copy(role = r) } }
+            PasswordField(stringResource(R.string.field_password), f.password, { v -> viewModel.edit { copy(password = v) } }, error = err("password"))
+            PasswordField(stringResource(R.string.field_confirm_password), f.confirmPassword, { v -> viewModel.edit { copy(confirmPassword = v) } }, error = err("confirmPassword"))
+        }
+    }
+    FormMessage(f.error?.takeIf { it.field == null }?.message)
+    MediNestButton(
+        if (f.saving) stringResource(R.string.saving) else stringResource(R.string.setup_finish),
+        viewModel::submit, Modifier.fillMaxWidth(), enabled = !f.saving,
+    )
+    MediNestButton(
+        stringResource(R.string.setup_change_type), { viewModel.edit { copy(mode = null) } }, Modifier.fillMaxWidth(),
+        enabled = !f.saving, kind = com.medinest.professional.core.designsystem.component.ButtonKind.Secondary,
+    )
 }
 
 @Composable

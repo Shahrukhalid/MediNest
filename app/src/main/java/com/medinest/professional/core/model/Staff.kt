@@ -91,3 +91,6 @@ data class Clinic(
 class AccessDeniedException(val permission: Permission) : SecurityException("Missing permission: $permission")
 class ValidationException(val field: String, message: String) : IllegalArgumentException(message)
 class ConflictException(message: String) : IllegalStateException(message)
+
+/** How this installation is used: a clinic with staff, or a single practitioner working alone. */
+enum class WorkspaceMode { CLINIC, INDIVIDUAL }

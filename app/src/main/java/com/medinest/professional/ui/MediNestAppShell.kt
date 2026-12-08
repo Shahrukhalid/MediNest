@@ -92,6 +92,7 @@ fun MediNestAppShell(session: Session) {
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination
     val reduced = MediNestTheme.reducedMotion
+    val workspace by androidx.hilt.navigation.compose.hiltViewModel<MainViewModel>().workspaceMode.collectAsState()
 
     val linked by com.medinest.professional.core.data.DeepLinks.pendingPatient.collectAsState()
     androidx.compose.runtime.LaunchedEffect(linked) {
@@ -156,6 +157,7 @@ fun MediNestAppShell(session: Session) {
                             openSettings = { nav.navigateTopLevel(TopLevelDestination.MORE) },
                             openClinicReport = { nav.navigate("report/daily") },
                             openNearby = { nav.navigate("nearby") },
+                            showClinicQueue = workspace != com.medinest.professional.core.model.WorkspaceMode.INDIVIDUAL,
                             openClinicQueue = { nav.navigate("clinic-queue") },
                             doctorName = session.displayName,
                         ),

@@ -38,3 +38,6 @@ First complete release candidate. It covers all 13 phases of the specification.
 ## 1.4.1
 - Phase C hardening: rehab sessions and chronic metrics must reference the same patient's active plan or target; no re-approval of targets or rehab plans; discharge requires a summary and discharged visits are locked; archived patients stay read-only for referrals and rehab exercises.
 - Exported Room schemas (v18, v19, v22) are now tracked.
+
+## Unreleased
+- First-launch setup asks how MediNest will be used: **Clinic or practice** (clinic details, administrator, staff roles, clinic queue) or **Individual practitioner** (one doctor account with administrator rights, practice named after the user unless given a name, staff management and clinic queue hidden). The mode can be switched in Settings > Workspace. Existing installs default to clinic mode.
