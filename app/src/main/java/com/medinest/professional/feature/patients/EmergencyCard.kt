@@ -205,7 +205,7 @@ fun EmergencyCardScreen(vm: EmergencyCardViewModel = hiltViewModel()) {
 
         d.contact?.let { c ->
             GlassPanel(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.emergency_contact), style = MediNestTheme.typography.labelLarge, color = MediNestTheme.scheme.onSurfaceVariant)
+                Text(stringResource(R.string.emergency_card_contact), style = MediNestTheme.typography.labelLarge, color = MediNestTheme.scheme.onSurfaceVariant)
                 Text(c.name + (c.relationship?.let { " · $it" } ?: ""), style = MediNestTheme.typography.titleMedium)
                 c.phone?.takeIf { it.isNotBlank() }?.let { phone ->
                     MediNestButton(stringResource(R.string.emergency_call, phone), {
