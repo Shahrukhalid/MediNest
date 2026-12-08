@@ -304,7 +304,7 @@ fun FamilyHealthScreen(vm: FamilyHealthViewModel = hiltViewModel(), trends: Pati
             return@Column
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
-            members.forEach { m -> FilterChip(selected == m.id, { vm.select(m.id) }) { Text(m.fullName.substringBefore(' ')) } }
+            members.forEach { m -> FilterChip(selected == m.id, { vm.select(m.id) }, { Text(m.fullName.substringBefore(' ')) }) }
         }
         adherence?.let { a ->
             GlassPanel {
