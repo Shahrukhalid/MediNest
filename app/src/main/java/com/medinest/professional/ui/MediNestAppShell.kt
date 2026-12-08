@@ -252,7 +252,7 @@ fun MediNestAppShell(session: Session) {
                         navArgument("patientId") { type = NavType.StringType; nullable = true; defaultValue = null },
                         navArgument("action") { type = NavType.StringType; nullable = true; defaultValue = null },
                     ),
-                ) { AssistantScreen() }
+                ) { AssistantScreen(openAiSettings = { nav.navigate(AI_SETTINGS_ROUTE) }, openOffline = { nav.navigate("ai-offline") }) }
                 composable(AI_SETTINGS_ROUTE) { com.medinest.professional.feature.ai.AiHubScreen(openProvider = { id -> nav.navigate("ai-provider/$id") }, openOffline = { nav.navigate("ai-offline") }) }
                 composable("ai-offline") { com.medinest.professional.feature.ai.OfflineModelScreen() }
                 composable("ai-provider/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
