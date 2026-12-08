@@ -55,7 +55,7 @@ fun SettingsScreen(
 ) {
     val mode by viewModel.themeMode.collectAsStateWithLifecycle()
     val workspace by viewModel.workspaceMode.collectAsStateWithLifecycle()
-    val individual = workspace == com.medinest.professional.core.model.WorkspaceMode.INDIVIDUAL
+    val individual = workspace != com.medinest.professional.core.model.WorkspaceMode.CLINIC
     val bio by viewModel.biometricUnlock.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val bioAvailable = remember { com.medinest.professional.feature.security.Biometrics.available(context) }
@@ -109,14 +109,14 @@ fun SettingsScreen(
             NeuCard(Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.workspace_title), style = MediNestTheme.typography.titleMedium)
                 Text(
-                    stringResource(if (individual) R.string.workspace_individual_status else R.string.workspace_clinic_status),
+                    stringResource(when (workspace) { com.medinest.professional.core.model.WorkspaceMode.CLINIC -> R.string.workspace_clinic_status; com.medinest.professional.core.model.WorkspaceMode.INDIVIDUAL -> R.string.workspace_individual_status; com.medinest.professional.core.model.WorkspaceMode.FAMILY -> R.string.workspace_family_status }),
                     style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant,
                 )
-                androidx.compose.material3.TextButton(onClick = {
-                    viewModel.setWorkspaceMode(
-                        if (individual) com.medinest.professional.core.model.WorkspaceMode.CLINIC else com.medinest.professional.core.model.WorkspaceMode.INDIVIDUAL,
-                    )
-                }) { Text(stringResource(if (individual) R.string.workspace_switch_clinic else R.string.workspace_switch_individual)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    listOf(com.medinest.professional.core.model.WorkspaceMode.CLINIC to R.string.workspace_short_clinic, com.medinest.professional.core.model.WorkspaceMode.INDIVIDUAL to R.string.workspace_short_doctor, com.medinest.professional.core.model.WorkspaceMode.FAMILY to R.string.workspace_short_family).forEach { (m, label) ->
+                        com.medinest.professional.core.designsystem.component.FilterChip(workspace == m, { viewModel.setWorkspaceMode(m) }, { Text(stringResource(label)) })
+                    }
+                }
             }
         }
         SectionHeading(stringResource(R.string.security_section))

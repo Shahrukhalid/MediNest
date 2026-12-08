@@ -40,6 +40,8 @@ First complete release candidate. It covers all 13 phases of the specification.
 - Exported Room schemas (v18, v19, v22) are now tracked.
 
 ## Unreleased
+- Redesign, part 2: first launch offers three ways to start, shown as animated cards: Clinic or hospital, Doctor (independent), and Personal & family. Family mode names the Patients tab "Family", hides the clinic queue, staff and billing, and uses family wording during setup. Switch any time in Settings > Workspace.
+- Searchable time-zone and country pickers replace typing a time-zone ID (setup and clinic settings). Picking a country suggests its time zone and sets the default invoice currency.
 - Redesign, part 1 (design system): Plus Jakarta Sans replaces Manrope; teal-and-navy palette with mint highlights and violet reserved for AI; lighter light-theme backdrop and a deep ocean glow in the dark theme; teal-to-navy primary buttons and teal hero cards.
 - New Nest logo (home outline holding a one-stroke heart that ends in a stethoscope bell) as the launcher icon (with a themed-icon layer), sign-in header and splash.
 - First-run intro opens on a branded splash: pulsing logo, wordmark, tagline and a stethoscope that draws itself in.
