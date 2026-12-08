@@ -52,6 +52,8 @@ data class DashboardActions(
     val showClinicQueue: Boolean = true,
     /** Personal & family workspace: family wording, no clinic statistics, reports or registration charts. */
     val family: Boolean = false,
+    /** Opens the patient (or family) list for searching; distinct from adding a new person. */
+    val searchPatients: () -> Unit = {},
     val openPatients: () -> Unit = {},
     val openCalendar: () -> Unit = {},
     val openConsultation: () -> Unit = {},
@@ -115,7 +117,7 @@ internal fun DashboardContent(
         }
 
         com.medinest.professional.core.designsystem.component.GlassSearchBar(
-            stringResource(R.string.search_patients_hint), actions.openPatients, Modifier.staggeredEnter(0),
+            stringResource(if (actions.family) R.string.search_family_hint else R.string.search_patients_hint), actions.searchPatients, Modifier.staggeredEnter(0),
         )
 
         val heroPress = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
