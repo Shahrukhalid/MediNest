@@ -23,7 +23,7 @@ echo "== Auth: email/password on, email enumeration protection on"
 curl -s -X PATCH "${H[@]}" \
   "https://identitytoolkit.googleapis.com/admin/v2/projects/$P/config?updateMask=signIn.email.enabled,signIn.email.passwordRequired,emailPrivacyConfig.enableImprovedEmailPrivacy" \
   -d '{"signIn":{"email":{"enabled":true,"passwordRequired":true}},"emailPrivacyConfig":{"enableImprovedEmailPrivacy":true}}' \
-  | python3 -c "import sys,json;d=json.load(sys.stdin);print('signIn:',d.get('signIn',d));print('emailPrivacy:',d.get('emailPrivacyConfig'))"
+  | python3 -c "import sys,json;d=json.load(sys.stdin);e=d.get('signIn',{}).get('email',d);print('email sign-in:',e.get('enabled') if isinstance(e,dict) else e);print('enumeration protection:',(d.get('emailPrivacyConfig') or {}).get('enableImprovedEmailPrivacy'))"
 
 echo "== Firestore: delete protection, daily backups kept 7 days"
 gcloud firestore databases update --database='(default)' --delete-protection 2>&1 | grep -E "deleteProtectionState|ERROR" | head -2
