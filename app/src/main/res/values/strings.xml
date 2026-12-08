@@ -629,13 +629,13 @@
     <string name="next">Next</string>
     <string name="get_started">Get started</string>
     <!-- Phase 14 -->
-    <string name="copilot_title">AI Copilot</string>
+    <string name="copilot_title">Report review</string>
     <string name="copilot_status_on">%1$d reports analyzed in the last 24 h · %2$d drafts to review</string>
-    <string name="copilot_status_off">Copilot is off. Turn it on to have every new report read and a daily patient report sent to you.</string>
+    <string name="copilot_status_off">Report review is off. Turn it on to have every new report read and a daily patient report sent to you.</string>
     <string name="copilot_daily_at">Daily report at %1$s</string>
     <string name="copilot_open">Open assistant</string>
-    <string name="copilot_settings">Copilot settings</string>
-    <string name="copilot_explain">The copilot reads each new verified lab report and every scanned report, and each morning sends a summary notification with daily patient reports. Everything it writes is an AI draft that a clinician must approve.</string>
+    <string name="copilot_settings">Report review settings</string>
+    <string name="copilot_explain">Report review reads each new verified lab report and every scanned report, and each morning sends a summary notification with daily patient reports. Everything it writes is an AI draft that a clinician must approve.</string>
     <string name="copilot_auto">Read every new report</string>
     <string name="copilot_auto_hint">Explains verified lab results and summarizes scanned reports (radiology, ultrasound, letters) automatically.</string>
     <string name="copilot_daily">Daily patient report</string>
@@ -717,7 +717,7 @@
     <string name="ai_privacy_title">Privacy and safety</string>
     <string name="ai_privacy_points">• Patient data is sent only after consent for that specific provider.\n• Names, patient IDs and contact details are never sent; context is limited to the records you choose.\n• MediNest never switches provider by itself; fallbacks stay within the provider you chose.\n• AI answers are drafts. Nothing enters a patient record until a clinician approves it.\n• Keys are encrypted on this device for your account and never included in backups or exports.</string>
     <string name="ai_admin_title">Administrator</string>
-    <string name="ai_gateway_and_copilot">Clinic AI gateway and Copilot</string>
+    <string name="ai_gateway_and_copilot">Clinic AI gateway and report review</string>
     <string name="ai_gateway_and_copilot_hint">Gateway address and token, model allow-list and fallbacks, automatic report reading and daily reports.</string>
     <string name="byok_connection">Connection</string>
     <string name="byok_use_this">Use this provider</string>
