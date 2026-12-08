@@ -81,7 +81,7 @@ jobs:
       - name: Minified release build (R8, resource shrinking, lint vital)
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleRelease 2>&1 | tee release.log
+          (./gradlew --no-daemon bundleRelease && ./gradlew --no-daemon -PabiSplits assembleRelease) 2>&1 | tee release.log
       - name: Failure summary
         if: failure()
         run: |
