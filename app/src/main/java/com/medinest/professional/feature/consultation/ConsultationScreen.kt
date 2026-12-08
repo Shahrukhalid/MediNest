@@ -1,5 +1,7 @@
 package com.medinest.professional.feature.consultation
 
+import androidx.compose.material.icons.filled.Edit
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -106,10 +108,11 @@ private fun Body(e: Encounter, vm: ConsultationViewModel, openPrescription: (Str
     val context = LocalContext.current
     val sp = MediNestTheme.spacing
 
-    GlassPanel(Modifier.fillMaxWidth()) {
-        Text(patient?.fullName ?: "…", style = MediNestTheme.typography.headlineSmall)
-        Text("${DATE_TIME.format(e.at)} · ${e.doctorName ?: "—"}", style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
-        Row(Modifier.padding(top = sp.sm), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+    com.medinest.professional.core.designsystem.component.PageHero(
+        patient?.fullName ?: "…", androidx.compose.material.icons.Icons.Filled.Edit,
+        subtitle = "${DATE_TIME.format(e.at)} · ${e.doctorName ?: "—"}", tone = com.medinest.professional.core.designsystem.component.HeroTones.Ocean,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
             StatusChip(
                 stringResource(if (finalized) R.string.status_finalized else R.string.status_draft),
                 if (finalized) ClinicalStatus.Healthy else ClinicalStatus.FollowUp,

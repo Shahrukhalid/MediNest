@@ -73,47 +73,66 @@ data class TabItem(val label: String, val icon: ImageVector)
 private val Bouncy = spring<androidx.compose.ui.unit.Dp>(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)
 
 /**
- * Floating glass tab bar. A tinted pill slides under the selected tab with a soft spring and the icon gives a small
- * bounce. No movement with reduced motion.
+ * Floating glass tab bar with a liquid selection pill. The pill's leading edge springs ahead and its trailing edge
+ * follows, so it stretches toward the new tab and settles back; the selected icon turns white, lifts and bounces,
+ * and a light haptic tick confirms the change. Reduced motion: the pill jumps and nothing bounces.
  */
 @Composable
 fun GlassTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val reduced = MediNestTheme.reducedMotion
-    val shape = RoundedCornerShape(30.dp)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val shape = RoundedCornerShape(32.dp)
+    val glow = MediNestTheme.scheme.primary
+    var previous by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(selected) }
+    val forward = selected >= previous
+    LaunchedEffect(selected) { previous = selected }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(68.dp)
+            .shadow(24.dp, shape, ambientColor = glow.copy(alpha = 0.35f), spotColor = glow.copy(alpha = 0.35f))
             .glass(shape, elevated = true)
             .padding(6.dp),
     ) {
         val slot = maxWidth / items.size
-        val x by animateDpAsState(slot * selected.coerceAtLeast(0), if (reduced) spring(stiffness = Spring.StiffnessHigh) else androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "tabPill")
+        val sel = selected.coerceAtLeast(0)
+        fun edge(fast: Boolean) = if (reduced) snap<androidx.compose.ui.unit.Dp>() else
+            spring<androidx.compose.ui.unit.Dp>(if (fast) 0.72f else 0.85f, if (fast) Spring.StiffnessMedium else Spring.StiffnessLow)
+        val left by animateDpAsState(slot * sel, edge(fast = !forward), label = "pillL")
+        val right by animateDpAsState(slot * (sel + 1), edge(fast = forward), label = "pillR")
         if (selected >= 0) Box(
-            Modifier.offset(x = x).width(slot).fillMaxHeight()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Brush.horizontalGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary.map { it.copy(alpha = 0.24f) }))
-                .border(1.dp, Brush.horizontalGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary.map { it.copy(alpha = 0.55f) }), RoundedCornerShape(24.dp)),
+            Modifier.offset(x = left + 2.dp).width((right - left - 4.dp).coerceAtLeast(0.dp)).fillMaxHeight()
+                .shadow(10.dp, RoundedCornerShape(26.dp), ambientColor = glow, spotColor = glow)
+                .clip(RoundedCornerShape(26.dp))
+                .background(Brush.linearGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Primary))
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.05f))), RoundedCornerShape(26.dp)),
         )
         Row(Modifier.fillMaxSize()) {
             items.forEachIndexed { i, item ->
                 val on = i == selected
                 val tint by animateColorAsState(
-                    if (on) MediNestTheme.scheme.primary else MediNestTheme.scheme.onSurfaceVariant,
-                    if (reduced) tween(0) else tween(200),
+                    if (on) Color.White else MediNestTheme.scheme.onSurfaceVariant,
+                    if (reduced) tween(0) else tween(220),
                     label = "tabTint",
                 )
-                val scale by animateFloatAsState(if (on && !reduced) 1.12f else 1f, if (reduced) tween(0) else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "tabScale")
+                val scale by animateFloatAsState(if (on && !reduced) 1.15f else 1f, if (reduced) tween(0) else spring(0.45f, Spring.StiffnessMediumLow), label = "tabScale")
+                val lift by animateDpAsState(if (on && !reduced) (-2).dp else 0.dp, if (reduced) snap() else spring(0.5f, Spring.StiffnessMediumLow), label = "tabLift")
+                val interaction = androidx.compose.runtime.remember { MutableInteractionSource() }
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable(role = Role.Tab) { onSelect(i) }
+                        .pressScale(interaction)
+                        .clip(RoundedCornerShape(26.dp))
+                        .clickable(interaction, indication = null, role = Role.Tab) {
+                            if (i != selected) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            onSelect(i)
+                        }
                         .semantics { this.selected = on },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(item.icon, null, tint = tint, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = scale; scaleY = scale })
-                    Text(item.label, color = tint, style = MediNestTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(item.icon, null, tint = tint, modifier = Modifier.offset(y = lift).size(22.dp).graphicsLayer { scaleX = scale; scaleY = scale })
+                    Text(item.label, color = tint, style = MediNestTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset(y = lift))
                 }
             }
         }

@@ -15,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -135,32 +137,40 @@ fun BrutalButton(
 }
 
 /**
- * The backdrop every screen sits on: a quiet base gradient lit by three wide, soft light fields (accent, cool blue,
- * warm coral) placed off-centre, so glass sheets have colour to catch. Static on purpose: calm, not a light show.
+ * The backdrop every screen sits on: a quiet base gradient lit by soft aurora light fields (teal, blue, violet)
+ * that drift very slowly, so the glass sheets above always have living colour to catch. With reduced motion the
+ * fields stay still.
  */
 @Composable
 fun GradientBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val c = MediNestTheme.colors
     val accent = MediNestTheme.scheme.primary
     val dark = MediNestTheme.isDark
+    val reduced = MediNestTheme.reducedMotion
+    val drift = androidx.compose.animation.core.rememberInfiniteTransition(label = "aurora")
+    val t by drift.animateFloat(
+        0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(18_000, easing = androidx.compose.animation.core.LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "auroraT",
+    )
     Box(
         modifier
             .background(Brush.verticalGradient(listOf(c.gradientStart, c.gradientEnd)))
             .drawBehind {
+                val k = if (reduced) 0.5f else t
                 val w = size.width; val h = size.height
                 fun field(color: Color, alpha: Float, x: Float, y: Float, r: Float) = drawCircle(
                     Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), center = Offset(x, y), radius = r),
                     radius = r, center = Offset(x, y),
                 )
-                // Teal light top-right, a cool blue wash mid-left and a faint violet at the bottom (light theme);
-                // in the dark theme a deep ocean glow sits behind the header, as in the design references.
                 if (dark) {
-                    field(Color(0xFF1B5C8C), 0.55f, w * 0.95f, 0f, w * 1.1f)
-                    field(accent, 0.10f, w * 0.0f, h * 0.55f, w * 0.9f)
+                    field(Color(0xFF1B5C8C), 0.55f, w * (0.85f + 0.15f * k), 0f, w * 1.1f)
+                    field(accent, 0.14f, w * (0.05f - 0.1f * k), h * (0.45f + 0.1f * k), w * 0.9f)
+                    field(c.iconChipPurple, 0.10f, w * (0.7f + 0.2f * k), h * 0.95f, w * 0.8f)
                 } else {
-                    field(accent, 0.22f, w * 1.0f, h * 0.02f, w * 1.0f)
-                    field(c.iconChipBlue, 0.10f, w * 0.0f, h * 0.45f, w * 0.9f)
-                    field(c.iconChipPurple, 0.10f, w * 0.9f, h * 0.98f, w * 0.9f)
+                    field(accent, 0.26f, w * (0.9f + 0.15f * k), h * (0.0f + 0.05f * k), w * 1.0f)
+                    field(c.iconChipBlue, 0.13f, w * (0.0f + 0.12f * k), h * (0.40f + 0.12f * k), w * 0.9f)
+                    field(c.iconChipPurple, 0.12f, w * (0.95f - 0.2f * k), h * (0.95f - 0.05f * k), w * 0.9f)
                 }
             },
         content = content,
