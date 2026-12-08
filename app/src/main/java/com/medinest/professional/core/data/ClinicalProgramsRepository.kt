@@ -378,6 +378,9 @@ class ClinicalProgramsRepository @Inject constructor(
         val p = patients.getById(e.patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.WRITE_CLINICAL_NOTES)
         checkActive(p)
+        if (e.status == ReferralStatus.COMPLETED.name || e.status == ReferralStatus.CANCELLED.name) {
+            throw ConflictException("A completed or cancelled referral can't change status")
+        }
         tx.run {
             dao.updateReferral(
                 e.copy(
@@ -456,7 +459,8 @@ class ClinicalProgramsRepository @Inject constructor(
                 ClinicVisitEntity(
                     id = id, patientId = patientId, appointmentId = appointmentId, encounterId = null,
                     checkedInAt = now, triageAcuity = acuity.name,
-                    triageNotes = Validators.optionalText(triageNotes, 500),
+                    // Front-desk staff can record the complaint but not clinical triage notes.
+                    triageNotes = if (triaged) Validators.optionalText(triageNotes, 500) else null,
                     chiefComplaint = Validators.optionalText(chiefComplaint, 300),
                     stage = if (triaged && triageNotes.isNotBlank()) ClinicVisitStage.TRIAGED.name else ClinicVisitStage.CHECKED_IN.name,
                     assignedDoctorId = p.responsibleStaffId,

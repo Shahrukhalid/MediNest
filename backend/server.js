@@ -67,7 +67,7 @@ const server = http.createServer(async (req, res) => {
   const client = authorized(req.headers.authorization, config.clients);
   if (!client) { audit({ client: null, method: req.method, path: url.pathname, status: 401 }); return send(res, 401, { error: 'Unauthorized' }); }
   const rl = allow(client.name);
-  if (!rl.ok) return send(res, 429, { error: 'Rate limit exceeded' }, { 'Retry-After': String(rl.retryAfterSec) });
+  if (!rl.ok) { audit({ client: client.name, method: req.method, path: url.pathname, status: 429 }); return send(res, 429, { error: 'Rate limit exceeded' }, { 'Retry-After': String(rl.retryAfterSec) }); }
 
   try {
     if (req.method === 'GET' && url.pathname === '/v1/config') {

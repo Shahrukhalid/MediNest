@@ -94,6 +94,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment)
     implementation(libs.tink.android)
+    implementation(libs.zip4j)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

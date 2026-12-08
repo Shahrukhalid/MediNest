@@ -132,6 +132,7 @@ class ClinicalProgramsRepositoryTest {
         val refId = programs.createReferral(patientId, ReferralInput(specialty = "Cardiology", referredToName = "Dr Heart", priority = ReferralPriority.URGENT, reason = "Evaluation"))
         programs.updateReferralStatus(refId, ReferralStatus.COMPLETED, "Echo scheduled")
         assertEquals(ReferralStatus.COMPLETED, programs.observeReferrals(patientId).first().single().status)
+        fails<com.medinest.professional.core.model.ConflictException> { programs.updateReferralStatus(refId, ReferralStatus.SENT, "") }
     }
 
     @Test

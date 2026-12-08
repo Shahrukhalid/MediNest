@@ -85,7 +85,7 @@ fun StaffScreen(viewModel: StaffViewModel = hiltViewModel()) {
     ) {
         item { Text(stringResource(R.string.staff_title), style = MediNestTheme.clinicalType.pageTitle, modifier = Modifier.padding(top = s.screenPadding)) }
         if (message != null) item {
-            StatusChip(message!!, ClinicalStatus.Info)
+            message?.let { StatusChip(it, ClinicalStatus.Info) }
             TextButton(onClick = viewModel::dismissMessage) { Text(stringResource(R.string.dismiss)) }
         }
         item { AddStaffCard(form, viewModel) }

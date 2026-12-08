@@ -64,7 +64,7 @@ class OkHttpAiTransport(private val client: OkHttpClient) : AiTransport {
     override suspend fun config(baseUrl: String, token: String): ProxyConfig {
         val j = getJson(baseUrl, token, "/v1/config")
         val fb = j.optJSONArray("fallbackModels")
-        return ProxyConfig(j.optString("defaultModel"), (0 until (fb?.length() ?: 0)).map { fb!!.getString(it) })
+        return ProxyConfig(j.optString("defaultModel"), fb?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty())
     }
 
     override suspend fun models(baseUrl: String, token: String): List<AiModel> {
