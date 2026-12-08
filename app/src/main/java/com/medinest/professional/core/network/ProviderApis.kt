@@ -53,12 +53,23 @@ internal val DEFAULT_HTTP: OkHttpClient by lazy {
     OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
 }
 
+/** The provider's error message from a JSON error body, if any (OpenAI, Anthropic, Gemini and OpenRouter all use error.message). */
+internal fun providerReason(r: Response): String? = runCatching {
+    val body = r.peekBody(16_384).string()
+    val err = org.json.JSONObject(body).opt("error")
+    when (err) {
+        is org.json.JSONObject -> err.optString("message")
+        is String -> err
+        else -> null
+    }
+}.getOrNull()?.takeIf { it.isNotBlank() }
+
 internal fun mapHttpError(r: Response, model: String?, invalidKeyCodes: Set<Int> = setOf(401)): Nothing = throw when {
-    r.code in invalidKeyCodes -> AiError.Unauthorized()
+    r.code in invalidKeyCodes -> AiError.Unauthorized(providerReason(r))
     r.code == 402 -> AiError.InsufficientCredits()
     r.code == 429 -> AiError.RateLimited(r.header("Retry-After")?.toIntOrNull())
     (r.code == 403 || r.code == 404) && model != null -> AiError.ModelUnavailable(model)
-    r.code == 403 -> AiError.Unauthorized()
+    r.code == 403 -> AiError.Unauthorized(providerReason(r))
     else -> AiError.Upstream(r.code)
 }
 

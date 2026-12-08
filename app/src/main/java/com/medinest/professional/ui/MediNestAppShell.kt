@@ -327,10 +327,26 @@ fun MediNestAppShell(session: Session) {
     }
 }
 
-private fun NavHostController.navigateTopLevel(dest: TopLevelDestination) = navigate(dest.route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+/**
+ * Bottom-bar navigation. Home is the start destination, so "save and restore state" would simply bring back the
+ * page the user was on (for example AI settings) and Home appeared to do nothing; Home therefore always returns to
+ * the Home page itself. Re-tapping the current tab also returns to that tab's first page.
+ */
+private fun NavHostController.navigateTopLevel(dest: TopLevelDestination) {
+    val currentRoute = currentBackStackEntry?.destination?.route
+    if (dest.route == graph.findStartDestination().route) {
+        if (!popBackStack(dest.route, inclusive = false)) navigate(dest.route) { launchSingleTop = true }
+        return
+    }
+    if (currentRoute == dest.route) return
+    // The tab is already open underneath the current page (e.g. a patient opened from Patients): go back to it.
+    if (popBackStack(dest.route, inclusive = false)) return
+    navigate(dest.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
+
 
 private fun snapSpec() = androidx.compose.animation.core.snap<Float>()
