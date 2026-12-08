@@ -635,4 +635,41 @@ val MIGRATION_22_23 = object : Migration(22, 23) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23)
+/** v23 → v24: patient insurance, invoices, invoice items and payments. */
+val MIGRATION_23_24 = object : Migration(23, 24) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `patient_insurance` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `payer_name` TEXT NOT NULL, " +
+                "`plan_name` TEXT, `member_id` TEXT NOT NULL, `group_number` TEXT, `holder_name` TEXT, `holder_relation` TEXT, " +
+                "`valid_from_epoch_day` INTEGER, `valid_to_epoch_day` INTEGER, `is_primary` INTEGER NOT NULL, `active` INTEGER NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_patient_insurance_patient_id_active` ON `patient_insurance` (`patient_id`, `active`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `invoices` (`id` TEXT NOT NULL, `clinic_id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, " +
+                "`invoice_number` INTEGER NOT NULL, `encounter_id` TEXT, `insurance_id` TEXT, `issued_at` INTEGER NOT NULL, `status` TEXT NOT NULL, " +
+                "`currency` TEXT NOT NULL, `subtotal_minor` INTEGER NOT NULL, `discount_minor` INTEGER NOT NULL, `total_minor` INTEGER NOT NULL, " +
+                "`paid_minor` INTEGER NOT NULL, `notes` TEXT, `void_reason` TEXT, `created_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, " +
+                "PRIMARY KEY(`id`), " + fk("clinic_id", "clinics") + ", " + fk("patient_id", "patients") + ", " +
+                fk("encounter_id", "clinical_encounters") + ", " + fk("insurance_id", "patient_insurance") + ")",
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_invoices_clinic_id_invoice_number` ON `invoices` (`clinic_id`, `invoice_number`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_invoices_patient_id_issued_at` ON `invoices` (`patient_id`, `issued_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_invoices_encounter_id` ON `invoices` (`encounter_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_invoices_insurance_id` ON `invoices` (`insurance_id`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `invoice_items` (`id` TEXT NOT NULL, `invoice_id` TEXT NOT NULL, `description` TEXT NOT NULL, " +
+                "`quantity` INTEGER NOT NULL, `unit_price_minor` INTEGER NOT NULL, `amount_minor` INTEGER NOT NULL, `sort_order` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`), " + fk("invoice_id", "invoices") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_invoice_items_invoice_id` ON `invoice_items` (`invoice_id`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `invoice_payments` (`id` TEXT NOT NULL, `invoice_id` TEXT NOT NULL, `amount_minor` INTEGER NOT NULL, " +
+                "`method` TEXT NOT NULL, `reference` TEXT, `received_at` INTEGER NOT NULL, `received_by` TEXT NOT NULL, " +
+                "PRIMARY KEY(`id`), " + fk("invoice_id", "invoices") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_invoice_payments_invoice_id` ON `invoice_payments` (`invoice_id`)")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24)

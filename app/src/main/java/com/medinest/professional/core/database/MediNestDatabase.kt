@@ -90,8 +90,12 @@ import com.medinest.professional.core.database.entity.StaffPatientAccessEntity
         com.medinest.professional.core.database.entity.PatientTagEntity::class,
         com.medinest.professional.core.database.entity.SurgicalHistoryEntity::class,
         com.medinest.professional.core.database.entity.SocialHistoryEntity::class,
+        com.medinest.professional.core.database.entity.PatientInsuranceEntity::class,
+        com.medinest.professional.core.database.entity.InvoiceEntity::class,
+        com.medinest.professional.core.database.entity.InvoiceItemEntity::class,
+        com.medinest.professional.core.database.entity.InvoicePaymentEntity::class,
     ],
-    version = 23,
+    version = 24,
     exportSchema = true,
 )
 abstract class MediNestDatabase : RoomDatabase() {
@@ -112,6 +116,7 @@ abstract class MediNestDatabase : RoomDatabase() {
     abstract fun referenceCacheDao(): com.medinest.professional.core.database.dao.ReferenceCacheDao
     abstract fun clinicalProgramsDao(): com.medinest.professional.core.database.dao.ClinicalProgramsDao
     abstract fun patientProfileDao(): com.medinest.professional.core.database.dao.PatientProfileDao
+    abstract fun billingDao(): com.medinest.professional.core.database.dao.BillingDao
 
     companion object {
         const val NAME = "medinest.db"

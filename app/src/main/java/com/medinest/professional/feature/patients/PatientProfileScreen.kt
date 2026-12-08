@@ -397,6 +397,7 @@ private fun Overview(p: Patient, vm: PatientProfileViewModel) {
     }
     com.medinest.professional.feature.care.FamilyCaregiversSection()
     PatientProfileExtrasSection()
+    BillingSection(p.fullName, p.displayId)
 }
 
 @Composable
