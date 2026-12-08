@@ -1,5 +1,6 @@
 package com.medinest.professional.core.security
 
+import kotlinx.coroutines.asContextElement
 import com.medinest.professional.core.model.AccessDeniedException
 import com.medinest.professional.core.model.Permission
 import com.medinest.professional.core.model.Session
@@ -72,18 +73,28 @@ class SessionManager(private val clock: Clock, val timeoutMs: Long) {
         start(expected)
     }
 
-    fun current(): Session? = _session.value
+    /**
+     * The account a background job acts for (Report review, daily report) while nobody is signed in. Set only inside
+     * [actingAs] and only for that coroutine, so it never leaks to the UI or other work.
+     */
+    private val actor = ThreadLocal<Session?>()
+
+    fun current(): Session? = _session.value ?: actor.get()
+
+    /** Runs [block] as [s]: providers and per-account keys then resolve for that account, not the clinic default. */
+    suspend fun <T> actingAs(s: Session, block: suspend () -> T): T =
+        kotlinx.coroutines.withContext(actor.asContextElement(s)) { block() }
 
     /** Throws when there is no session or it lacks [permission]. Used by repositories (data-layer enforcement). */
     fun require(permission: Permission): Session {
-        val s = _session.value ?: throw AccessDeniedException(permission)
+        val s = current() ?: throw AccessDeniedException(permission)
         if (!s.has(permission)) throw AccessDeniedException(permission)
         return s
     }
 
     /** Throws unless the session holds at least one of [anyOf]. */
     fun requireAny(vararg anyOf: Permission): Session {
-        val s = _session.value ?: throw AccessDeniedException(anyOf.first())
+        val s = current() ?: throw AccessDeniedException(anyOf.first())
         if (anyOf.none { s.has(it) }) throw AccessDeniedException(anyOf.first())
         return s
     }

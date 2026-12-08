@@ -101,17 +101,25 @@ class DocumentProcessor @Inject constructor(
     suspend fun extractText(documentId: String) {
         val d = dao.get(documentId) ?: return
         if (d.ocrStatus == OcrStatus.DONE.name || d.ocrStatus == OcrStatus.NOT_APPLICABLE.name) return
-        val result = runCatching {
-            withContext(Dispatchers.Default) {
+        // One page at a time (render, read, free) so long PDFs never hold every page in memory. A cancelled job
+        // (WorkManager stopping the worker) is rethrown, so it is retried later instead of being marked failed.
+        val result = try {
+            kotlin.Result.success(withContext(Dispatchers.Default) {
                 val bytes = store.read(d.storagePath, d.sha256)
-                val bitmaps = when {
-                    d.mimeType == "application/pdf" -> store.withPlainTempFile(bytes) { PageRenderer.renderPdf(it, 1600) }
-                    d.mimeType.startsWith("image/") -> listOfNotNull(PageRenderer.decodeImage(bytes, 2400))
+                when {
+                    d.mimeType == "application/pdf" -> store.openPdfPages(bytes).use { pdf ->
+                        (0 until minOf(pdf.count, PageRenderer.MAX_PAGES)).map { i ->
+                            val b = pdf.render(i, 1600)
+                            try { (i + 1) to ocr.recognize(b) } finally { b.recycle() }
+                        }
+                    }
+                    d.mimeType.startsWith("image/") -> listOfNotNull(PageRenderer.decodeImage(bytes, 2400)).map { b ->
+                        try { 1 to ocr.recognize(b) } finally { b.recycle() }
+                    }
                     else -> emptyList()
                 }
-                bitmaps.mapIndexed { i, b -> (i + 1) to ocr.recognize(b).also { b.recycle() } }
-            }
-        }
+            })
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { kotlin.Result.failure(e) }
         val now = clock.millis()
         result.onSuccess { pages ->
             pages.forEach { (page, text) -> dao.upsertText(DocumentTextEntity(d.id, page, text, "OCR", now)) }
@@ -170,7 +178,7 @@ class DocumentRepository @Inject constructor(
                 .getOrElse { store.rawFile(stored.path).delete(); throw ValidationException("file", "This PDF could not be opened") }
         } else 1
         val id = UUID.randomUUID().toString()
-        tx.run {
+        try { tx.run {
             dao.insert(
                 MedicalDocumentEntity(
                     id, p.id, t, category.name, mimeType, originalName?.take(200), stored.sizeBytes, stored.sha256, stored.path,
@@ -179,6 +187,10 @@ class DocumentRepository @Inject constructor(
                 ),
             )
             audit.log(s.staffId, "DOCUMENT_UPLOADED", "patient", p.id)
+        } } catch (e: Exception) {
+            // The record was not saved: remove the encrypted file so it is not left orphaned on disk.
+            store.rawFile(stored.path).delete()
+            throw e
         }
         scheduler.schedule(id)
         return id

@@ -168,6 +168,7 @@ fun MediNestAppShell(session: Session) {
                             openNearby = { nav.navigate("nearby") },
                             showClinicQueue = workspace == com.medinest.professional.core.model.WorkspaceMode.CLINIC,
                             family = workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY,
+                            searchPatients = { nav.navigateTopLevel(TopLevelDestination.PATIENTS) },
                             openClinicQueue = { nav.navigate("clinic-queue") },
                             doctorName = session.displayName,
                         ),

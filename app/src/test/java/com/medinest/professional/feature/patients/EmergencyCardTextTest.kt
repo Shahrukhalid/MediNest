@@ -47,4 +47,18 @@ class EmergencyCardTextTest {
         assertTrue(text.contains("Allergies: none recorded"))
         assertFalse(text.contains("Blood group"))
     }
+
+    @Test fun qrTextStaysSmallAndKeepsTheMostImportantLines() {
+        val many = (1..60).map { "Medicine number $it 500 mg twice daily" }
+        val d = EmergencyCardData(
+            patient, info,
+            listOf(Allergy("a", "Penicillin", "Anaphylaxis", AllergySeverity.SEVERE, Instant.EPOCH), Allergy("b", "Dust", null, AllergySeverity.MILD, Instant.EPOCH)),
+            emptyList(), many, listOf(PatientTag("t", "Epilepsy", TagColor.RED, true)),
+            EmergencyContact(null, "Ali Malik", "Husband", "0300 1234567"),
+        )
+        val qr = EmergencyCardText.qr(d, LocalDate.of(2026, 12, 8))
+        assertTrue(qr.toByteArray(Charsets.UTF_8).size <= EmergencyCardText.QR_MAX_BYTES)
+        listOf("Zainab Malik", "Blood: O−", "ALERT: Epilepsy", "SEVERE ALLERGY: Penicillin", "Contact: Ali Malik").forEach { assertTrue("missing $it", qr.contains(it)) }
+        assertFalse(qr.contains("35202"))
+    }
 }

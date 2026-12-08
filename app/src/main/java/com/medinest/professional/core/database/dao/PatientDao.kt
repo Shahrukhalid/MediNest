@@ -73,6 +73,9 @@ interface PatientDao {
     @Query("SELECT * FROM patient_contacts WHERE patient_id = :patientId AND is_emergency = 1 ORDER BY created_at LIMIT 1")
     suspend fun emergencyContact(patientId: String): PatientContactEntity?
 
+    @Query("SELECT * FROM patient_contacts WHERE patient_id = :patientId AND is_emergency = 1 ORDER BY created_at LIMIT 1")
+    fun observeEmergencyContact(patientId: String): kotlinx.coroutines.flow.Flow<PatientContactEntity?>
+
     @Query("SELECT * FROM patient_contacts WHERE patient_id = :patientId ORDER BY created_at")
     fun observeContacts(patientId: String): Flow<List<PatientContactEntity>>
 
