@@ -179,6 +179,17 @@ object ReminderSchedule {
     fun parse(times: String): List<LocalTime> = times.split(',').mapNotNull { runCatching { LocalTime.parse(it.trim()) }.getOrNull() }.distinct().sorted()
     fun format(times: List<LocalTime>): String = times.distinct().sorted().joinToString(",") { "%02d:%02d".format(it.hour, it.minute) }
 
+    /**
+     * The scheduled time that has most recently come due within [windowMin] minutes before [now], as a key
+     * ("2026-12-08T23:55") that identifies that one occurrence. Times just before midnight are found after midnight
+     * too. The background check runs every 15 minutes, so a 20-minute window catches every slot; the caller fires
+     * only when the key differs from the last one it fired, so each slot alerts exactly once.
+     */
+    fun dueOccurrence(times: List<LocalTime>, now: java.time.ZonedDateTime, windowMin: Long = 20): String? =
+        times.flatMap { t -> listOf(now.toLocalDate(), now.toLocalDate().minusDays(1)).map { d -> java.time.ZonedDateTime.of(d, t, now.zone) } }
+            .filter { !it.isAfter(now) && java.time.Duration.between(it, now).toMinutes() < windowMin }
+            .maxOrNull()?.let { "${it.toLocalDate()}T%02d:%02d".format(it.hour, it.minute) }
+
     fun parseDays(raw: String?): Set<DayOfWeek> = raw.orEmpty().split(',')
         .mapNotNull { it.trim().toIntOrNull()?.let { n -> runCatching { DayOfWeek.of(n) }.getOrNull() } }
         .toSet()

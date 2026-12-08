@@ -143,45 +143,59 @@ class CloudClient internal constructor(
 
     /**
      * Uploads chunks first and the snapshot record last, so a half-finished upload is never listed (and therefore
-     * never restored).
+     * never restored). Reads [file] one chunk at a time, so large backups never sit in memory whole.
      */
-    fun uploadSnapshot(s: CloudSession, id: String, bytes: ByteArray, device: String): CloudSnapshot {
-        val parts = if (bytes.isEmpty()) listOf(ByteArray(0)) else (bytes.indices step CHUNK).map { bytes.copyOfRange(it, minOf(it + CHUNK, bytes.size)) }
-        parts.forEachIndexed { i, part ->
-            val url = snapshotsUrl(s.uid).addPathSegment(id).addPathSegment("chunks").addPathSegment(i.toString()).build()
-            val body = JSONObject().put("fields", JSONObject().put("data", JSONObject().put("bytesValue", Base64.encodeToString(part, Base64.NO_WRAP))))
-            execute(authed(s, url).patch(body.toString().toRequestBody(json)).build())
+    fun uploadSnapshot(s: CloudSession, id: String, file: java.io.File, device: String): CloudSnapshot {
+        val size = file.length()
+        var count = 0
+        file.inputStream().buffered().use { input ->
+            val buf = ByteArray(CHUNK)
+            do {
+                val n = input.readNBytesCompat(buf)
+                if (n <= 0 && count > 0) break
+                val url = snapshotsUrl(s.uid).addPathSegment(id).addPathSegment("chunks").addPathSegment(count.toString()).build()
+                val body = JSONObject().put("fields", JSONObject().put("data", JSONObject().put("bytesValue", Base64.encodeToString(buf, 0, n.coerceAtLeast(0), Base64.NO_WRAP))))
+                execute(authed(s, url).patch(body.toString().toRequestBody(json)).build())
+                count++
+            } while (n == CHUNK)
         }
         val now = Instant.now()
         val meta = JSONObject().put(
             "fields",
             JSONObject()
                 .put("createdAt", JSONObject().put("timestampValue", now.toString()))
-                .put("size", JSONObject().put("integerValue", bytes.size.toString()))
-                .put("chunks", JSONObject().put("integerValue", parts.size.toString()))
+                .put("size", JSONObject().put("integerValue", size.toString()))
+                .put("chunks", JSONObject().put("integerValue", count.toString()))
                 .put("device", JSONObject().put("stringValue", device.take(80)))
                 .put("format", JSONObject().put("stringValue", "mnbackup-v1")),
         )
         execute(authed(s, snapshotsUrl(s.uid).addPathSegment(id).build()).patch(meta.toString().toRequestBody(json)).build())
-        return CloudSnapshot(id, now, bytes.size.toLong(), parts.size, device)
+        return CloudSnapshot(id, now, size, count, device)
     }
 
-    fun downloadSnapshot(s: CloudSession, snap: CloudSnapshot): ByteArray {
-        val out = java.io.ByteArrayOutputStream(snap.sizeBytes.toInt().coerceAtLeast(0))
-        for (i in 0 until snap.chunks) {
-            val url = snapshotsUrl(s.uid).addPathSegment(snap.id).addPathSegment("chunks").addPathSegment(i.toString()).build()
-            val r = execute(authed(s, url).get().build())
-            out.write(Base64.decode(r.getJSONObject("fields").getJSONObject("data").getString("bytesValue"), Base64.DEFAULT))
+    /** Downloads a snapshot chunk by chunk straight into [target]; checks the final size. */
+    fun downloadSnapshot(s: CloudSession, snap: CloudSnapshot, target: java.io.File) {
+        target.outputStream().buffered().use { out ->
+            for (i in 0 until snap.chunks) {
+                val url = snapshotsUrl(s.uid).addPathSegment(snap.id).addPathSegment("chunks").addPathSegment(i.toString()).build()
+                val r = execute(authed(s, url).get().build())
+                out.write(Base64.decode(r.getJSONObject("fields").getJSONObject("data").getString("bytesValue"), Base64.DEFAULT))
+            }
         }
-        val bytes = out.toByteArray()
-        if (bytes.size.toLong() != snap.sizeBytes) throw CloudException("The cloud copy is incomplete. Try again, or restore an older copy.")
-        return bytes
+        if (target.length() != snap.sizeBytes) {
+            target.delete()
+            throw CloudException("The cloud copy is incomplete. Try again, or restore an older copy.")
+        }
     }
 
+    /**
+     * Deletes the chunks, then the record. If any chunk can't be deleted the record is kept, so the snapshot stays
+     * listed and the next clean-up tries again; nothing is left orphaned and unreachable.
+     */
     fun deleteSnapshot(s: CloudSession, snap: CloudSnapshot) {
         for (i in 0 until snap.chunks) {
             val url = snapshotsUrl(s.uid).addPathSegment(snap.id).addPathSegment("chunks").addPathSegment(i.toString()).build()
-            runCatching { execute(authed(s, url).delete().build()) }
+            try { execute(authed(s, url).delete().build()) } catch (e: CloudException) { if (e.code != "404") throw e }
         }
         execute(authed(s, snapshotsUrl(s.uid).addPathSegment(snap.id).build()).delete().build())
     }
@@ -233,6 +247,17 @@ class CloudClient internal constructor(
     }
 
     companion object {
+        /** Fills [buf] as far as the stream allows (InputStream.readNBytes needs API 33). */
+        private fun java.io.InputStream.readNBytesCompat(buf: ByteArray): Int {
+            var total = 0
+            while (total < buf.size) {
+                val n = read(buf, total, buf.size - total)
+                if (n < 0) break
+                total += n
+            }
+            return total
+        }
+
         /**
          * The Firebase API key is restricted to this Android app; Google checks these two headers on REST calls to
          * confirm the request comes from the signed MediNest app.
