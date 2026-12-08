@@ -396,6 +396,7 @@ private fun Overview(p: Patient, vm: PatientProfileViewModel) {
         }
     }
     com.medinest.professional.feature.care.FamilyCaregiversSection()
+    PatientProfileExtrasSection()
 }
 
 @Composable

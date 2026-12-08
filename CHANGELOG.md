@@ -40,6 +40,7 @@ First complete release candidate. It covers all 13 phases of the specification.
 - Exported Room schemas (v18, v19, v22) are now tracked.
 
 ## Unreleased
+- Patient profile (DB v23): emergency information and identifiers (national ID/CNIC, passport, masked by default), preferred language, organ donor, advance directive and a critical alert banner; patient tags and red alert flags; surgical history with entered-in-error; social history (smoking with pack-years, alcohol, substances, occupation, activity, diet, living situation).
 - Security: FHIR and patient CSV exports are written as AES-256 password-protected ZIP files (zip4j); the password is never stored and is cleared from memory after the write.
 - Security: front-desk check-in no longer stores clinical triage notes; completed or cancelled referrals can't change status; backend audit log records rate-limit rejections; removed unsafe `!!` in config parsing, model state and staff screen.
 - First-launch setup asks how MediNest will be used: **Clinic or practice** (clinic details, administrator, staff roles, clinic queue) or **Individual practitioner** (one doctor account with administrator rights, practice named after the user unless given a name, staff management and clinic queue hidden). The mode can be switched in Settings > Workspace. Existing installs default to clinic mode.
