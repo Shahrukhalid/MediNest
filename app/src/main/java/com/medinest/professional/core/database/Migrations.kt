@@ -605,4 +605,34 @@ val MIGRATION_21_22 = object : Migration(21, 22) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22)
+/** v22 → v23: emergency info and identifiers, patient tags and alert flags, surgical history, social history. */
+val MIGRATION_22_23 = object : Migration(22, 23) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `patient_emergency_info` (`patient_id` TEXT NOT NULL, `national_id` TEXT, `passport_number` TEXT, " +
+                "`preferred_language` TEXT, `organ_donor` INTEGER, `advance_directive` TEXT NOT NULL, `directive_notes` TEXT, " +
+                "`critical_alert` TEXT, `updated_at` INTEGER NOT NULL, `updated_by` TEXT NOT NULL, PRIMARY KEY(`patient_id`), " +
+                fk("patient_id", "patients") + ")",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `patient_tags` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `label` TEXT NOT NULL, " +
+                "`color` TEXT NOT NULL, `is_alert` INTEGER NOT NULL, `active` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, " +
+                "`created_by` TEXT NOT NULL, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_patient_tags_patient_id_active` ON `patient_tags` (`patient_id`, `active`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `surgical_history` (`id` TEXT NOT NULL, `patient_id` TEXT NOT NULL, `procedure_name` TEXT NOT NULL, " +
+                "`performed_on_epoch_day` INTEGER, `facility` TEXT, `complications` TEXT, `notes` TEXT, `entered_in_error` INTEGER NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, `created_by` TEXT NOT NULL, PRIMARY KEY(`id`), " + fk("patient_id", "patients") + ")",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_surgical_history_patient_id` ON `surgical_history` (`patient_id`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `social_history` (`patient_id` TEXT NOT NULL, `smoking` TEXT NOT NULL, `pack_years` REAL, " +
+                "`alcohol` TEXT NOT NULL, `substance_use` TEXT, `occupation` TEXT, `physical_activity` TEXT, `diet` TEXT, " +
+                "`living_situation` TEXT, `updated_at` INTEGER NOT NULL, `updated_by` TEXT NOT NULL, PRIMARY KEY(`patient_id`), " +
+                fk("patient_id", "patients") + ")",
+        )
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23)
