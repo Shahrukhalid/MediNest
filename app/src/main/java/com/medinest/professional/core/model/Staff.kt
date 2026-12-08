@@ -92,5 +92,5 @@ class AccessDeniedException(val permission: Permission) : SecurityException("Mis
 class ValidationException(val field: String, message: String) : IllegalArgumentException(message)
 class ConflictException(message: String) : IllegalStateException(message)
 
-/** How this installation is used: a clinic with staff, or a single practitioner working alone. */
-enum class WorkspaceMode { CLINIC, INDIVIDUAL }
+/** How this installation is used: a clinic with staff, a doctor working alone, or a person keeping their family's health records. */
+enum class WorkspaceMode { CLINIC, INDIVIDUAL, FAMILY }
