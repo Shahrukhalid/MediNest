@@ -156,12 +156,17 @@ fun AssistantScreen(
     val sp = MediNestTheme.spacing
 
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
-        AssistantHeader(vm.doctorName, st.busy, vm.onDevice.collectAsStateWithLifecycle().value)
+        val mood = when { !st.busy -> AssistMood.READY; st.streaming.isEmpty() -> AssistMood.THINKING; else -> AssistMood.RESPONDING }
+        AssistPresence(
+            greeting = vm.doctorName?.let { stringResource(R.string.assist_hello_name, it) } ?: stringResource(R.string.assist_hello),
+            subtitle = patient?.let { stringResource(R.string.assist_with_patient, it.fullName) } ?: stringResource(R.string.assist_help),
+            mood = mood,
+        )
         if (!vm.canUse) ErrorState(stringResource(R.string.ai_no_permission))
         if (vm.canUse) {
-        GlassPanel(Modifier.fillMaxWidth()) {
-            if (vm.patientId == null) Text(stringResource(R.string.ai_general_mode), style = MediNestTheme.typography.bodySmall)
-            else {
+        // Patient sharing controls appear only when the assistant was opened from a patient; general chat stays clean.
+        if (vm.patientId != null) GlassPanel(Modifier.fillMaxWidth()) {
+            run {
                 Text(patient?.let { "${it.fullName} · ${it.displayId}" } ?: "…", style = MediNestTheme.typography.titleSmall)
                 Text(stringResource(R.string.ai_identifiers_note), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = sp.xs)) {
