@@ -19,11 +19,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.hilt.work.HiltWorker
-import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -121,9 +119,11 @@ interface CopilotScheduler {
 class WorkManagerCopilotScheduler @Inject constructor(@ApplicationContext private val context: Context, private val clock: Clock) : CopilotScheduler {
     override fun kick() {
         WorkManager.getInstance(context).enqueueUniqueWork(
-            "copilot-sweep", ExistingWorkPolicy.KEEP,
+            // Append: a document added while a sweep runs is picked up by the next one instead of being dropped.
+            // No network requirement: on-device AI works offline; cloud providers that can't connect ask for a retry.
+            "copilot-sweep", ExistingWorkPolicy.APPEND_OR_REPLACE,
             OneTimeWorkRequestBuilder<CopilotSweepWorker>()
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
+                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES).build(),
         )
     }
 
@@ -172,6 +172,10 @@ class CopilotRepository @Inject constructor(
 
     fun kick() = scheduler.kick()
 
+    /** Set by [sweep] when a cloud provider could not be reached, so the worker retries with backoff. */
+    @Volatile var retryNeeded: Boolean = false
+        private set
+
     /** Analyzes verified lab reports and OCR-complete documents that have no AI summary yet. Returns the number written. */
     suspend fun sweep(limit: Int = 10): Int {
         val st = source.settings.first()
@@ -179,11 +183,16 @@ class CopilotRepository @Inject constructor(
         val actor = ai.copilotActor(st.actorId) ?: return 0
         val since = maxOf(st.enabledAt, clock.millis() - 7 * DAY_MS)
         var done = 0
+        retryNeeded = false
         try {
-            for (id in dao.labReportsAwaitingAi(since, limit)) if (runCatchingSkip { ai.autoExplainLabReport(id, actor) } != null) done++
-            for (id in dao.documentsAwaitingAi(since, limit)) if (runCatchingSkip { ai.autoSummarizeDocument(id, actor) } != null) done++
+            // Acting as the administrator who turned it on, so their provider (own key or on-device model) is used.
+            sessions.actingAs(actor) {
+                for (id in dao.labReportsAwaitingAi(since, limit)) if (runCatchingSkip { ai.autoExplainLabReport(id, actor) } != null) done++
+                for (id in dao.documentsAwaitingAi(since, limit)) if (runCatchingSkip { ai.autoSummarizeDocument(id, actor) } != null) done++
+            }
         } catch (e: AiError) {
-            // AI turned off, not configured or unreachable: stop quietly; the next run retries.
+            // AI turned off or not configured: stop quietly. No connection: ask WorkManager to retry later.
+            retryNeeded = e is AiError.Network
         }
         return done
     }
@@ -207,7 +216,9 @@ class CopilotRepository @Inject constructor(
         if (st.dailyReport && actor != null) {
             val day = DateRange(today.minusDays(1), today)
             try {
-                for (pid in active) if (runCatchingSkip { ai.dailyPatientReport(pid, actor, day) } != null) reports++
+                sessions.actingAs(actor) {
+                    for (pid in active) if (runCatchingSkip { ai.dailyPatientReport(pid, actor, day) } != null) reports++
+                }
             } catch (e: AiError) { /* offline or disabled: digest still goes out */ }
         }
         return DailyDigest(
@@ -225,7 +236,10 @@ class CopilotSweepWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val copilot: CopilotRepository,
 ) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result { copilot.sweep(); return Result.success() }
+    override suspend fun doWork(): Result {
+        copilot.sweep()
+        return if (copilot.retryNeeded && runAttemptCount < 4) Result.retry() else Result.success()
+    }
 }
 
 @HiltWorker

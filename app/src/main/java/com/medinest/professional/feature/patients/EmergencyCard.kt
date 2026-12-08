@@ -1,5 +1,9 @@
 package com.medinest.professional.feature.patients
 
+import kotlinx.coroutines.flow.map
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.clickable
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -66,7 +70,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
@@ -84,8 +87,38 @@ data class EmergencyCardData(
     val contact: EmergencyContact?,
 )
 
-/** Plain-text emergency summary: shared as text and encoded in the card's QR code (readable offline by any scanner). */
+/** Plain-text emergency summary: shared as text; a shorter version ([qr]) is encoded in the card's QR code. */
 object EmergencyCardText {
+    /** Upper bound for the QR text: small enough to stay easy to scan with any phone camera. */
+    const val QR_MAX_BYTES = 600
+
+    /**
+     * QR version: the essentials in order of importance (identity, blood group, alerts, severe then other allergies,
+     * medicines, contact), adding lines only while they fit in [QR_MAX_BYTES]. Lines that don't fit are left out,
+     * and the full summary stays available through Share.
+     */
+    fun qr(d: EmergencyCardData, today: LocalDate = LocalDate.now()): String {
+        val lines = buildList {
+            add("EMERGENCY ID: ${d.patient.fullName}, born ${DOB.format(d.patient.dateOfBirth)} (${PatientAge.describe(d.patient.dateOfBirth, today)})")
+            d.patient.bloodGroup?.let { add("Blood: ${it.label}") }
+            d.info?.criticalAlert?.takeIf { it.isNotBlank() }?.let { add("ALERT: $it") }
+            d.alertTags.forEach { add("ALERT: ${it.label}") }
+            val (severe, other) = d.allergies.partition { it.severity == AllergySeverity.SEVERE }
+            severe.forEach { add("SEVERE ALLERGY: ${it.substance}") }
+            if (other.isNotEmpty()) add("Allergies: " + other.joinToString(", ") { it.substance })
+            d.contact?.let { c -> add("Contact: ${c.name}" + (c.phone?.let { " $it" } ?: "")) }
+            d.medicines.forEach { add("Med: $it") }
+            d.conditions.forEach { add("Condition: ${it.name}") }
+        }
+        val out = StringBuilder()
+        for (l in lines) {
+            val next = if (out.isEmpty()) l else "\n$l"
+            if ((out.toString() + next).toByteArray(Charsets.UTF_8).size > QR_MAX_BYTES) continue
+            out.append(next)
+        }
+        return out.toString()
+    }
+
     private val DOB = DateTimeFormatter.ofPattern("d MMM yyyy")
 
     fun render(d: EmergencyCardData, today: LocalDate = LocalDate.now()): String = buildString {
@@ -115,7 +148,8 @@ class EmergencyCardViewModel @Inject constructor(
     prescriptions: PrescriptionRepository,
 ) : ViewModel() {
     private val id: String = checkNotNull(savedState["patientId"])
-    private val contact = flow { emit(runCatching { patients.emergencyContact(id) }.getOrNull()) }
+    /** Re-read whenever the patient's record changes, so an edited emergency contact shows straight away. */
+    private val contact = patients.observeEmergencyContact(id).catch { emit(null) }
 
     private val _error = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** Set when the record can't be opened (no access, or it was removed), so the screen says so instead of crashing. */
@@ -172,7 +206,12 @@ fun EmergencyCardScreen(vm: EmergencyCardViewModel = hiltViewModel()) {
             return@Column
         }
         val text = remember(d) { EmergencyCardText.render(d) }
-        val code = remember(text) { runCatching { qr(text) }.getOrNull() }
+        val qrText = remember(d) { EmergencyCardText.qr(d) }
+        // Drawn off the main thread so opening the card never stutters.
+        val code by androidx.compose.runtime.produceState<ImageBitmap?>(null, qrText) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { qr(qrText) }.getOrNull() }
+        }
+        var bigQr by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         val white = Color.White
         Column(Modifier.heroSurface(Crimson).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -230,13 +269,20 @@ fun EmergencyCardScreen(vm: EmergencyCardViewModel = hiltViewModel()) {
         code?.let { bmp ->
             GlassPanel(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(132.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp)) {
+                    Box(Modifier.size(132.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).clickable { bigQr = true }.padding(6.dp)) {
                         Image(bmp, stringResource(R.string.emergency_qr_desc), Modifier.fillMaxSize())
                     }
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.emergency_qr_title), style = MediNestTheme.typography.titleSmall)
                         Text(stringResource(R.string.emergency_qr_body), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
                     }
+                }
+            }
+        }
+        if (bigQr) code?.let { bmp ->
+            androidx.compose.ui.window.Dialog(onDismissRequest = { bigQr = false }) {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { bigQr = false }.padding(20.dp)) {
+                    Image(bmp, stringResource(R.string.emergency_qr_desc), Modifier.fillMaxWidth().aspectRatio(1f))
                 }
             }
         }

@@ -1275,11 +1275,12 @@
     <string name="emergency_card_contact">Emergency contact</string>
     <string name="emergency_call">Call %1$s</string>
     <string name="emergency_qr_title">Scan for this summary</string>
-    <string name="emergency_qr_body">Any phone camera can read it, no internet or app needed.</string>
+    <string name="emergency_qr_body">Any phone camera can read it, no internet or app needed. Tap to enlarge.</string>
     <string name="emergency_qr_desc">QR code with the emergency summary</string>
     <string name="emergency_share">Share emergency summary</string>
     <string name="emergency_privacy">The card and QR code never include national ID or passport numbers. Keep it up to date in the profile\'s Emergency &amp; IDs section.</string>
     <string name="stat_family_members">Family members</string>
     <string name="qa_add_member">Add family member</string>
     <string name="qa_log_visit">Log a doctor visit</string>
+    <string name="search_family_hint">Search family members</string>
 </resources>

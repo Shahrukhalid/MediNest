@@ -251,6 +251,11 @@ class PatientRepository(
         return dao.emergencyContact(id)?.let { EmergencyContact(it.id, it.name, it.relationship, it.phone) }
     }
 
+    fun observeEmergencyContact(id: String): Flow<EmergencyContact?> = flow {
+        requirePatient(id, Permission.VIEW_PATIENT_DEMOGRAPHICS)
+        emitAll(dao.observeEmergencyContact(id).map { e -> e?.let { EmergencyContact(it.id, it.name, it.relationship, it.phone) } })
+    }
+
     suspend fun staffName(staffId: String?): String? {
         sessions.require(Permission.VIEW_PATIENT_DEMOGRAPHICS)
         return staffId?.let { dao.staffName(it) }
