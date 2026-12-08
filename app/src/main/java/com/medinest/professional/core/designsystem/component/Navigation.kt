@@ -191,6 +191,8 @@ private class NotchedBarShape(private val cx: Float, private val radius: Float, 
     }
 }
 
+data class SpeedDialAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+
 /** Dimmed layer behind an open menu; tapping it closes the menu. */
 @Composable
 fun MenuScrim(visible: Boolean, onDismiss: () -> Unit) {
