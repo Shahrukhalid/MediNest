@@ -36,14 +36,18 @@ jobs:
           MEDINEST_KEY_PASSWORD: ${{ secrets.MEDINEST_KEY_PASSWORD }}
         run: |
           if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
-            ./gradlew --no-daemon assembleRelease
+            # APK for direct installs; Android App Bundle (AAB) for Google Play uploads.
+            ./gradlew --no-daemon assembleRelease bundleRelease
             cp app/build/outputs/apk/release/*.apk "MediNest-${GITHUB_REF_NAME}.apk"
+            cp app/build/outputs/bundle/release/*.aab "MediNest-${GITHUB_REF_NAME}.aab"
           else
             ./gradlew --no-daemon assembleDebug
             cp app/build/outputs/apk/debug/*.apk "MediNest-${GITHUB_REF_NAME}-preview.apk"
           fi
       - uses: softprops/action-gh-release@v2
         with:
-          files: MediNest-*.apk
+          files: |
+            MediNest-*.apk
+            MediNest-*.aab
           generate_release_notes: true
           prerelease: ${{ steps.sign.outputs.signed != 'true' }}

@@ -17,3 +17,6 @@ captures/
 .kotlin/
 *.keystore
 *.jks
+
+# Release signing material (never commit)
+.signing/
