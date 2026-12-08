@@ -1,5 +1,6 @@
 package com.medinest.professional.feature.patients
 
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.background
@@ -68,7 +69,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit, openTrends: (String) -> Unit, openAssistant: (String) -> Unit, openDailyReport: (String) -> Unit = {}, viewModel: PatientProfileViewModel = hiltViewModel()) {
+fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Unit, openPrescription: (String) -> Unit, openDocument: (String) -> Unit, openLab: (String) -> Unit, bookAppointment: (String) -> Unit, openAppointment: (String) -> Unit, openTrends: (String) -> Unit, openAssistant: (String) -> Unit, openDailyReport: (String) -> Unit = {}, openEmergency: (String) -> Unit = {}, viewModel: PatientProfileViewModel = hiltViewModel()) {
     val patient by viewModel.patient.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val info by viewModel.info.collectAsStateWithLifecycle()
@@ -112,7 +113,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
             is LoadState.Ready -> {
                 val pt = p.value
                 if (pt == null) ErrorState(stringResource(R.string.patient_not_found)) else {
-                    Header(pt, viewModel)
+                    Header(pt, viewModel) { openEmergency(pt.id) }
                     message?.let { m ->
                         ErrorState(m)
                         TextButton(onClick = viewModel::dismissMessage) { Text(stringResource(R.string.dismiss)) }
@@ -152,7 +153,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
 }
 
 @Composable
-private fun Header(p: Patient, vm: PatientProfileViewModel) {
+private fun Header(p: Patient, vm: PatientProfileViewModel, openEmergency: () -> Unit) {
     val sp = MediNestTheme.spacing
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Column(Modifier.heroSurface(com.medinest.professional.core.designsystem.component.HeroTones.Teal).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(sp.xs)) {
@@ -167,6 +168,7 @@ private fun Header(p: Patient, vm: PatientProfileViewModel) {
             ) else Box(Modifier.border(3.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape).padding(3.dp)) { PatientAvatar(p.fullName, size = 86.dp) }
             Text(p.fullName, style = MediNestTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White)
             Text(stringResource(R.string.patient_id_label, p.displayId), style = MediNestTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
+            com.medinest.professional.core.designsystem.component.HeroButton(stringResource(R.string.emergency_card_open), openEmergency, androidx.compose.material.icons.Icons.Filled.Favorite)
             if (vm.canEdit) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.medinest.professional.core.designsystem.component.HeroButton(stringResource(if (bmp == null) R.string.add_photo else R.string.change_photo), {
                     picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))

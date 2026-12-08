@@ -1260,4 +1260,26 @@
     <string name="ai_setup_free_paste">I have a key: paste it</string>
     <string name="byok_get_free_key">Get a free key</string>
     <string name="byok_free_note">Free keys and free models are fine for general questions. For patient chats MediNest needs a paid model or on-device AI, because free services may keep or learn from what is sent.</string>
+    <string name="emergency_card_open">Emergency card</string>
+    <string name="emergency_card_title">Emergency medical ID</string>
+    <string name="emergency_blood">Blood</string>
+    <string name="emergency_allergies">Allergies</string>
+    <string name="emergency_none">None recorded</string>
+    <string name="emergency_conditions">Conditions</string>
+    <string name="emergency_medicines">Current medicines</string>
+    <string name="emergency_wishes">Wishes</string>
+    <string name="emergency_directive">Advance directive: %1$s</string>
+    <string name="emergency_donor_yes">Organ donor</string>
+    <string name="emergency_donor_no">Not an organ donor</string>
+    <string name="emergency_language">Speaks %1$s</string>
+    <string name="emergency_card_contact">Emergency contact</string>
+    <string name="emergency_call">Call %1$s</string>
+    <string name="emergency_qr_title">Scan for this summary</string>
+    <string name="emergency_qr_body">Any phone camera can read it, no internet or app needed.</string>
+    <string name="emergency_qr_desc">QR code with the emergency summary</string>
+    <string name="emergency_share">Share emergency summary</string>
+    <string name="emergency_privacy">The card and QR code never include national ID or passport numbers. Keep it up to date in the profile\'s Emergency &amp; IDs section.</string>
+    <string name="stat_family_members">Family members</string>
+    <string name="qa_add_member">Add family member</string>
+    <string name="qa_log_visit">Log a doctor visit</string>
 </resources>
