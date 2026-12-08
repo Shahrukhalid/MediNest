@@ -81,9 +81,23 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
         confirmButton = { TextButton(onClick = { archiveDialog = false; viewModel.archive() }) { Text(stringResource(R.string.archive_patient)) } },
         dismissButton = { TextButton(onClick = { archiveDialog = false }) { Text(stringResource(R.string.cancel)) } },
     )
+    var fhirEntry by remember { mutableStateOf<String?>(null) }
     val fhirLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/fhir+json"),
-    ) { uri -> uri?.let(viewModel::exportFhir) }
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument(com.medinest.professional.core.files.ProtectedExport.MIME),
+    ) { uri ->
+        val entry = fhirEntry
+        if (uri != null && entry != null) viewModel.exportFhir(uri, entry) else viewModel.holdExportPassword(null)
+    }
+    var fhirPasswordFor by remember { mutableStateOf<String?>(null) }
+    fhirPasswordFor?.let { entry ->
+        com.medinest.professional.feature.security.ExportPasswordDialog(
+            onConfirm = { pw ->
+                viewModel.holdExportPassword(pw); fhirEntry = entry; fhirPasswordFor = null
+                fhirLauncher.launch(com.medinest.professional.core.files.ProtectedExport.fileName(entry))
+            },
+            onDismiss = { fhirPasswordFor = null },
+        )
+    }
     val fhirImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let(viewModel::importFhir) }
@@ -124,7 +138,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         if (viewModel.canExportFhir) SheetRow(stringResource(R.string.print_history)) {
                             viewModel.printHistory { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "MediNest history ${pt.displayId}", lines) }
                         }
-                        if (viewModel.canExportFhir) SheetRow(stringResource(R.string.export_fhir)) { fhirLauncher.launch("patient-${pt.displayId}-fhir.json") }
+                        if (viewModel.canExportFhir) SheetRow(stringResource(R.string.export_fhir)) { fhirPasswordFor = "patient-${pt.displayId}-fhir.json" }
                         if (viewModel.canImportFhir) SheetRow(stringResource(R.string.import_fhir)) { fhirImportLauncher.launch(arrayOf("application/json", "application/fhir+json", "*/*")) }
                         if (viewModel.canArchive) SheetRow(stringResource(R.string.archive_patient), critical = true) { archiveDialog = true }
                     }

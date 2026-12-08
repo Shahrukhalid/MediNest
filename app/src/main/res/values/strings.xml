@@ -558,7 +558,7 @@
     <string name="restore_done_body">Backup from %1$s restored: %2$d patients, %3$d documents. MediNest will now restart. Sign in with an account from the backup.</string>
     <string name="restart_now">Restart now</string>
     <string name="export_title">Data export</string>
-    <string name="export_explain">Exports contain identifiable health information and are not encrypted. Store them securely.</string>
+    <string name="export_explain">Exports contain identifiable health information. They are saved as an AES-256 password-protected ZIP; share the password separately from the file.</string>
     <string name="export_patients_csv">Export patient list (CSV)</string>
     <string name="audit_title">Audit log</string>
     <string name="audit_explain">Every sign-in, record change, AI request, export and backup is recorded. Entries cannot be edited or deleted.</string>
@@ -1084,4 +1084,6 @@
     <string name="workspace_clinic_status">Clinic: staff accounts, roles and the clinic queue are available.</string>
     <string name="workspace_switch_clinic">Switch to clinic mode</string>
     <string name="workspace_switch_individual">Switch to individual mode</string>
+    <string name="export_password_title">Protect this export</string>
+    <string name="export_password_body">The file is saved as an AES-256 encrypted ZIP. Anyone opening it needs this password. It is not stored and cannot be recovered.</string>
 </resources>
