@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -119,7 +120,18 @@ private fun TypingIndicator() {
 }
 
 @Composable
-fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
+fun AssistantScreen(
+    openAiSettings: () -> Unit = {},
+    openOffline: () -> Unit = {},
+    vm: AssistantViewModel = hiltViewModel(),
+) {
+    val setupNeeded by vm.setupNeeded.collectAsStateWithLifecycle()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) vm.recheckSetup() }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
     val st by vm.state.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val consent by vm.consent.collectAsStateWithLifecycle()
@@ -219,7 +231,8 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
             if (st.streaming.isEmpty()) TypingIndicator() else Text(st.streaming, style = MediNestTheme.clinicalType.document)
             TextButton(onClick = vm::stop) { Text(stringResource(R.string.ai_stop)) }
         }
-        st.error?.let { ErrorState(it) }
+        if (setupNeeded) AiSetupCard(openOffline, openAiSettings)
+        st.error?.takeUnless { setupNeeded }?.let { ErrorState(it) }
         st.info?.let { StatusChip(it, ClinicalStatus.Info) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             com.medinest.professional.core.designsystem.component.GlassTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.ai_ask)) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
@@ -345,6 +358,37 @@ private fun AssistantHeader(name: String?, working: Boolean, onDevice: Boolean?)
         ) {
             Text(stringResource(R.string.ai_hello, name?.substringBefore(' ')?.let { if (it.equals("Dr", true) || it.equals("Dr.", true)) name else it } ?: ""), style = MediNestTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color.White)
             Text(stringResource(R.string.ai_how_help), style = MediNestTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.75f))
+        }
+    }
+}
+
+/**
+ * One-step AI setup, shown instead of a dead-end "AI is off" message: run a private model on this phone, or connect
+ * a key for Gemini, OpenAI, Claude or OpenRouter. Patient names, IDs and contact details are never sent either way.
+ */
+@Composable
+private fun AiSetupCard(openOffline: () -> Unit, openAiSettings: () -> Unit) {
+    val white = androidx.compose.ui.graphics.Color.White
+    com.medinest.professional.core.designsystem.component.GlassPanel(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.ai_setup_title), style = MediNestTheme.typography.titleMedium)
+        Text(stringResource(R.string.ai_setup_body), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+        val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+        Row(
+            Modifier.fillMaxWidth().clip(shape)
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Hero), shape)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = openOffline).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.ai_setup_device), style = MediNestTheme.typography.titleSmall, color = white)
+                Text(stringResource(R.string.ai_setup_device_sub), style = MediNestTheme.typography.bodySmall, color = white.copy(alpha = 0.85f))
+            }
+            Text(stringResource(R.string.ai_setup_recommended), style = MediNestTheme.typography.labelSmall, color = white,
+                modifier = Modifier.background(white.copy(alpha = 0.2f), androidx.compose.foundation.shape.CircleShape).padding(horizontal = 8.dp, vertical = 4.dp))
+        }
+        com.medinest.professional.core.designsystem.component.NeuCard(Modifier.fillMaxWidth().padding(top = 10.dp), onClick = openAiSettings) {
+            Text(stringResource(R.string.ai_setup_key), style = MediNestTheme.typography.titleSmall)
+            Text(stringResource(R.string.ai_setup_key_sub), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
         }
     }
 }
