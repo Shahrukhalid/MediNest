@@ -186,6 +186,12 @@ fun ByokProviderScreen(vm: ByokViewModel = hiltViewModel()) {
                             com.medinest.professional.feature.consultation.DATE_TIME.format(java.time.Instant.ofEpochMilli(lc.at)), lc.message),
                             style = MediNestTheme.typography.labelSmall, color = if (lc.ok) MediNestTheme.colors.success else MediNestTheme.scheme.error)
                     }
+                    // Free keys: a direct link to the provider's key page, and the privacy rule that comes with them.
+                    FREE_KEY_PAGES[vm.providerId]?.let { url ->
+                        val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                        androidx.compose.material3.TextButton(onClick = { uri.openUri(url) }) { Text(stringResource(R.string.byok_get_free_key)) }
+                        Text(stringResource(R.string.byok_free_note), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                    }
                     PasswordField(stringResource(if (ui.maskedKey.isEmpty()) R.string.byok_key_generic else R.string.byok_replace_key), key, { key = it })
                     LaunchedEffect(ui.savedCount) { if (ui.savedCount > 0) key = "" }
                     MediNestButton(if (ui.busy) stringResource(R.string.byok_checking) else stringResource(R.string.byok_save_key), { vm.saveKey(key) }, enabled = key.isNotBlank() && !ui.busy)
@@ -235,7 +241,8 @@ fun ByokProviderScreen(vm: ByokViewModel = hiltViewModel()) {
 internal fun defaultModel(provider: String, models: List<AiModelInfo>): String? {
     if (models.isEmpty()) return null
     val prefs = when (provider) {
-        AiProviders.OPENROUTER -> listOf("google/gemini-2.5-flash", "openai/gpt-4o-mini", "meta-llama/llama-3.3-70b-instruct:free")
+        // Free models first so a new free OpenRouter key works straight away; paid models can be chosen under Models.
+        AiProviders.OPENROUTER -> listOf("meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free", "deepseek/deepseek-chat-v3-0324:free", "google/gemini-2.5-flash")
         AiProviders.GEMINI -> listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
         AiProviders.OPENAI -> listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o")
         AiProviders.ANTHROPIC -> listOf("claude-haiku", "claude-3-5-haiku", "claude-sonnet")
@@ -245,6 +252,12 @@ internal fun defaultModel(provider: String, models: List<AiModelInfo>): String? 
     prefs.forEach { want -> models.firstOrNull { it.id.contains(want) }?.let { return it.id } }
     return (models.firstOrNull { it.free == true } ?: models.first()).id
 }
+
+/** Where people create a free key (no card needed): Google AI Studio for Gemini, OpenRouter for its free models. */
+internal val FREE_KEY_PAGES = mapOf(
+    AiProviders.GEMINI to "https://aistudio.google.com/apikey",
+    AiProviders.OPENROUTER to "https://openrouter.ai/settings/keys",
+)
 
 internal val PROVIDERS = listOf(
     AiProviders.OPENROUTER to R.string.ai_provider_openrouter,
