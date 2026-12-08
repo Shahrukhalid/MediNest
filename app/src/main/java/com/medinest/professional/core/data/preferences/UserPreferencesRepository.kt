@@ -42,6 +42,15 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { it[WORKSPACE_KEY] = mode.name }
     }
 
+    /** Google account used for Drive backup on this device; only the address is kept, never a token. */
+    val driveAccountEmail: Flow<String?> = dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it[DRIVE_EMAIL_KEY] }
+
+    suspend fun setDriveAccountEmail(email: String?) {
+        dataStore.edit { if (email == null) it.remove(DRIVE_EMAIL_KEY) else it[DRIVE_EMAIL_KEY] = email }
+    }
+
     val onboardingSeen: Flow<Boolean> = dataStore.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { it[ONBOARDING_KEY] == true }
@@ -67,6 +76,7 @@ class UserPreferencesRepository @Inject constructor(
         val ACCENT_KEY = stringPreferencesKey("accent_theme")
         val ONBOARDING_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("onboarding_seen")
         val WORKSPACE_KEY = stringPreferencesKey("workspace_mode")
+        val DRIVE_EMAIL_KEY = stringPreferencesKey("drive_account_email")
         val BIOMETRIC_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("biometric_unlock")
     }
 }
