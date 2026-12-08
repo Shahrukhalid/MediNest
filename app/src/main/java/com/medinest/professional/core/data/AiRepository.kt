@@ -283,6 +283,7 @@ class AiRepository @Inject constructor(
             runCatching { records.search(conv.patientId, q) }.getOrDefault(emptyList()) else emptyList()
         val sources = context?.sources.orEmpty() + passages.mapIndexed { i, p -> ContextSource("Record passage", "[P${i + 1}] ${p.kind}: ${p.label}", p.date) }
         val chain = ap.modelChain()
+        if (conv.patientId != null && ap.sendsDataOffDevice && chain.any { FreeModels.isFree(it) }) throw AiError.FreeModelNotForPatients()
         dao.insertMessage(AiMessageEntity(UUID.randomUUID().toString(), conversationId, AiRole.USER.name, q, null, null, null, SourceCodec.encode(sources), clock.millis(), ap.id))
         conv.patientId?.let { audit.log(s.staffId, "AI_REQUEST", "patient", it) }
         val messages = PromptBuilder.messages(context, history, q).let { m ->
@@ -456,4 +457,9 @@ class AiRepository @Inject constructor(
             audit.log(s.staffId, if (approve) "AI_DRAFT_APPROVED" else "AI_DRAFT_REJECTED", "patient", a.patientId)
         }
     }
+}
+
+/** Recognises free-tier cloud models (OpenRouter marks them with a ":free" suffix). */
+object FreeModels {
+    fun isFree(modelId: String): Boolean = modelId.endsWith(":free", ignoreCase = true)
 }

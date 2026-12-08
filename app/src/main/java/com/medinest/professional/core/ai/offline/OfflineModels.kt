@@ -63,13 +63,21 @@ object OfflineModels {
     val GEMMA_E2B = OfflineModel("gemma-4-e2b-it", "Gemma 4 E2B (general, lighter)", medical = false, minRamGb = 5.5, recommendedRamGb = 7.2,
         approxBytes = 2_600_000_000L, licence = "Apache 2.0",
         presetUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm")
+    /**
+     * Lite option for phones with about 4 GB of memory: Gemma 3 1B (int4, 584 MB), general and not medically tuned.
+     * Good for summaries and drafting; weaker at clinical reasoning. Gated on Hugging Face: the downloading account
+     * must accept the Gemma licence once and use its access token.
+     */
+    val GEMMA3_1B = OfflineModel("gemma-3-1b-it", "Gemma 3 1B Lite (general, fastest)", medical = false, minRamGb = 3.0, recommendedRamGb = 4.0,
+        approxBytes = 584_000_000L, licence = "Gemma terms of use (accept on Hugging Face)",
+        presetUrl = "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm")
     /** Turns record text into vectors for on-device search (Phase H). Not a chat model. */
     val EMBEDDER = OfflineModel("embeddinggemma-2", "EmbeddingGemma 2 (record search)", medical = false, minRamGb = 3.5, recommendedRamGb = 5.5,
         approxBytes = 1_000_000_000L, licence = "Gemma terms of use",
         presetUrl = "https://huggingface.co/litert-community/embeddinggemma-2-740m-litert-lm/resolve/main/embeddinggemma-2-740m.litertlm",
         slot = ModelStore.SEARCH)
     /** Chat models, in order of preference. */
-    val all = listOf(MEDGEMMA, GEMMA_E2B)
+    val all = listOf(MEDGEMMA, GEMMA_E2B, GEMMA3_1B)
     fun byId(id: String?): OfflineModel? = (all + EMBEDDER).firstOrNull { it.id == id }
 }
 
@@ -101,12 +109,14 @@ data class DeviceCapabilities(
         else -> DeviceTier.RECOMMENDED
     }
 
-    /** MedGemma where it is recommended; otherwise the lighter model if this phone can run it; else MedGemma's minimum. */
+    /** MedGemma where recommended; otherwise Gemma E2B; then MedGemma's minimum; then the 1B Lite model. */
     fun recommendedModel(): OfflineModel? = when {
         tierFor(OfflineModels.MEDGEMMA) == DeviceTier.RECOMMENDED -> OfflineModels.MEDGEMMA
         tierFor(OfflineModels.GEMMA_E2B) == DeviceTier.RECOMMENDED -> OfflineModels.GEMMA_E2B
         tierFor(OfflineModels.MEDGEMMA) != DeviceTier.UNSUPPORTED -> OfflineModels.MEDGEMMA
         tierFor(OfflineModels.GEMMA_E2B) != DeviceTier.UNSUPPORTED -> OfflineModels.GEMMA_E2B
+        // Phones with about 4–6 GB: the Lite model still gives them private, offline AI.
+        tierFor(OfflineModels.GEMMA3_1B) != DeviceTier.UNSUPPORTED -> OfflineModels.GEMMA3_1B
         else -> null
     }
 
