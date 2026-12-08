@@ -24,6 +24,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -112,9 +114,15 @@ fun IconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, siz
 @Composable
 fun StatCard(label: String, value: String?, icon: ImageVector, tint: Color, modifier: Modifier = Modifier) {
     NeuCard(modifier) {
-        IconBadge(icon, tint)
-        AnimatedCount(value, MediNestTheme.clinicalType.medicalValue, Modifier.padding(top = 10.dp), MediNestTheme.scheme.onSurface)
-        Text(label, style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        // Centred, as in the design: a solid coloured disc with a white glyph, the counted value, then the caption.
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(38.dp).shadow(8.dp, CircleShape, ambientColor = tint, spotColor = tint).background(tint, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+            AnimatedCount(value, MediNestTheme.clinicalType.medicalValue, Modifier.padding(top = 8.dp), MediNestTheme.scheme.onSurface)
+            Text(label, style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant, maxLines = 1)
+        }
     }
 }
 
@@ -127,8 +135,13 @@ fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
         modifier
             .shadow(16.dp, shape, ambientColor = c.heroEnd, spotColor = c.heroEnd)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(c.heroStart.copy(alpha = 0.92f), c.heroEnd.copy(alpha = 0.88f))))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.Transparent), endY = 260f))
+            .background(Brush.linearGradient(listOf(c.heroStart, c.heroEnd)))
+            // Two soft light discs in the corner, as on the design's hero cards.
+            .drawBehind {
+                drawCircle(Color.White.copy(alpha = 0.10f), radius = size.height * 0.95f, center = androidx.compose.ui.geometry.Offset(size.width * 1.02f, size.height * 1.15f))
+                drawCircle(Color.White.copy(alpha = 0.08f), radius = size.height * 0.55f, center = androidx.compose.ui.geometry.Offset(size.width * 0.86f, -size.height * 0.1f))
+            }
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Transparent), endY = 260f))
             .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.06f))), shape)
             .padding(20.dp),
         content = content,
