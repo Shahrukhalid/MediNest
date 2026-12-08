@@ -1200,7 +1200,7 @@
     <string name="ai_setup_title">Set up AI in one step</string>
     <string name="ai_setup_body">Choose where answers come from. Patient names, IDs and contact details are never sent.</string>
     <string name="ai_setup_device">On this phone (private)</string>
-    <string name="ai_setup_device_sub">Free, works offline. One-time download of 1–3 GB.</string>
+    <string name="ai_setup_device_sub">Free, private, works offline. One-time download from 0.6 GB (Lite) to 4.7 GB.</string>
     <string name="ai_setup_recommended">Recommended</string>
     <string name="ai_setup_key">Connect a key</string>
     <string name="ai_setup_key_sub">Gemini, OpenAI, Claude, OpenRouter or your clinic gateway</string>
@@ -1253,4 +1253,11 @@
     <string name="motion_off_title">Animations are off on this phone</string>
     <string name="motion_off_body">Android\'s "Remove animations" (or Animator duration scale 0) is on, so MediNest shows no motion. Turn it off to see the app\'s transitions and effects.</string>
     <string name="motion_off_open">Open accessibility settings</string>
+    <string name="ai_setup_free">Free AI key (about 2 minutes)</string>
+    <string name="ai_setup_free_sub">Create a free key with Google or OpenRouter, then paste it in MediNest. Free keys are for general questions; patient chats need on-device AI or a paid key, because free services may keep what is sent.</string>
+    <string name="ai_setup_free_gemini">Free Gemini key</string>
+    <string name="ai_setup_free_openrouter">Free OpenRouter key</string>
+    <string name="ai_setup_free_paste">I have a key: paste it</string>
+    <string name="byok_get_free_key">Get a free key</string>
+    <string name="byok_free_note">Free keys and free models are fine for general questions. For patient chats MediNest needs a paid model or on-device AI, because free services may keep or learn from what is sent.</string>
 </resources>

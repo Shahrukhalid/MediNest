@@ -46,7 +46,9 @@ class OfflineModelTest {
         assertEquals(OfflineModels.GEMMA_E2B, six.recommendedModel())
         assertEquals(OfflineModels.GEMMA_E2B, eight.recommendedModel())   // MedGemma would only be "minimum" here
         assertEquals(OfflineModels.MEDGEMMA, twelve.recommendedModel())
-        assertNull(caps(4.0).recommendedModel()); assertFalse(caps(4.0).anySupported)
+        assertEquals(OfflineModels.GEMMA3_1B, caps(4.0).recommendedModel())   // Lite model for ~4 GB phones
+        assertEquals(DeviceTier.RECOMMENDED, caps(4.0).tierFor(OfflineModels.GEMMA3_1B))
+        assertNull(caps(2.5).recommendedModel()); assertFalse(caps(2.5).anySupported)
         assertTrue(OfflineModels.MEDGEMMA.medical); assertFalse(OfflineModels.GEMMA_E2B.medical)
         OfflineModels.all.mapNotNull { it.presetUrl }.forEach { assertTrue(it.startsWith("https://")) }
     }

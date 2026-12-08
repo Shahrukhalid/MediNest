@@ -28,6 +28,11 @@ sealed class AiError(message: String) : Exception(message) {
     class Disabled : AiError("AI isn't set up yet. Open the AI assistant to set it up in one step.")
     class NotConfigured : AiError("The AI proxy address or access token is missing.")
     class ConsentRequired : AiError("Record the patient's consent to AI processing before sharing their data.")
+    /** Free cloud models may let the provider keep or train on what is sent, so they are refused for patient chats. */
+    class FreeModelNotForPatients : AiError(
+        "Free AI models can't be used with patient records, because free services may keep or learn from what is sent. " +
+            "Use on-device AI, or choose a paid model in MediNest Assist settings. Free models still work for general questions.",
+    )
     class RateLimited(val retryAfterSec: Int?) : AiError("The AI service is busy. Try again" + (retryAfterSec?.let { " in $it s" } ?: " shortly") + ".")
     class ModelUnavailable(val model: String) : AiError("Model $model is not available.")
     /** [detail] is the provider's own reason (for example "Missing scopes: api.model.read"), shown to help fix the key. */

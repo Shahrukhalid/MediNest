@@ -416,6 +416,18 @@ private fun AiSetupCard(openOffline: () -> Unit, openAiSettings: () -> Unit) {
             Text(stringResource(R.string.ai_setup_recommended), style = MediNestTheme.typography.labelSmall, color = white,
                 modifier = Modifier.background(white.copy(alpha = 0.2f), androidx.compose.foundation.shape.CircleShape).padding(horizontal = 8.dp, vertical = 4.dp))
         }
+        com.medinest.professional.core.designsystem.component.NeuCard(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            val uri = androidx.compose.ui.platform.LocalUriHandler.current
+            Text(stringResource(R.string.ai_setup_free), style = MediNestTheme.typography.titleSmall)
+            Text(stringResource(R.string.ai_setup_free_sub), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                com.medinest.professional.core.designsystem.component.MediNestButton(stringResource(R.string.ai_setup_free_gemini), { uri.openUri("https://aistudio.google.com/apikey") },
+                    kind = com.medinest.professional.core.designsystem.component.ButtonKind.Secondary)
+                com.medinest.professional.core.designsystem.component.MediNestButton(stringResource(R.string.ai_setup_free_openrouter), { uri.openUri("https://openrouter.ai/settings/keys") },
+                    kind = com.medinest.professional.core.designsystem.component.ButtonKind.Secondary)
+            }
+            androidx.compose.material3.TextButton(onClick = openAiSettings) { Text(stringResource(R.string.ai_setup_free_paste)) }
+        }
         com.medinest.professional.core.designsystem.component.NeuCard(Modifier.fillMaxWidth().padding(top = 10.dp), onClick = openAiSettings) {
             Text(stringResource(R.string.ai_setup_key), style = MediNestTheme.typography.titleSmall)
             Text(stringResource(R.string.ai_setup_key_sub), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
