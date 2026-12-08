@@ -365,7 +365,7 @@ private fun ReadOnly(c: EncounterContent) {
         c.fields().forEach { (k, v) ->
             if (v.isNotBlank()) {
                 Text(fieldLabel(k), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
-                Text(if (k == "followUpDate") LocalDate.parse(v).format(DAY) else v, style = MediNestTheme.clinicalType.document, modifier = Modifier.padding(bottom = MediNestTheme.spacing.sm))
+                Text(if (k == "followUpDate") runCatching { LocalDate.parse(v).format(DAY) }.getOrDefault(v) else v, style = MediNestTheme.clinicalType.document, modifier = Modifier.padding(bottom = MediNestTheme.spacing.sm))
             }
         }
     }
