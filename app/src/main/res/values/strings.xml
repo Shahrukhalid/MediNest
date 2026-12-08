@@ -835,7 +835,7 @@
     <string name="alert_feed_title">Feed overdue: %1$s</string>
     <string name="alert_feed_text">Last feed at %1$s</string>
     <string name="alert_dose_title">Medicine due: %1$s</string>
-    <string name="alert_dose_text">%1$s. Open MediNest to mark it given or skipped.</string>
+    <string name="alert_dose_text">%1$s. Mark it taken, snooze or skip.</string>
     <plurals name="alert_reports_text">
         <item quantity="one">%1$d new report or AI draft to review</item>
         <item quantity="other">%1$d new reports or AI drafts to review</item>
@@ -1283,4 +1283,24 @@
     <string name="qa_add_member">Add family member</string>
     <string name="qa_log_visit">Log a doctor visit</string>
     <string name="search_family_hint">Search family members</string>
+    <string name="dose_action_taken">Taken</string>
+    <string name="dose_action_snooze">Snooze</string>
+    <string name="dose_action_skip">Skip</string>
+    <string name="nav_health">Health</string>
+    <string name="health_title">Health trends</string>
+    <string name="health_empty_title">No one added yet</string>
+    <string name="health_empty_body">Add yourself or a family member to see their readings and medicines here.</string>
+    <string name="health_adherence_title">Medicines, last 30 days</string>
+    <string name="health_adherence_none">No scheduled medicines in this period.</string>
+    <string name="health_adherence_pct">%1$s%% taken on time</string>
+    <string name="health_adherence_detail">%1$d of %2$d doses taken · %3$d skipped · %4$d missed</string>
+    <string name="today_meds_title">Today\'s medicines: %1$d of %2$d done</string>
+    <string name="today_meds_skipped">Skipped</string>
+    <string name="today_meds_snoozed">Snoozed</string>
+    <string name="tab_doctor_visits">Doctor visits</string>
+    <string name="new_doctor_visit">Log a doctor visit</string>
+    <string name="no_doctor_visits">No doctor visits yet</string>
+    <string name="dash_recent_doctor_visits">Recent doctor visits</string>
+    <string name="setup_owner_dob">Your date of birth (optional)</string>
+    <string name="setup_owner_dob_hint">Adds you as the first family member, so you can track your own medicines and readings right away.</string>
 </resources>

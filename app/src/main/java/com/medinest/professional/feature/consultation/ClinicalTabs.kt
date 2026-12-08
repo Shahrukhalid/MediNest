@@ -49,12 +49,12 @@ fun ConsultationsTab(openEncounter: (String) -> Unit, vm: PatientClinicalViewMod
     val message by vm.message.collectAsStateWithLifecycle()
     LaunchedEffect(opened) { opened?.let { openEncounter(it); vm.consumeOpened() } }
 
-    if (vm.canStart) MediNestButton(stringResource(R.string.new_consultation), vm::startEncounter, Modifier.fillMaxWidth(), icon = Icons.Filled.Add)
+    if (vm.canStart) MediNestButton(stringResource(if (com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current) R.string.new_doctor_visit else R.string.new_consultation), vm::startEncounter, Modifier.fillMaxWidth(), icon = Icons.Filled.Add)
     message?.let { ErrorState(it) }
     when (val l = list) {
         LoadState.Loading -> SkeletonBlock()
         is LoadState.Error -> ErrorState(l.message)
-        is LoadState.Ready -> if (l.value.isEmpty()) EmptyState(stringResource(R.string.no_consultations), "")
+        is LoadState.Ready -> if (l.value.isEmpty()) EmptyState(stringResource(if (com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current) R.string.no_doctor_visits else R.string.no_consultations), "")
         else l.value.forEach { e ->
             NeuCard(Modifier.fillMaxWidth(), onClick = { openEncounter(e.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

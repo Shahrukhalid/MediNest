@@ -39,6 +39,8 @@ data class SetupForm(
     val role: StaffRole = StaffRole.DOCTOR,
     /** Personal and doctor setups may skip the sign-in password; a clinic always needs one. */
     val usePassword: Boolean = false,
+    /** Personal & family: the owner's date of birth (YYYY-MM-DD). When given, they are added as the first family member. */
+    val ownerBirthDate: String = "",
     /** Google account linked during setup (name and email filled from it; Drive backup ready). */
     val google: String? = null,
     val googleBusy: Boolean = false,
@@ -52,6 +54,7 @@ class SetupViewModel @Inject constructor(
     private val prefs: com.medinest.professional.core.data.preferences.UserPreferencesRepository,
     private val drive: com.medinest.professional.core.data.DriveBackupRepository,
     private val secrets: com.medinest.professional.core.data.SecretStore,
+    private val patients: com.medinest.professional.core.data.PatientRepository,
 ) : ViewModel() {
     private val _form = MutableStateFlow(SetupForm())
 
@@ -81,6 +84,10 @@ class SetupViewModel @Inject constructor(
             _form.update { it.copy(error = FormError("confirmPassword", "Passwords do not match")) }
             return
         }
+        val ownerDob = if (family && f.ownerBirthDate.isNotBlank()) {
+            runCatching { java.time.LocalDate.parse(f.ownerBirthDate.trim()) }.getOrNull()
+                ?: return _form.update { it.copy(error = FormError("ownerBirthDate", "Use YYYY-MM-DD")) }
+        } else null
         _form.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             runCatching {
@@ -105,6 +112,11 @@ class SetupViewModel @Inject constructor(
                         NewStaff(f.fullName, username, password, role, isAdministrator = true),
                     )
                 } catch (e: Exception) { if (passwordless) secrets.put(QuickSignIn.KEY, null); throw e }
+                // "Just me": the owner becomes the first family member, so medicines and reminders work straight away.
+                // A failure here never undoes the setup; they can add themselves from Family later.
+                if (ownerDob != null) runCatching {
+                    patients.register(com.medinest.professional.core.model.PatientDraft(fullName = f.fullName.trim(), dateOfBirth = ownerDob, phone = f.phone, email = f.email), confirmedNotDuplicate = true)
+                }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _form.update { it.copy(saving = false, error = e.toFormError()) }

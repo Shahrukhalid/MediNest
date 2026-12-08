@@ -109,7 +109,12 @@ fun MediNestAppShell(session: Session) {
     val topLevel = TopLevelDestination.entries.indexOfFirst { d -> current?.hierarchy?.any { it.route == d.route } == true }
     // Personal & family mode calls patients "Family".
     val tabs = TopLevelDestination.entries.map { d ->
-        val label = if (d == TopLevelDestination.PATIENTS && workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY) R.string.nav_family else d.label
+        val personal = workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY
+        val label = when {
+            d == TopLevelDestination.PATIENTS && workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY -> R.string.nav_family
+            d == TopLevelDestination.ANALYTICS && personal -> R.string.nav_health
+            else -> d.label
+        }
         com.medinest.professional.core.designsystem.component.TabItem(stringResource(label), d.icon)
     }
     val createActions = buildList {
@@ -118,6 +123,9 @@ fun MediNestAppShell(session: Session) {
         add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_book), Icons.Filled.DateRange) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.CALENDAR) })
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.medinest.professional.core.designsystem.theme.LocalPersonalMode provides (workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY),
+    ) {
     GradientBackground {
         Scaffold(
             containerColor = Color.Transparent,
@@ -216,7 +224,11 @@ fun MediNestAppShell(session: Session) {
                         openEmergency = { id -> nav.navigate("patient/$id/emergency") },
                     )
                 }
-                composable(TopLevelDestination.ANALYTICS.route) { ClinicAnalyticsScreen() }
+                composable(TopLevelDestination.ANALYTICS.route) {
+                    // Personal and family use: each member's health trends and medicines, not clinic statistics.
+                    if (workspace != com.medinest.professional.core.model.WorkspaceMode.FAMILY) ClinicAnalyticsScreen()
+                    else com.medinest.professional.feature.analytics.FamilyHealthScreen()
+                }
                 composable("patient/{patientId}/trends", arguments = listOf(navArgument("patientId") { type = NavType.StringType })) { PatientTrendsScreen() }
                 composable("patient/{patientId}/emergency", arguments = listOf(navArgument("patientId") { type = NavType.StringType })) { com.medinest.professional.feature.patients.EmergencyCardScreen() }
                 composable(TopLevelDestination.CALENDAR.route) {
@@ -328,6 +340,7 @@ fun MediNestAppShell(session: Session) {
         ) {
             com.medinest.professional.core.designsystem.component.SpeedDial(dialOpen, { assistOpen = false; dialOpen = !dialOpen }, createActions)
         }
+    }
     }
 }
 

@@ -1,5 +1,6 @@
 package com.medinest.professional.core.data
 
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -293,6 +294,21 @@ class ActivityRepository @Inject constructor(
         notes: String = "",
     ) {
         val s = requirePatient(patientId, Permission.PRESCRIBE, Permission.RECORD_VITALS)
+        writeDose(slot, patientId, outcome, source, notes, s.staffId)
+    }
+
+    /**
+     * Taken / Skip / Snooze pressed on a reminder notification. The app may be locked, so there is no session; the
+     * notification itself is the proof (it is private on the lock screen), and the entry is marked as caregiver-entered.
+     * Returns false when the dose was already recorded or the reminder no longer exists.
+     */
+    internal suspend fun recordFromAlert(reminderId: String, at: Long, outcome: DoseOutcome): Boolean {
+        val r = dao.reminder(reminderId) ?: return false
+        val slot = DoseSlot(r.id, r.patientMedicationId, "", Instant.ofEpochMilli(at), null, snoozeMinutes = r.snoozeMinutes)
+        return runCatching { writeDose(slot, r.patientId, outcome, EntrySource.CAREGIVER, "", ALERT_ACTOR) }.isSuccess
+    }
+
+    private suspend fun writeDose(slot: DoseSlot, patientId: String, outcome: DoseOutcome, source: EntrySource, notes: String, actorId: String) {
         val scheduledMs = slot.at.toEpochMilli()
         val existing = dao.findDose(slot.reminderId, scheduledMs)
         if (existing != null && DoseOutcome.parse(existing.outcome) != DoseOutcome.SNOOZED) {
@@ -311,7 +327,7 @@ class ActivityRepository @Inject constructor(
             scheduledAt = scheduledMs,
             outcome = outcome.name,
             recordedAt = clock.millis(),
-            recordedBy = s.staffId,
+            recordedBy = actorId,
             snoozedUntil = snoozedUntil?.toEpochMilli(),
             notes = cleanNotes,
             recordedSource = source.name,
@@ -331,7 +347,7 @@ class ActivityRepository @Inject constructor(
                 DoseOutcome.SKIPPED -> "DOSE_SKIPPED"
                 DoseOutcome.SNOOZED -> "DOSE_SNOOZED"
             }
-            audit.log(s.staffId, auditAction, "patient", patientId)
+            audit.log(actorId, auditAction, "patient", patientId)
         }
         if (tx != null) tx.run(write) else write()
         if (snoozedUntil != null) {
@@ -497,8 +513,14 @@ class ActivityRepository @Inject constructor(
         if (!isSnooze && outcome == DoseOutcome.SNOOZED) return
         val patient = patients.getById(r.patientId) ?: return
         val med = meds.activeMedications(r.patientId).firstOrNull { it.id == r.patientMedicationId } ?: return
-        notify(r.patientId, context.getString(R.string.alert_dose_title, patient.fullName), context.getString(R.string.alert_dose_text, med.medicineName), (r.id + at).hashCode())
+        val nid = (r.id + at).hashCode()
+        PatientAlerts.pendingDose = DoseAlert(r.id, at, nid)
+        try {
+            notify(r.patientId, context.getString(R.string.alert_dose_title, patient.fullName), context.getString(R.string.alert_dose_text, med.medicineName), nid)
+        } finally { PatientAlerts.pendingDose = null }
     }
+
+    internal companion object { const val ALERT_ACTOR = "notification" }
 }
 
 internal fun MedicationReminderEntity.toModel(medicineName: String) = MedicationReminder(
@@ -517,9 +539,21 @@ internal fun MedicationReminderEntity.toModel(medicineName: String) = Medication
     snoozeMinutes = snoozeMinutes,
 )
 
+internal data class DoseAlert(val reminderId: String, val at: Long, val notificationId: Int)
+
 /** Posts patient alerts. Names stay off the lock screen (private visibility with a generic public version). */
 internal object PatientAlerts {
     const val CHANNEL = "patient_alerts"
+
+    /** Set while a dose alert is being posted, so the notification gets Taken / Skip / Snooze buttons. */
+    @Volatile var pendingDose: DoseAlert? = null
+
+    private fun doseAction(ctx: Context, d: DoseAlert, outcome: DoseOutcome, label: Int): NotificationCompat.Action {
+        val i = Intent(ctx, DoseActionReceiver::class.java).setAction("com.medinest.DOSE_${outcome.name}")
+            .putExtra("id", d.reminderId).putExtra("at", d.at).putExtra("nid", d.notificationId).putExtra("outcome", outcome.name)
+        val pi = PendingIntent.getBroadcast(ctx, (d.notificationId * 31) + outcome.ordinal, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return NotificationCompat.Action.Builder(0, ctx.getString(label), pi).build()
+    }
 
     fun post(ctx: Context, patientId: String, title: String, text: String, id: Int) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
@@ -528,10 +562,16 @@ internal object PatientAlerts {
         val open = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java).putExtra(DeepLinks.EXTRA_PATIENT, patientId).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val public = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_launcher_foreground).setContentTitle(ctx.getString(R.string.alert_public)).build()
-        val n = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_launcher_foreground)
+        val b = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title).setContentText(text)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
-            .setContentIntent(open).setAutoCancel(true).setGroup("patient-$patientId").build()
+            .setContentIntent(open).setAutoCancel(true).setGroup("patient-$patientId")
+        pendingDose?.let { d ->
+            b.addAction(doseAction(ctx, d, DoseOutcome.TAKEN, R.string.dose_action_taken))
+            b.addAction(doseAction(ctx, d, DoseOutcome.SNOOZED, R.string.dose_action_snooze))
+            b.addAction(doseAction(ctx, d, DoseOutcome.SKIPPED, R.string.dose_action_skip))
+        }
+        val n = b.build()
         NotificationManagerCompat.from(ctx).notify(id, n)
     }
 }
@@ -568,5 +608,25 @@ class ActivityWatcherWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         repo.sweep { pid, t, x, n -> PatientAlerts.post(applicationContext, pid, t, x, n) }
         return Result.success()
+    }
+}
+
+/** Handles Taken / Skip / Snooze pressed on a medicine reminder, then clears the notification. */
+@dagger.hilt.android.AndroidEntryPoint
+class DoseActionReceiver : android.content.BroadcastReceiver() {
+    @javax.inject.Inject lateinit var repo: ActivityRepository
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra("id") ?: return
+        val at = intent.getLongExtra("at", 0)
+        val outcome = runCatching { DoseOutcome.valueOf(intent.getStringExtra("outcome").orEmpty()) }.getOrNull() ?: return
+        val nid = intent.getIntExtra("nid", 0)
+        val pending = goAsync()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                repo.recordFromAlert(id, at, outcome)
+                NotificationManagerCompat.from(context).cancel(nid)
+            } finally { pending.finish() }
+        }
     }
 }
