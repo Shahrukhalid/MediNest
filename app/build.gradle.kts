@@ -13,8 +13,8 @@ android {
         applicationId = "com.medinest.professional"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = "2.6.0"
+        versionCode = 21
+        versionName = "2.6.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         // MediNest Cloud (Firebase Auth + Firestore, Doha). The Web API key is a public project identifier, not a
@@ -64,7 +64,8 @@ android {
     // Google Play uses the App Bundle, which already delivers only the matching chip type.
     splits {
         abi {
-            isEnable = true
+            // Only when asked (-PabiSplits): AGP cannot build split APKs and an App Bundle in the same invocation.
+            isEnable = project.hasProperty("abiSplits")
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
             isUniversalApk = true
