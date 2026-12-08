@@ -337,8 +337,9 @@ fun AssistantScreen(
 private fun AssistantHeader(name: String?, working: Boolean, onDevice: Boolean?) {
     Column(
         Modifier.fillMaxWidth().clip(MediNestTheme.shapes.large)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.Background))
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(com.medinest.professional.core.designsystem.theme.BrandGradients.AiGlow.map { it.copy(alpha = 0.28f) }))
+            // The assistant's violet identity: deep indigo with a violet glow behind the orb.
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF3B2A8A), androidx.compose.ui.graphics.Color(0xFF16123A))))
+            .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF8B5CF6).copy(alpha = 0.45f), androidx.compose.ui.graphics.Color.Transparent)))
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
