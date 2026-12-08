@@ -12,9 +12,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 
 /**
- * Instrument Sans (SIL OFL, static instances 400–700 plus a condensed display cut, from the variable font) per the MediNest design system.
+ * Titles in Instrument Serif; text, labels and numbers in Instrument Sans (SIL OFL, static instances 400–700 plus a condensed display cut, from the variable font) per the MediNest design system.
  * Missing glyphs fall back to the system font. Medical values use tabular figures so columns align.
  */
+/** Instrument Serif (SIL OFL): the display face for titles, greetings and names; a single regular cut. */
+private val Display = FontFamily(Font(R.font.instrument_serif, FontWeight.Normal))
+
 private val Brand = FontFamily(
     // Instrument Sans (SIL OFL): a precise grotesk. Text weights at normal width; the display cut used for large
     // titles is a slightly condensed semibold, which gives headlines their tighter, more editorial shape.
@@ -32,13 +35,13 @@ private const val TABULAR = "tnum"
  * documents use Instrument Sans.
  */
 internal val MediNestTypography = Typography(
-    displayLarge = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 52.sp, lineHeight = 58.sp, letterSpacing = (-1).sp, fontFeatureSettings = TABULAR),
-    displayMedium = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 42.sp, lineHeight = 48.sp, letterSpacing = (-0.8).sp, fontFeatureSettings = TABULAR),
-    headlineLarge = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.4).sp),
-    displaySmall = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = (-0.5).sp),
-    headlineMedium = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.3).sp),
-    headlineSmall = TextStyle(fontFamily = Brand, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, lineHeight = 28.sp, letterSpacing = (-0.2).sp),
-    titleLarge = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.1).sp),
+    displayLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 60.sp, lineHeight = 64.sp, letterSpacing = (-0.6).sp, fontFeatureSettings = TABULAR),
+    displayMedium = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 50.sp, lineHeight = 54.sp, letterSpacing = (-0.5).sp, fontFeatureSettings = TABULAR),
+    headlineLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 38.sp, lineHeight = 42.sp, letterSpacing = (-0.3).sp),
+    displaySmall = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = (-0.4).sp),
+    headlineMedium = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-0.3).sp),
+    headlineSmall = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 28.sp, lineHeight = 32.sp, letterSpacing = (-0.2).sp),
+    titleLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.1).sp),
     titleMedium = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.1.sp),
     titleSmall = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
     bodyLarge = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
