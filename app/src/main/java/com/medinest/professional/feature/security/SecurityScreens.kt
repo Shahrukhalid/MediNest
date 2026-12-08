@@ -78,6 +78,7 @@ fun BackupScreen(vm: BackupViewModel = hiltViewModel()) {
                 }, enabled = ui.busy == null, modifier = Modifier.padding(top = sp.sm))
             }
             RestorePanel(vm, ui)
+            GoogleDrivePanel(allowBackup = true)
             NeuCard(Modifier.fillMaxWidth()) {
                 SectionHeading(stringResource(R.string.export_title))
                 Text(stringResource(R.string.export_explain), style = MediNestTheme.typography.bodySmall)
