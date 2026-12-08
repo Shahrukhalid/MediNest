@@ -1272,7 +1272,7 @@
     <string name="emergency_donor_yes">Organ donor</string>
     <string name="emergency_donor_no">Not an organ donor</string>
     <string name="emergency_language">Speaks %1$s</string>
-    <string name="emergency_contact">Emergency contact</string>
+    <string name="emergency_card_contact">Emergency contact</string>
     <string name="emergency_call">Call %1$s</string>
     <string name="emergency_qr_title">Scan for this summary</string>
     <string name="emergency_qr_body">Any phone camera can read it, no internet or app needed.</string>
