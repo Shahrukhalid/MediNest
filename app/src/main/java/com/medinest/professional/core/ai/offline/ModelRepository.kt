@@ -81,7 +81,7 @@ class ModelRepository @Inject constructor(
                 else ModelState.Downloading(w.progress.getLong("done", 0), w.progress.getLong("total", -1).takeIf { it > 0 })
             }
             w != null && (w.state == WorkInfo.State.ENQUEUED || w.state == WorkInfo.State.BLOCKED) -> ModelState.Downloading(store.partFile.length(), null)
-            store.installed() != null -> ModelState.Installed(store.installed()!!)
+            store.installed() != null -> ModelState.Installed(checkNotNull(store.installed()))
             w != null && w.state == WorkInfo.State.FAILED -> ModelState.Failed(w.outputData.getString("error") ?: "Download failed")
             else -> ModelState.NotInstalled
         }
