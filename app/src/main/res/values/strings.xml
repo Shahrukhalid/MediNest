@@ -596,8 +596,14 @@
     <string name="about_section">About</string>
     <string name="nexonic_made_by">Designed and developed by</string>
     <string name="nexonic_name">Nexonic Technologies</string>
-    <string name="nexonic_about">An Islamabad-based software studio building websites, AI automation and free, open-source apps for everyday work.</string>
-    <string name="nexonic_visit">Visit nexonictechnologies.com</string>
+    <string name="nexonic_about">A software company building websites, AI automation and free, open-source apps, including MediNest and Nexonic Download Manager. We design, build and support products that make everyday work simpler.</string>
+    <string name="nexonic_visit">nexonictechnologies.com</string>
+    <string name="nexonic_send_message">Send us a message</string>
+    <string name="nexonic_message">Your message</string>
+    <string name="nexonic_message_hint">Send opens your email app with the message ready. We reply to the address you send from.</string>
+    <string name="nexonic_send">Send</string>
+    <string name="ndm_downloading">Finding the latest version…</string>
+    <string name="ndm_download_started">Downloading. Tap the notification when it finishes to install.</string>
     <string name="nexonic_contact">Contact &amp; queries</string>
     <string name="nexonic_email_us">Email us</string>
     <string name="nexonic_copyright">© Nexonic Technologies. All rights reserved.</string>
