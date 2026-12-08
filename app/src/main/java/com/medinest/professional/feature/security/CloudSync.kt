@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -69,6 +70,31 @@ class CloudViewModel @Inject constructor(
     }
 
     fun signIn(email: String, pw: String) = run("Signing in…") { repo.signIn(email, pw) }
+
+    /**
+     * "Continue with Google": Google's account sheet (Credential Manager) returns an ID token for the chosen account;
+     * MediNest Cloud signs in with it, creating the cloud account the first time.
+     */
+    fun signInWithGoogle(activity: android.app.Activity) = run("Signing in with Google…") {
+        val option = com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+            .Builder(com.medinest.professional.BuildConfig.CLOUD_WEB_CLIENT_ID).build()
+        val request = androidx.credentials.GetCredentialRequest.Builder().addCredentialOption(option).build()
+        val result = try {
+            androidx.credentials.CredentialManager.create(activity).getCredential(activity, request)
+        } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
+            throw com.medinest.professional.core.cloud.CloudException("Google sign-in was cancelled.")
+        } catch (e: androidx.credentials.exceptions.NoCredentialException) {
+            throw com.medinest.professional.core.cloud.CloudException("No Google account on this phone. Add one in Android Settings → Accounts, or use email and password.")
+        } catch (e: androidx.credentials.exceptions.GetCredentialException) {
+            throw com.medinest.professional.core.cloud.CloudException("Google sign-in failed: ${e.message ?: e.type}")
+        }
+        val c = result.credential
+        if (c !is androidx.credentials.CustomCredential || c.type != com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+            throw com.medinest.professional.core.cloud.CloudException("Google returned an unexpected sign-in type.")
+        }
+        val token = com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(c.data).idToken
+        repo.signInWithGoogle(token)
+    }
     fun signUp(email: String, pw: String) = run("Creating your account…") { repo.signUp(email, pw); _ui.update { it.copy(info = "Account created") } }
     fun reset(email: String) = run("Sending reset email…") { repo.resetPassword(email); _ui.update { it.copy(info = "Password reset email sent to $email") } }
     fun signOut() { repo.signOut(); _ui.value = CloudUi(info = "Signed out of MediNest Cloud on this phone") }
@@ -120,6 +146,12 @@ fun CloudPanel(newPhone: Boolean, vm: CloudViewModel = hiltViewModel()) {
             when {
                 !st.configured -> StatusChip(stringResource(R.string.cloud_not_configured), ClinicalStatus.FollowUp)
                 st.email == null -> {
+                    val activity = androidx.compose.ui.platform.LocalContext.current.findFragmentActivity()
+                    MediNestButton(
+                        stringResource(R.string.cloud_google), { activity?.let(vm::signInWithGoogle) }, Modifier.fillMaxWidth(),
+                        kind = ButtonKind.Secondary, enabled = idle && activity != null, icon = androidx.compose.material.icons.Icons.Filled.AccountCircle,
+                    )
+                    Text(stringResource(R.string.cloud_or_email), style = MediNestTheme.typography.labelSmall, color = MediNestTheme.scheme.onSurfaceVariant)
                     FormField(stringResource(R.string.field_email), email, { email = it }, keyboardType = KeyboardType.Email)
                     PasswordField(stringResource(R.string.cloud_account_password), pw, { pw = it })
                     MediNestButton(stringResource(R.string.cloud_sign_in), { vm.signIn(email, pw) }, Modifier.fillMaxWidth(), enabled = idle && email.isNotBlank() && pw.isNotEmpty())

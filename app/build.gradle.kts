@@ -13,13 +13,15 @@ android {
         applicationId = "com.medinest.professional"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "2.0.0"
+        versionCode = 12
+        versionName = "2.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         // MediNest Cloud (Firebase Auth + Firestore, Doha). The Web API key is a public project identifier, not a
         // secret: access is enforced by Firestore security rules per signed-in account.
         buildConfigField("String", "CLOUD_PROJECT_ID", "\"medinest-nexonic\"")
+        // Web OAuth client created by Firebase for "Sign in with Google" (public identifier).
+        buildConfigField("String", "CLOUD_WEB_CLIENT_ID", "\"136736986954-4rnq5mtbhq67m8qabhkpfgj2a3qk286s.apps.googleusercontent.com\"")
         buildConfigField("String", "CLOUD_API_KEY", "\"${(project.findProperty("medinestCloudApiKey") as String?) ?: ""}\"")
     }
 
@@ -100,6 +102,9 @@ dependencies {
     implementation(libs.tink.android)
     implementation(libs.zip4j)
     implementation(libs.play.services.auth)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play)
+    implementation(libs.googleid)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
