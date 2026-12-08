@@ -82,7 +82,7 @@ class UserPreferencesRepository @Inject constructor(
 
     private companion object {
         val THEME_KEY = stringPreferencesKey("theme_mode")
-        val ACCENT_KEY = stringPreferencesKey("accent_theme")
+        val ACCENT_KEY = stringPreferencesKey("accent_theme_v2")
         val ONBOARDING_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("onboarding_seen")
         val WORKSPACE_KEY = stringPreferencesKey("workspace_mode")
         val DRIVE_EMAIL_KEY = stringPreferencesKey("drive_account_email")

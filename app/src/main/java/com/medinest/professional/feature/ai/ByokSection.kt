@@ -16,6 +16,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +70,8 @@ data class ByokUi(
     val lastCheck: com.medinest.professional.core.ai.LastCheck? = null,
     val busy: Boolean = false,
     val error: String? = null,
+    /** Bumped after a key is accepted and stored, so the screen clears the field only on success. */
+    val savedCount: Int = 0,
 )
 
 @HiltViewModel
@@ -110,7 +113,21 @@ class ByokViewModel @Inject constructor(
     }
 
     fun select(id: String) = run { repo.setActiveProvider(id); reload() }
-    fun saveKey(key: String) = run { val c = repo.saveKey(key, p); _ui.update { it.copy(check = c) }; reload() }
+    /**
+     * Checks and stores the key, then makes the provider usable in one step: if no model is chosen yet a sensible
+     * default is picked from the provider's live list, and the provider becomes the active one.
+     */
+    fun saveKey(key: String) = run {
+        val c = repo.saveKey(key, p)
+        if (!c.ok) { _ui.update { it.copy(check = c, error = c.message) }; return@run }
+        if (repo.selectedModels(p).isEmpty()) {
+            val pick = runCatching { defaultModel(p, repo.models(false, p)) }.getOrNull()
+            if (pick != null) repo.selectModels(listOf(pick), p)
+        }
+        if (repo.selectedModels(p).isNotEmpty()) repo.setActiveProvider(p)
+        _ui.update { it.copy(check = c, savedCount = it.savedCount + 1) }
+        reload()
+    }
     fun useThis() = run { repo.setActiveProvider(p); reload() }
     fun saveEndpoint(url: String) = run { repo.saveEndpoint(url); reload() }
     fun validate() = run { val c = repo.validate(p); _ui.update { it.copy(check = c) }; reload() }
@@ -170,7 +187,9 @@ fun ByokProviderScreen(vm: ByokViewModel = hiltViewModel()) {
                             style = MediNestTheme.typography.labelSmall, color = if (lc.ok) MediNestTheme.colors.success else MediNestTheme.scheme.error)
                     }
                     PasswordField(stringResource(if (ui.maskedKey.isEmpty()) R.string.byok_key_generic else R.string.byok_replace_key), key, { key = it })
-                    MediNestButton(stringResource(R.string.byok_save_key), { vm.saveKey(key); key = "" }, enabled = key.isNotBlank() && !ui.busy)
+                    LaunchedEffect(ui.savedCount) { if (ui.savedCount > 0) key = "" }
+                    MediNestButton(if (ui.busy) stringResource(R.string.byok_checking) else stringResource(R.string.byok_save_key), { vm.saveKey(key) }, enabled = key.isNotBlank() && !ui.busy)
+                    if (ui.check?.ok == true) StatusChip(ui.check!!.message, ClinicalStatus.Healthy)
                     ui.check?.let { c -> c.usage.forEach { (k, v) -> Text("$k: $v", style = MediNestTheme.typography.labelSmall) } }
                 }
             }
@@ -210,6 +229,21 @@ fun ByokProviderScreen(vm: ByokViewModel = hiltViewModel()) {
             }
         }
     }
+}
+
+/** A reliable, inexpensive chat model to start with; the user can change it under Models. */
+internal fun defaultModel(provider: String, models: List<AiModelInfo>): String? {
+    if (models.isEmpty()) return null
+    val prefs = when (provider) {
+        AiProviders.OPENROUTER -> listOf("google/gemini-2.5-flash", "openai/gpt-4o-mini", "meta-llama/llama-3.3-70b-instruct:free")
+        AiProviders.GEMINI -> listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
+        AiProviders.OPENAI -> listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o")
+        AiProviders.ANTHROPIC -> listOf("claude-haiku", "claude-3-5-haiku", "claude-sonnet")
+        else -> emptyList()
+    }
+    prefs.forEach { want -> models.firstOrNull { it.id.removePrefix("models/") == want }?.let { return it.id } }
+    prefs.forEach { want -> models.firstOrNull { it.id.contains(want) }?.let { return it.id } }
+    return (models.firstOrNull { it.free == true } ?: models.first()).id
 }
 
 internal val PROVIDERS = listOf(

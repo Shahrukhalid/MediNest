@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
 import com.medinest.professional.core.designsystem.component.GlassAlertDialog
 import com.medinest.professional.core.designsystem.component.FilterChip
 import androidx.compose.material3.Text
@@ -125,10 +126,13 @@ fun CalendarScreen(openAppointment: (String) -> Unit, newAppointment: (LocalDate
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33 && vm.canManage) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.nav_calendar), style = MediNestTheme.clinicalType.pageTitle, modifier = Modifier.weight(1f))
-            if (vm.canManage) MediNestButton(stringResource(R.string.book), { newAppointment(st.anchor) }, icon = Icons.Filled.Add)
-        }
+        val todayDate = java.time.ZonedDateTime.now(zone).toLocalDate()
+        com.medinest.professional.core.designsystem.component.PageHero(
+            stringResource(R.string.nav_calendar), Icons.Filled.DateRange,
+            subtitle = todayDate.format(DAY_TITLE), tone = com.medinest.professional.core.designsystem.component.HeroTones.Ocean,
+            trailing = if (vm.canManage) { { com.medinest.professional.core.designsystem.component.HeroButton(stringResource(R.string.book), { newAppointment(st.anchor) }, Icons.Filled.Add) } } else null,
+        )
+        com.medinest.professional.core.designsystem.component.DateStrip(st.anchor, todayDate, { vm.openDay(it) })
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(sp.xs)) {
             CalendarView.entries.forEach { v ->
                 FilterChip(st.view == v, { vm.setView(v) }, {

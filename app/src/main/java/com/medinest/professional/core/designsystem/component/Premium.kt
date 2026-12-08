@@ -62,7 +62,7 @@ fun GlassTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
     val scroll = rememberScrollState()
     val bounds = remember { mutableStateMapOf<Int, Pair<Dp, Dp>>() }
     val target = bounds[selected]
-    val spec = if (reduced) tween<Dp>(0) else tween(220, easing = FastOutSlowInEasing)
+    val spec: androidx.compose.animation.core.AnimationSpec<Dp> = if (reduced) tween(0) else androidx.compose.animation.core.spring(0.78f, androidx.compose.animation.core.Spring.StiffnessMediumLow)
     val x by animateDpAsState(target?.first ?: 0.dp, spec, label = "tabX")
     val w by animateDpAsState(target?.second ?: 0.dp, spec, label = "tabW")
     LaunchedEffect(selected, target) {

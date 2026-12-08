@@ -125,7 +125,7 @@ fun DailyReportScreen(vm: DailyReportViewModel = hiltViewModel()) {
     val ctx = LocalContext.current
     val sp = MediNestTheme.spacing
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
-        Text(stringResource(if (vm.patientId != null) R.string.daily_report_patient else R.string.daily_report_clinic), style = MediNestTheme.clinicalType.pageTitle)
+        com.medinest.professional.core.designsystem.component.PageHero(stringResource(if (vm.patientId != null) R.string.daily_report_patient else R.string.daily_report_clinic), Icons.Filled.DateRange, subtitle = stringResource(R.string.reports_hero_sub), tone = com.medinest.professional.core.designsystem.component.HeroTones.Teal)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.shift(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous_day)) }
             val reduced = MediNestTheme.reducedMotion

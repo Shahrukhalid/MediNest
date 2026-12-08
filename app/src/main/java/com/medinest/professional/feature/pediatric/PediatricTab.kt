@@ -1,5 +1,7 @@
 package com.medinest.professional.feature.pediatric
 
+import androidx.compose.material.icons.filled.Face
+
 import com.medinest.professional.core.designsystem.component.DateTimeField
 import com.medinest.professional.core.designsystem.component.DateField
 import com.medinest.professional.core.designsystem.component.TimeField
@@ -128,7 +130,12 @@ private fun EntryDialog(title: String, onDismiss: () -> Unit, submit: suspend ()
 @Composable
 fun PediatricTab(patient: Patient, vm: PediatricViewModel = hiltViewModel()) {
     var section by rememberSaveable { mutableStateOf(Section.GROWTH) }
-    Chips(Section.entries, section, { stringResource(it.label) }) { section = it }
+    com.medinest.professional.core.designsystem.component.PageHero(
+        stringResource(R.string.tab_pediatrics), androidx.compose.material.icons.Icons.Filled.Face,
+        subtitle = com.medinest.professional.core.model.PatientAge.describe(patient.dateOfBirth, LocalDate.now()) + " · " + stringResource(R.string.peds_hero_sub),
+        tone = com.medinest.professional.core.designsystem.component.HeroTones.Sunrise,
+    )
+    com.medinest.professional.core.designsystem.component.GlassTabs(Section.entries.map { stringResource(it.label) }, section.ordinal, { section = Section.entries[it] })
     when (section) {
         Section.GROWTH -> GrowthSection(patient, vm)
         Section.FEEDING -> FeedingSection(vm)
