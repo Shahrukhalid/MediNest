@@ -123,7 +123,9 @@ class ActivityRepository @Inject constructor(
         if (!s.has(Permission.VIEW_CLINICAL_NOTES) && !s.has(Permission.RECORD_VITALS)) return@flow emit(emptyList())
         val q = PatientQueries.list(s.clinicId, restrictedStaffId(s), null, null, null, null, null, null, null, "NEWEST")
         emitAll(patients.observeList(q).flatMapLatest { list ->
-            val names = list.take(50).associate { it.patient.id to it.patient.fullName }
+            // FEED has 18 UNION branches binding every id: 40 ids = 720 parameters, safely under SQLite's 999 limit
+            // on older Android even if more branches are added.
+            val names = list.take(40).associate { it.patient.id to it.patient.fullName }
             if (names.isEmpty()) flow { emit(emptyList()) }
             else dao.observeFeed(names.keys.toList(), limit).map { rows -> rows.mapNotNull { it.toItem(s, names[it.patientId]) } }
         })
@@ -453,9 +455,11 @@ class ActivityRepository @Inject constructor(
             }
             val scheduledFeeds = ReminderSchedule.parse(p.feedingReminderTimes.orEmpty())
             if (scheduledFeeds.isNotEmpty()) {
-                val localNow = now.atZone(zone()).toLocalTime()
-                val match = scheduledFeeds.firstOrNull { kotlin.math.abs(java.time.Duration.between(it, localNow).toMinutes()) <= 10 }
+                val due = ReminderSchedule.dueOccurrence(scheduledFeeds, now.atZone(zone()))
+                val sent = context.getSharedPreferences("feed_schedule_alerts", android.content.Context.MODE_PRIVATE)
+                val match = due?.takeIf { it != sent.getString(p.patientId, null) }?.let { java.time.LocalTime.parse(it.substringAfter('T')) }
                 if (match != null) {
+                    sent.edit().putString(p.patientId, due).apply()
                     notify(
                         p.patientId,
                         context.getString(R.string.alert_feed_scheduled_title, patient.fullName),

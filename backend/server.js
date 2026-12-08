@@ -3,7 +3,7 @@
 // Request and response bodies are never logged.
 
 const http = require('http');
-const { Readable } = require('stream');
+const { Readable, pipeline } = require('stream');
 const { list, filterModels, buildUpstream, createRateLimiter, authorized, parseClients, createDailyQuota, auditLine } = require('./lib');
 const fs = require('fs');
 
@@ -61,7 +61,8 @@ const upstreamHeaders = () => ({
 });
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
+  let url;
+  try { url = new URL(req.url, 'http://localhost'); } catch { return send(res, 400, { error: 'Bad request' }); }
   if (req.method === 'GET' && url.pathname === '/health') return send(res, 200, { ok: true });
 
   const client = authorized(req.headers.authorization, config.clients);
@@ -82,7 +83,6 @@ const server = http.createServer(async (req, res) => {
       const built = buildUpstream(await readJson(req), { allowed: config.allowedModels });
       if (built.error) { audit({ client: client.name, method: 'POST', path: '/v1/chat', status: built.status }); return send(res, built.status, { error: built.error }); }
       if (!quota(client.name).ok) { audit({ client: client.name, method: 'POST', path: '/v1/chat', status: 429, model: built.body.model }); return send(res, 429, { error: 'Daily request limit reached for this device' }); }
-      audit({ client: client.name, method: 'POST', path: '/v1/chat', status: 200, model: built.body.model });
       const controller = new AbortController();
       res.on('close', () => controller.abort()); // app cancelled: stop the upstream request too
       const r = await fetch(`${OPENROUTER}/chat/completions`, {
@@ -90,10 +90,15 @@ const server = http.createServer(async (req, res) => {
       });
       if (!r.ok || !r.body) {
         const retry = r.headers.get('retry-after');
-        return send(res, r.status === 429 ? 429 : r.status === 404 ? 404 : 502, { error: `Upstream error ${r.status}` }, retry ? { 'Retry-After': retry } : {});
+        const status = r.status === 429 ? 429 : r.status === 404 ? 404 : 502;
+        audit({ client: client.name, method: 'POST', path: '/v1/chat', status, model: built.body.model });
+        return send(res, status, { error: `Upstream error ${r.status}` }, retry ? { 'Retry-After': retry } : {});
       }
+      // Audited with the real outcome: only once the upstream model has accepted the request.
+      audit({ client: client.name, method: 'POST', path: '/v1/chat', status: 200, model: built.body.model });
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-      Readable.fromWeb(r.body).on('error', () => res.end()).pipe(res);
+      // pipeline tears down both ends if either side fails or the app disconnects.
+      pipeline(Readable.fromWeb(r.body), res, () => {});
       return undefined;
     }
     return send(res, 404, { error: 'Not found' });

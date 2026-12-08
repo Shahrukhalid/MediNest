@@ -34,7 +34,7 @@ class OnDeviceProviderTest {
             return flowOf("Normal ", "", "range.")
         }
         override fun loadedPath() = loaded
-        override fun unload() { loaded = null }
+        override suspend fun unload() { loaded = null }
     }
 
     private fun caps(ramGb: Double, thermal: Int? = null) =
