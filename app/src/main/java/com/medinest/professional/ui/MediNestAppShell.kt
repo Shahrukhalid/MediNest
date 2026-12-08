@@ -113,8 +113,8 @@ fun MediNestAppShell(session: Session) {
         com.medinest.professional.core.designsystem.component.TabItem(stringResource(label), d.icon)
     }
     val createActions = buildList {
-        if (session.has(Permission.EDIT_PATIENT_DEMOGRAPHICS)) add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_new_patient), Icons.Filled.Person) { dialOpen = false; nav.navigate(PATIENT_NEW) })
-        add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_new_consult), Icons.Filled.Edit) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.PATIENTS) })
+        if (session.has(Permission.EDIT_PATIENT_DEMOGRAPHICS)) add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(if (workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY) R.string.qa_add_member else R.string.dial_new_patient), Icons.Filled.Person) { dialOpen = false; nav.navigate(PATIENT_NEW) })
+        add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(if (workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY) R.string.qa_log_visit else R.string.dial_new_consult), Icons.Filled.Edit) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.PATIENTS) })
         add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_book), Icons.Filled.DateRange) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.CALENDAR) })
     }
 
@@ -167,6 +167,7 @@ fun MediNestAppShell(session: Session) {
                             openClinicReport = { nav.navigate("report/daily") },
                             openNearby = { nav.navigate("nearby") },
                             showClinicQueue = workspace == com.medinest.professional.core.model.WorkspaceMode.CLINIC,
+                            family = workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY,
                             openClinicQueue = { nav.navigate("clinic-queue") },
                             doctorName = session.displayName,
                         ),
@@ -211,10 +212,12 @@ fun MediNestAppShell(session: Session) {
                         openTrends = { id -> nav.navigate("patient/$id/trends") },
                         openAssistant = { id -> nav.navigate("assistant?patientId=$id") },
                         openDailyReport = { id -> nav.navigate("report/daily?patientId=$id") },
+                        openEmergency = { id -> nav.navigate("patient/$id/emergency") },
                     )
                 }
                 composable(TopLevelDestination.ANALYTICS.route) { ClinicAnalyticsScreen() }
                 composable("patient/{patientId}/trends", arguments = listOf(navArgument("patientId") { type = NavType.StringType })) { PatientTrendsScreen() }
+                composable("patient/{patientId}/emergency", arguments = listOf(navArgument("patientId") { type = NavType.StringType })) { com.medinest.professional.feature.patients.EmergencyCardScreen() }
                 composable(TopLevelDestination.CALENDAR.route) {
                     CalendarScreen(
                         openAppointment = { id -> nav.navigate("appointment/$id") },
