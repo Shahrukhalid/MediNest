@@ -89,6 +89,8 @@ class CloudSyncRepository @Inject constructor(
         save(client.signUp(email, password))
     }
 
+    suspend fun signInWithGoogle(googleIdToken: String) = withContext(Dispatchers.IO) { save(client.signInWithGoogle(googleIdToken)) }
+
     suspend fun resetPassword(email: String) = withContext(Dispatchers.IO) { client.sendPasswordReset(email) }
 
     /** Signs out on this phone only; the cloud copy stays. Automatic sync is turned off. */

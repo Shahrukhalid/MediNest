@@ -62,6 +62,26 @@ class CloudClient internal constructor(
 
     fun signIn(email: String, password: String): CloudSession = authCall("accounts:signInWithPassword", email, password)
 
+    /** Signs in, or creates the account on first use, with a Google ID token from Credential Manager. */
+    fun signInWithGoogle(googleIdToken: String): CloudSession {
+        requireConfigured()
+        val url = authApi.newBuilder().addPathSegments("accounts:signInWithIdp").addQueryParameter("key", apiKey).build()
+        val body = JSONObject()
+            .put("postBody", "id_token=" + java.net.URLEncoder.encode(googleIdToken, "UTF-8") + "&providerId=google.com")
+            .put("requestUri", "http://localhost")
+            .put("returnSecureToken", true)
+            .put("returnIdpCredential", true)
+        val r = post(url, body)
+        if (r.optBoolean("needConfirmation")) throw CloudException("This email already has a MediNest Cloud password account. Sign in with email and password.")
+        return CloudSession(
+            uid = r.getString("localId"),
+            email = r.optString("email"),
+            idToken = r.getString("idToken"),
+            refreshToken = r.getString("refreshToken"),
+            expiresAt = System.currentTimeMillis() + r.optString("expiresIn", "3600").toLong() * 1000 - 60_000,
+        )
+    }
+
     fun sendPasswordReset(email: String) {
         val body = JSONObject().put("requestType", "PASSWORD_RESET").put("email", email.trim())
         post(authApi.newBuilder().addPathSegments("accounts:sendOobCode").addQueryParameter("key", apiKey).build(), body)

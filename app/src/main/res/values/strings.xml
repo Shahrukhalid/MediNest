@@ -1238,4 +1238,6 @@
     <string name="cloud_auto_hint">Uploads an encrypted copy when you leave the app (at most every 15 minutes). The encryption password is kept on this phone only, locked with the device key.</string>
     <string name="cloud_sync_now">Sync now</string>
     <string name="cloud_e2e_note">End-to-end encrypted. If you forget the encryption password, the cloud copy cannot be recovered by anyone, including us.</string>
+    <string name="cloud_google">Continue with Google</string>
+    <string name="cloud_or_email">or use email and password</string>
 </resources>
