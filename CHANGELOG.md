@@ -39,7 +39,7 @@ First complete release candidate. It covers all 13 phases of the specification.
 - Phase C hardening: rehab sessions and chronic metrics must reference the same patient's active plan or target; no re-approval of targets or rehab plans; discharge requires a summary and discharged visits are locked; archived patients stay read-only for referrals and rehab exercises.
 - Exported Room schemas (v18, v19, v22) are now tracked.
 
-## Unreleased
+## 1.7.0
 - Redesign, part 4: statistic cards are centred with a solid coloured icon disc and count up; hero cards use the full teal gradient with soft light discs; the AI assistant header takes the violet assistant identity.
 - Redesign, part 3: the AI assistant replaces the "AI is turned off" dead end with a one-step setup card: run a private model on this phone (recommended), or connect a key (Gemini, OpenAI, Claude, OpenRouter or the clinic gateway). The card disappears once the chosen provider is ready.
 - Redesign, part 2: first launch offers three ways to start, shown as animated cards: Clinic or hospital, Doctor (independent), and Personal & family. Family mode names the Patients tab "Family", hides the clinic queue, staff and billing, and uses family wording during setup. Switch any time in Settings > Workspace.
