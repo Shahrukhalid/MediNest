@@ -39,7 +39,7 @@ First complete release candidate. It covers all 13 phases of the specification.
 - Phase C hardening: rehab sessions and chronic metrics must reference the same patient's active plan or target; no re-approval of targets or rehab plans; discharge requires a summary and discharged visits are locked; archived patients stay read-only for referrals and rehab exercises.
 - Exported Room schemas (v18, v19, v22) are now tracked.
 
-## Unreleased
+## 1.6.0
 - Optional Google Drive backup and restore (Settings > Backup, and on the first-launch screen): uses Google's AuthorizationClient with the `drive.appdata` scope only, uploads the same password-encrypted backup as a local backup, keeps the newest 5, and never stores the access token. Can be skipped entirely.
 - About page: contact and queries go to info@nexonictechnologies.com; the privacy notice lists the same address and explains the Drive backup.
 
