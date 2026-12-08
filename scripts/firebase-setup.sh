@@ -27,10 +27,16 @@ echo "APP=$APP"
 curl -s -X POST "${H[@]}" "$FB/androidApps/$APP/sha" -d "{\"shaHash\":\"$SHA\",\"certType\":\"SHA_1\"}" | head -c 200; echo
 
 echo "== Firestore in Doha (me-central1)"
-gcloud firestore databases create --location=me-central1 --type=firestore-native 2>&1 | tail -2
+gcloud firestore databases list 2>&1 | grep -E "locationId" || gcloud firestore databases create --location=me-central1 --type=firestore-native 2>&1 | tail -2
+
+echo "== Firestore security rules (each account sees only its own data)"
+RULES=$(curl -s https://raw.githubusercontent.com/nexonic-technologies/MediNest/feat/cloud-accounts/firestore.rules | python3 -c "import sys,json;print(json.dumps(sys.stdin.read()))")
+RS=$(curl -s -X POST "${H[@]}" "https://firebaserules.googleapis.com/v1/projects/$P/rulesets" -d "{\"source\":{\"files\":[{\"name\":\"firestore.rules\",\"content\":$RULES}]}}" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('name') or d)")
+echo "ruleset: $RS"
+curl -s -X POST "${H[@]}" "https://firebaserules.googleapis.com/v1/projects/$P/releases" -d "{\"name\":\"projects/$P/releases/cloud.firestore\",\"rulesetName\":\"$RS\"}" | head -c 200; echo
+curl -s -X PATCH "${H[@]}" "https://firebaserules.googleapis.com/v1/projects/$P/releases/cloud.firestore" -d "{\"release\":{\"name\":\"projects/$P/releases/cloud.firestore\",\"rulesetName\":\"$RS\"}}" | head -c 200; echo
 
 echo "== Auth: initialise, enable email/password"
-curl -s -X POST "${H[@]}" "https://identitytoolkit.googleapis.com/v2/projects/$P/identityPlatform:initializeAuth" -d '{}' | head -c 300; echo
 curl -s -X PATCH "${H[@]}" "https://identitytoolkit.googleapis.com/admin/v2/projects/$P/config?updateMask=signIn.email.enabled,signIn.email.passwordRequired" \
   -d '{"signIn":{"email":{"enabled":true,"passwordRequired":true}}}' | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('signIn',d))"
 
