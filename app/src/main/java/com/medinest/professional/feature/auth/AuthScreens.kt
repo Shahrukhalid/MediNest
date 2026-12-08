@@ -80,6 +80,8 @@ private fun WorkspaceChooser(onPick: (WorkspaceMode) -> Unit) {
     bui.error?.let { FormMessage(it) }
     com.medinest.professional.feature.security.RestorePanel(backupVm, bui)
     com.medinest.professional.feature.security.RestartDialog(backupVm, bui)
+    // Optional: people who backed up to Google Drive on another phone can restore here; everyone else just skips it.
+    com.medinest.professional.feature.security.GoogleDrivePanel(allowBackup = false)
 }
 
 @Composable
