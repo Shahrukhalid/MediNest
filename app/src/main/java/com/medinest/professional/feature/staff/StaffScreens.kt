@@ -183,7 +183,7 @@ fun ClinicSettingsScreen(viewModel: ClinicViewModel = hiltViewModel()) {
         FormField(stringResource(R.string.field_phone), c.phone.orEmpty(), { v -> viewModel.edit { copy(phone = v) } }, error = err("phone"), keyboardType = KeyboardType.Phone, enabled = !ro)
         FormField(stringResource(R.string.field_email), c.email.orEmpty(), { v -> viewModel.edit { copy(email = v) } }, error = err("email"), keyboardType = KeyboardType.Email, enabled = !ro)
         FormField(stringResource(R.string.field_working_hours), c.workingHours.orEmpty(), { v -> viewModel.edit { copy(workingHours = v) } }, enabled = !ro)
-        FormField(stringResource(R.string.field_timezone), c.timezone, { v -> viewModel.edit { copy(timezone = v) } }, error = err("timezone"), enabled = !ro)
+        com.medinest.professional.core.designsystem.component.TimeZoneField(c.timezone, { v -> viewModel.edit { copy(timezone = v) } }, error = err("timezone"), enabled = !ro)
         FormField(stringResource(R.string.field_practitioner_info), c.practitionerInfo.orEmpty(), { v -> viewModel.edit { copy(practitionerInfo = v) } }, singleLine = false, enabled = !ro)
         f.error?.takeIf { it.field == null }?.let { Text(it.message, color = MediNestTheme.scheme.error) }
         com.medinest.professional.core.designsystem.component.SavedConfirmation(f.saved, stringResource(R.string.saved))

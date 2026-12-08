@@ -76,7 +76,12 @@ class BillingViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val repo: BillingRepository,
     sessions: SessionManager,
+    prefs: com.medinest.professional.core.data.preferences.UserPreferencesRepository,
 ) : ViewModel() {
+    /** Invoice currency defaults to the country chosen at setup (e.g. PK → PKR), else the device locale's. */
+    val defaultCurrency: StateFlow<String> = prefs.country
+        .map { cc -> cc?.let { runCatching { java.util.Currency.getInstance(java.util.Locale("", it)).currencyCode }.getOrNull() } ?: Money.defaultCurrency() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Money.defaultCurrency())
     val patientId: String = checkNotNull(savedState.get<String>("patientId"))
     private val s = sessions.current()
     val canEditInsurance = s?.has(Permission.EDIT_PATIENT_DEMOGRAPHICS) == true
@@ -260,7 +265,7 @@ private fun InsuranceDialog(vm: BillingViewModel, onDismiss: () -> Unit) {
 private fun InvoiceDialog(vm: BillingViewModel, coverages: List<InsuranceCoverage>, onDismiss: () -> Unit) {
     val lines = remember { mutableStateListOf(InvoiceLineInput()) }
     var discount by remember { mutableStateOf("") }
-    var currency by remember { mutableStateOf(Money.defaultCurrency()) }
+    var currency by remember { mutableStateOf(vm.defaultCurrency.value) }
     var insuranceId by remember { mutableStateOf<String?>(coverages.firstOrNull { it.isPrimary }?.id) }
     var notes by remember { mutableStateOf("") }
     var err by remember { mutableStateOf<FormError?>(null) }

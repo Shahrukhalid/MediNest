@@ -1070,10 +1070,10 @@
     <string name="ai_rx_ocr_parse">Parse Rx OCR (draft)</string>
     <string name="setup_choose_title">How will you use MediNest?</string>
     <string name="setup_choose_hint">Choose the setup that fits how you work. You can change this later in Settings.</string>
-    <string name="setup_mode_clinic">Clinic or practice</string>
-    <string name="setup_mode_clinic_desc">For a team. Set up your clinic, an administrator account and staff roles for doctors, nurses and reception, with a clinic queue and per-patient access control.</string>
-    <string name="setup_mode_individual">Individual practitioner</string>
-    <string name="setup_mode_individual_desc">For working on your own. One account with full access to your patients, records, prescriptions and reports. No staff to manage.</string>
+    <string name="setup_mode_clinic">Clinic or hospital</string>
+    <string name="setup_mode_clinic_desc">Staff roles, front desk, clinic queue and billing.</string>
+    <string name="setup_mode_individual">Doctor, independent</string>
+    <string name="setup_mode_individual_desc">One account with full clinical tools. No staff to manage.</string>
     <string name="setup_practice">Your practice</string>
     <string name="setup_your_account">Your account</string>
     <string name="setup_individual_hint">This is the only account on this device. It has full clinical and administrator access.</string>
@@ -1177,4 +1177,17 @@
     <string name="drive_show_backups">Show backups on Google Drive</string>
     <string name="drive_no_backups">No MediNest backups found in this Google account.</string>
     <string name="drive_restore">Restore</string>
+    <string name="setup_mode_family">Personal &amp; family</string>
+    <string name="setup_mode_family_desc">Keep your family\'s health in one place: medicines and reminders, vaccines, reports, growth and visits.</string>
+    <string name="setup_family">Your family</string>
+    <string name="field_family_name_optional">Family name (optional)</string>
+    <string name="setup_family_hint">This account belongs to you. Add yourself and each family member as a profile; everything stays encrypted on this phone.</string>
+    <string name="workspace_family_status">Personal &amp; family: family profiles, medicines, vaccines and reports. Clinic tools are hidden.</string>
+    <string name="workspace_short_clinic">Clinic</string>
+    <string name="workspace_short_doctor">Doctor</string>
+    <string name="workspace_short_family">Family</string>
+    <string name="nav_family">Family</string>
+    <string name="field_country">Country</string>
+    <string name="picker_search">Search</string>
+    <string name="picker_choose">Choose</string>
 </resources>
