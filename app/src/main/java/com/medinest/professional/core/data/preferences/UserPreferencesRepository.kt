@@ -42,6 +42,15 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { it[WORKSPACE_KEY] = mode.name }
     }
 
+    /** ISO country chosen at setup (e.g. "PK"); drives default time zone and invoice currency. */
+    val country: Flow<String?> = dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it[COUNTRY_KEY] }
+
+    suspend fun setCountry(cc: String?) {
+        dataStore.edit { if (cc.isNullOrBlank()) it.remove(COUNTRY_KEY) else it[COUNTRY_KEY] = cc }
+    }
+
     /** Google account used for Drive backup on this device; only the address is kept, never a token. */
     val driveAccountEmail: Flow<String?> = dataStore.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
@@ -77,6 +86,7 @@ class UserPreferencesRepository @Inject constructor(
         val ONBOARDING_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("onboarding_seen")
         val WORKSPACE_KEY = stringPreferencesKey("workspace_mode")
         val DRIVE_EMAIL_KEY = stringPreferencesKey("drive_account_email")
+        val COUNTRY_KEY = stringPreferencesKey("country")
         val BIOMETRIC_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("biometric_unlock")
     }
 }

@@ -397,7 +397,9 @@ private fun Overview(p: Patient, vm: PatientProfileViewModel) {
     }
     com.medinest.professional.feature.care.FamilyCaregiversSection()
     PatientProfileExtrasSection()
-    BillingSection(p.fullName, p.displayId)
+    // Invoices and insurance are for practices; a family keeping its own records doesn't need them.
+    val mode by androidx.hilt.navigation.compose.hiltViewModel<com.medinest.professional.ui.MainViewModel>().workspaceMode.collectAsStateWithLifecycle()
+    if (mode != com.medinest.professional.core.model.WorkspaceMode.FAMILY) BillingSection(p.fullName, p.displayId)
 }
 
 @Composable

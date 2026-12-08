@@ -105,7 +105,11 @@ fun MediNestAppShell(session: Session) {
     var dialOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var assistOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val topLevel = TopLevelDestination.entries.indexOfFirst { d -> current?.hierarchy?.any { it.route == d.route } == true }
-    val tabs = TopLevelDestination.entries.map { com.medinest.professional.core.designsystem.component.TabItem(stringResource(it.label), it.icon) }
+    // Personal & family mode calls patients "Family".
+    val tabs = TopLevelDestination.entries.map { d ->
+        val label = if (d == TopLevelDestination.PATIENTS && workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY) R.string.nav_family else d.label
+        com.medinest.professional.core.designsystem.component.TabItem(stringResource(label), d.icon)
+    }
     val createActions = buildList {
         if (session.has(Permission.EDIT_PATIENT_DEMOGRAPHICS)) add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_new_patient), Icons.Filled.Person) { dialOpen = false; nav.navigate(PATIENT_NEW) })
         add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_new_consult), Icons.Filled.Edit) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.PATIENTS) })
@@ -157,7 +161,7 @@ fun MediNestAppShell(session: Session) {
                             openSettings = { nav.navigateTopLevel(TopLevelDestination.MORE) },
                             openClinicReport = { nav.navigate("report/daily") },
                             openNearby = { nav.navigate("nearby") },
-                            showClinicQueue = workspace != com.medinest.professional.core.model.WorkspaceMode.INDIVIDUAL,
+                            showClinicQueue = workspace == com.medinest.professional.core.model.WorkspaceMode.CLINIC,
                             openClinicQueue = { nav.navigate("clinic-queue") },
                             doctorName = session.displayName,
                         ),

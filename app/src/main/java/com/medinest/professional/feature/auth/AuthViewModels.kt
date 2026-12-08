@@ -31,6 +31,7 @@ data class SetupForm(
     val email: String = "",
     val workingHours: String = "",
     val timezone: String = ZoneId.systemDefault().id,
+    val country: String = java.util.Locale.getDefault().country,
     val fullName: String = "",
     val username: String = "",
     val password: String = "",
@@ -54,7 +55,8 @@ class SetupViewModel @Inject constructor(
         val f = _form.value
         if (f.saving) return
         val mode = f.mode ?: return
-        val individual = mode == WorkspaceMode.INDIVIDUAL
+        val individual = mode != WorkspaceMode.CLINIC
+        val family = mode == WorkspaceMode.FAMILY
         if (f.password != f.confirmPassword) {
             _form.update { it.copy(error = FormError("confirmPassword", "Passwords do not match")) }
             return
@@ -64,9 +66,14 @@ class SetupViewModel @Inject constructor(
             runCatching {
                 // An individual practitioner works alone: one doctor account with administrator rights,
                 // and the practice is named after them unless they give it a name.
-                val clinicName = if (individual) f.clinicName.ifBlank { f.fullName.trim() } else f.clinicName
+                val clinicName = when {
+                    family -> f.clinicName.ifBlank { f.fullName.trim().substringAfterLast(' ') + " family" }
+                    individual -> f.clinicName.ifBlank { f.fullName.trim() }
+                    else -> f.clinicName
+                }
                 val role = if (individual) StaffRole.DOCTOR else f.role
                 prefs.setWorkspaceMode(mode)
+                prefs.setCountry(f.country)
                 auth.completeInitialSetup(
                     Clinic("", clinicName, f.address, f.phone, f.email, f.workingHours, f.timezone, null),
                     NewStaff(f.fullName, f.username, f.password, role, isAdministrator = true),
