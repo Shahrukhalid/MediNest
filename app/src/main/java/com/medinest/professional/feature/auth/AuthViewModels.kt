@@ -37,6 +37,11 @@ data class SetupForm(
     val password: String = "",
     val confirmPassword: String = "",
     val role: StaffRole = StaffRole.DOCTOR,
+    /** Personal and doctor setups may skip the sign-in password; a clinic always needs one. */
+    val usePassword: Boolean = false,
+    /** Google account linked during setup (name and email filled from it; Drive backup ready). */
+    val google: String? = null,
+    val googleBusy: Boolean = false,
     val saving: Boolean = false,
     val error: FormError? = null,
 )
@@ -45,8 +50,22 @@ data class SetupForm(
 class SetupViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val prefs: com.medinest.professional.core.data.preferences.UserPreferencesRepository,
+    private val drive: com.medinest.professional.core.data.DriveBackupRepository,
+    private val secrets: com.medinest.professional.core.data.SecretStore,
 ) : ViewModel() {
     private val _form = MutableStateFlow(SetupForm())
+
+    /** Links the Google account picked in Google's sheet: fills name and email, and remembers it for Drive backup. */
+    fun googleLinked(token: String) {
+        _form.update { it.copy(googleBusy = true, error = null) }
+        viewModelScope.launch {
+            runCatching { drive.connect(token) }
+                .onSuccess { a -> _form.update { f -> f.copy(google = a.email, googleBusy = false, email = f.email.ifBlank { a.email }, fullName = f.fullName.ifBlank { a.displayName.orEmpty() }) } }
+                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; googleFailed(e.message ?: "Google sign-in failed") }
+        }
+    }
+
+    fun googleFailed(message: String) = _form.update { it.copy(googleBusy = false, error = FormError(null, message)) }
     val form: StateFlow<SetupForm> = _form.asStateFlow()
 
     fun edit(transform: SetupForm.() -> SetupForm) = _form.update { it.transform().copy(error = null) }
@@ -57,7 +76,8 @@ class SetupViewModel @Inject constructor(
         val mode = f.mode ?: return
         val individual = mode != WorkspaceMode.CLINIC
         val family = mode == WorkspaceMode.FAMILY
-        if (f.password != f.confirmPassword) {
+        val passwordless = individual && !f.usePassword
+        if (!passwordless && f.password != f.confirmPassword) {
             _form.update { it.copy(error = FormError("confirmPassword", "Passwords do not match")) }
             return
         }
@@ -72,18 +92,35 @@ class SetupViewModel @Inject constructor(
                     else -> f.clinicName
                 }
                 val role = if (individual) StaffRole.DOCTOR else f.role
+                // Without a password the app keeps a random sign-in secret, encrypted with the device key, and signs
+                // in by itself; the user can set a real password later under Settings.
+                val username = if (passwordless) "owner" + (1000..9999).random() else f.username
+                val password = if (passwordless) QuickSignIn.newSecret() else f.password
                 prefs.setWorkspaceMode(mode)
                 prefs.setCountry(f.country)
-                auth.completeInitialSetup(
-                    Clinic("", clinicName, f.address, f.phone, f.email, f.workingHours, f.timezone, null),
-                    NewStaff(f.fullName, f.username, f.password, role, isAdministrator = true),
-                )
+                if (passwordless) secrets.put(QuickSignIn.KEY, "$username\n$password")
+                try {
+                    auth.completeInitialSetup(
+                        Clinic("", clinicName, f.address, f.phone, f.email, f.workingHours, f.timezone, null),
+                        NewStaff(f.fullName, username, password, role, isAdministrator = true),
+                    )
+                } catch (e: Exception) { if (passwordless) secrets.put(QuickSignIn.KEY, null); throw e }
             }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _form.update { it.copy(saving = false, error = e.toFormError()) }
             }
             // On success the root observes the new session and leaves this screen.
         }
+    }
+}
+
+/** Sign-in for people who chose not to set a password (personal and doctor setups). */
+object QuickSignIn {
+    const val KEY = "quick_sign_in"
+    fun newSecret(): String {
+        val r = java.security.SecureRandom()
+        val chars = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        return (1..30).map { chars[r.nextInt(chars.length)] }.joinToString("") + r.nextInt(10)
     }
 }
 
@@ -99,12 +136,10 @@ class LoginViewModel @Inject constructor(
     private val auth: AuthRepository,
     sessions: SessionManager,
     prefs: com.medinest.professional.core.data.preferences.UserPreferencesRepository,
+    private val secrets: com.medinest.professional.core.data.SecretStore,
 ) : ViewModel() {
-    /** Offer biometric unlock only for an in-memory locked session on a device where the user opted in. */
-    val biometricOffer: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(prefs.biometricUnlock, sessions.session) { enabled, current ->
-        enabled && current == null && sessions.resumable() != null
-    }
-        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+    /** True while signing in automatically for a password-free personal setup. */
+    val quick: Boolean = runCatching { secrets.get(QuickSignIn.KEY) }.getOrNull() != null
 
     fun biometricSucceeded() = viewModelScope.launch {
         val ok = runCatching { auth.resumeWithBiometric() }.getOrDefault(false)
@@ -113,8 +148,23 @@ class LoginViewModel @Inject constructor(
 
     fun biometricFailed(message: String?) { if (message != null) _form.update { it.copy(message = message) } }
 
-    private val _form = MutableStateFlow(LoginForm(username = sessions.lastUsername.orEmpty()))
+    private val _form = MutableStateFlow(LoginForm(username = sessions.lastUsername.orEmpty(), busy = quick))
     val form: StateFlow<LoginForm> = _form.asStateFlow()
+
+    init {
+        if (quick) viewModelScope.launch {
+            val (u, p) = (runCatching { secrets.get(QuickSignIn.KEY) }.getOrNull() ?: return@launch).split("\n", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+            val r = runCatching { auth.login(u, p) }.getOrNull()
+            // A password set later (or a changed account) makes the stored secret stale: forget it and show the form.
+            if (r !is LoginResult.Success) { secrets.put(QuickSignIn.KEY, null); _form.update { it.copy(busy = false, username = u, message = "Sign in with your password") } }
+        }
+    }
+    /** Offer biometric unlock only for an in-memory locked session on a device where the user opted in. */
+    val biometricOffer: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(prefs.biometricUnlock, sessions.session) { enabled, current ->
+        enabled && current == null && sessions.resumable() != null
+    }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
 
     fun edit(transform: LoginForm.() -> LoginForm) = _form.update { it.transform().copy(message = null) }
 

@@ -66,6 +66,7 @@ fun MediNestButton(
             .pressScale(interaction)
             .clip(Pill)
             .then(bg)
+            .then(if (enabled && (kind == ButtonKind.Primary || kind == ButtonKind.Ai)) Modifier.shimmerSweep() else Modifier)
             .clickable(interaction, androidx.compose.material3.ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

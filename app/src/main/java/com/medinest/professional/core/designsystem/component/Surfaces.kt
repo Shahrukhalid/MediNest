@@ -1,5 +1,6 @@
 package com.medinest.professional.core.designsystem.component
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -67,7 +68,24 @@ fun GlassPanel(
     contentPadding: Dp = MediNestTheme.spacing.lg,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.glass(shape, elevated = true).padding(contentPadding), content = content)
+    Column(modifier.appear().glass(shape, elevated = true).padding(contentPadding), content = content)
+}
+
+/**
+ * Entrance used by every glass sheet and card: it rises 24dp, grows from 94% and fades in with a soft spring the
+ * first time it is shown, so each screen assembles itself instead of popping in. Skipped with reduced motion.
+ */
+@Composable
+fun Modifier.appear(): Modifier {
+    if (MediNestTheme.reducedMotion) return this
+    val p = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { p.animateTo(1f, androidx.compose.animation.core.spring(0.72f, androidx.compose.animation.core.Spring.StiffnessMediumLow)) }
+    return this.graphicsLayer {
+        alpha = p.value.coerceIn(0f, 1f)
+        translationY = (1f - p.value) * 24.dp.toPx()
+        val s = 0.94f + 0.06f * p.value
+        scaleX = s; scaleY = s
+    }
 }
 
 /**
@@ -84,6 +102,7 @@ fun NeuCard(
     val interaction = remember { MutableInteractionSource() }
     Column(
         modifier
+            .appear()
             .then(if (onClick != null) Modifier.pressScale(interaction) else Modifier)
             .glass(shape, elevated = false)
             .then(if (onClick != null) Modifier.clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick) else Modifier)

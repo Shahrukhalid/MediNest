@@ -143,8 +143,11 @@ fun MediNestAppShell(session: Session) {
                             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
                         )
                     },
-                enterTransition = { if (reduced) fadeIn(snapSpec()) else fadeIn(androidx.compose.animation.core.tween(280, 40)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(280), initialScale = 0.97f) },
-                exitTransition = { if (reduced) fadeOut(snapSpec()) else fadeOut(androidx.compose.animation.core.tween(180)) },
+                // Pages slide in from the side they come from, with a slight depth change, and slide back on Back.
+                enterTransition = { if (reduced) fadeIn(snapSpec()) else androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.spring(0.85f, androidx.compose.animation.core.Spring.StiffnessMediumLow)) { it / 4 } + fadeIn(androidx.compose.animation.core.tween(260)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(320), initialScale = 0.96f) },
+                exitTransition = { if (reduced) fadeOut(snapSpec()) else androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(260)) { -it / 6 } + fadeOut(androidx.compose.animation.core.tween(200)) },
+                popEnterTransition = { if (reduced) fadeIn(snapSpec()) else androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.spring(0.85f, androidx.compose.animation.core.Spring.StiffnessMediumLow)) { -it / 4 } + fadeIn(androidx.compose.animation.core.tween(260)) },
+                popExitTransition = { if (reduced) fadeOut(snapSpec()) else androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(260)) { it / 3 } + fadeOut(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(260), targetScale = 0.96f) },
             ) {
                 composable(TopLevelDestination.DASHBOARD.route) {
                     DashboardScreen(
