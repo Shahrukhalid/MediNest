@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.androidx.fragment)
     implementation(libs.tink.android)
     implementation(libs.zip4j)
+    implementation(libs.play.services.auth)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

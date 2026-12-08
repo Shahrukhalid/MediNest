@@ -598,7 +598,7 @@
     <string name="nexonic_name">Nexonic Technologies</string>
     <string name="nexonic_about">An Islamabad-based software studio building websites, AI automation and free, open-source apps for everyday work.</string>
     <string name="nexonic_visit">Visit nexonictechnologies.com</string>
-    <string name="nexonic_contact">Contact</string>
+    <string name="nexonic_contact">Contact &amp; queries</string>
     <string name="nexonic_email_us">Email us</string>
     <string name="nexonic_copyright">© Nexonic Technologies. All rights reserved.</string>
     <string name="ndm_name">Nexonic Download Manager</string>
@@ -611,7 +611,7 @@
     <string name="privacy_title">Privacy policy</string>
     <string name="terms_title">Terms and conditions</string>
     <string name="template_notice">Template. The clinic must review and adapt this text with its own legal adviser before use.</string>
-    <string name="privacy_body">1. Data controller. The clinic that operates this device is responsible for the health information recorded in MediNest.\n\n2. What is stored. Patient identity and contact details, clinical records, documents, appointments and an audit log of staff activity. Everything is stored on this device and encrypted.\n\n3. Sharing. MediNest sends nothing to the developer, and contains no analytics or crash-reporting services. Data leaves the device only when staff (a) create an encrypted backup, (b) export or print records, (c) use the optional AI assistant through the clinic\'s own proxy, after recording the patient\'s consent. Names, patient numbers and contact details are never sent to AI. Or (d) look up medicines, which sends only the medicine name.\n\n4. Retention. Clinical records are kept until the clinic deletes the app data. Records are never silently deleted; corrections are recorded as amendments.\n\n5. Patient rights. Patients may ask the clinic for a copy of their record (Print history or FHIR export) and for corrections, subject to local law.\n\n6. Security. Database and documents are encrypted, access is role-based, sessions lock automatically, and all access is audited.\n\n7. Contact. Insert the clinic\'s contact details and the applicable data-protection authority.</string>
+    <string name="privacy_body">1. Data controller. The clinic that operates this device is responsible for the health information recorded in MediNest.\n\n2. What is stored. Patient identity and contact details, clinical records, documents, appointments and an audit log of staff activity. Everything is stored on this device and encrypted.\n\n3. Sharing. MediNest sends nothing to the developer, and contains no analytics or crash-reporting services. Data leaves the device only when staff (a) create an encrypted backup, (b) export or print records, (c) use the optional AI assistant through the clinic\'s own proxy, after recording the patient\'s consent. Names, patient numbers and contact details are never sent to AI. Or (d) look up medicines, which sends only the medicine name.\n\n4. Retention. Clinical records are kept until the clinic deletes the app data. Records are never silently deleted; corrections are recorded as amendments.\n\n5. Patient rights. Patients may ask the clinic for a copy of their record (Print history or FHIR export) and for corrections, subject to local law.\n\n6. Security. Database and documents are encrypted, access is role-based, sessions lock automatically, and all access is audited.\n\nOptional Google Drive backup. If you connect Google Drive, MediNest stores an encrypted backup in a private app folder in your Google account. It is locked with your backup password on this device before upload, so neither Google nor Nexonic Technologies can read it. You can disconnect at any time and remove MediNest\'s access in your Google account settings.\n\n7. Contact. For questions about MediNest or this notice, email info@nexonictechnologies.com. Insert the clinic\'s contact details and the applicable data-protection authority.</string>
     <string name="terms_body">1. Professional use only. MediNest is for licensed healthcare professionals and authorized clinic staff.\n\n2. Clinical responsibility. MediNest is a record-keeping and decision-support tool. It does not diagnose, prescribe or replace clinical judgment. AI-generated content is a draft and must be reviewed and approved by a clinician before use.\n\n3. Accuracy. Users are responsible for verifying entered and extracted data, including OCR results and laboratory values.\n\n4. Reference information. Drug labels and terminology come from third-party sources, are shown with their source and date, and may not reflect local products.\n\n5. Accounts and security. Keep passwords and backup passwords confidential. Lost backup passwords cannot be recovered.\n\n6. Compliance. The clinic is responsible for meeting the healthcare and data-protection laws that apply to it. MediNest does not claim certification under any regulation.\n\n7. Liability and governing law. Insert terms appropriate to the clinic\'s jurisdiction.</string>
     <string name="onb1_title">All your patient records, in one place</string>
     <string name="onb1_body">Register patients, document consultations, prescriptions, vitals, labs and pediatric growth. Everything works offline.</string>
@@ -1165,4 +1165,16 @@
     <string name="billing_reference">Reference (optional)</string>
     <string name="billing_void_explain">Voiding keeps the invoice and its payments in the record and the audit log. Only administrators can void.</string>
     <string name="billing_void_reason">Reason</string>
+    <string name="drive_title">Google Drive backup</string>
+    <string name="drive_restore_title">Restore from Google Drive (optional)</string>
+    <string name="drive_explain">Save an encrypted copy of all MediNest data to your own Google Drive, in a private app folder that only MediNest can see. The backup is locked with your backup password before it leaves this device, so Google can\'t read it. The newest 5 backups are kept.</string>
+    <string name="drive_restore_explain">Already used MediNest on another phone? Sign in with the Google account you backed up to and restore everything. You can skip this and set up a new clinic or practice instead.</string>
+    <string name="drive_continue_google">Continue with Google</string>
+    <string name="drive_skip_hint">Optional. Nothing is uploaded unless you choose to back up.</string>
+    <string name="drive_connected_as">Connected as %1$s</string>
+    <string name="drive_disconnect">Disconnect</string>
+    <string name="drive_backup_now">Back up to Google Drive now</string>
+    <string name="drive_show_backups">Show backups on Google Drive</string>
+    <string name="drive_no_backups">No MediNest backups found in this Google account.</string>
+    <string name="drive_restore">Restore</string>
 </resources>
