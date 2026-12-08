@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Person
@@ -215,7 +216,7 @@ fun ClinicAnalyticsScreen(vm: ClinicAnalyticsViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val sp = MediNestTheme.spacing
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
-        Text(stringResource(R.string.nav_analytics), style = MediNestTheme.clinicalType.pageTitle)
+        com.medinest.professional.core.designsystem.component.PageHero(stringResource(R.string.nav_analytics), Icons.Filled.Info, subtitle = stringResource(R.string.analytics_hero_sub), tone = com.medinest.professional.core.designsystem.component.HeroTones.Violet)
         when (val s = state) {
             LoadState.Loading -> repeat(3) { SkeletonBlock() }
             is LoadState.Error -> ErrorState(s.message)

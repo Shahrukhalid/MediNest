@@ -670,6 +670,7 @@
     <string name="byok_key">OpenRouter API key</string>
     <string name="byok_replace_key">Replace key</string>
     <string name="byok_save_key">Check and save key</string>
+    <string name="byok_checking">Checking key…</string>
     <string name="byok_models">Models</string>
     <string name="byok_load_models">Load models</string>
     <string name="byok_refresh">Refresh list</string>
@@ -1197,4 +1198,10 @@
     <string name="ai_setup_recommended">Recommended</string>
     <string name="ai_setup_key">Connect a key</string>
     <string name="ai_setup_key_sub">Gemini, OpenAI, Claude, OpenRouter or your clinic gateway</string>
+    <string name="analytics_hero_sub">Trends across your practice over the last 12 months</string>
+    <string name="reports_hero_sub">A day at a glance: visits, medicines and notes</string>
+    <string name="profile_visits">Visits</string>
+    <string name="profile_allergies">Allergies</string>
+    <string name="consult_hero_sub">Notes, vitals, diagnosis and plan</string>
+    <string name="peds_hero_sub">Growth, milestones, vaccines and sleep</string>
 </resources>
