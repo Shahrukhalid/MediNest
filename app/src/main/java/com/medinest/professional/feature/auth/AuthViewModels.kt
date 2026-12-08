@@ -9,6 +9,7 @@ import com.medinest.professional.core.designsystem.component.toFormError
 import com.medinest.professional.core.model.Clinic
 import com.medinest.professional.core.model.NewStaff
 import com.medinest.professional.core.model.StaffRole
+import com.medinest.professional.core.model.WorkspaceMode
 import com.medinest.professional.core.security.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ import java.time.Instant
 import javax.inject.Inject
 
 data class SetupForm(
+    val mode: WorkspaceMode? = null,
     val clinicName: String = "",
     val address: String = "",
     val phone: String = "",
@@ -39,7 +41,10 @@ data class SetupForm(
 )
 
 @HiltViewModel
-class SetupViewModel @Inject constructor(private val auth: AuthRepository) : ViewModel() {
+class SetupViewModel @Inject constructor(
+    private val auth: AuthRepository,
+    private val prefs: com.medinest.professional.core.data.preferences.UserPreferencesRepository,
+) : ViewModel() {
     private val _form = MutableStateFlow(SetupForm())
     val form: StateFlow<SetupForm> = _form.asStateFlow()
 
@@ -48,6 +53,8 @@ class SetupViewModel @Inject constructor(private val auth: AuthRepository) : Vie
     fun submit() {
         val f = _form.value
         if (f.saving) return
+        val mode = f.mode ?: return
+        val individual = mode == WorkspaceMode.INDIVIDUAL
         if (f.password != f.confirmPassword) {
             _form.update { it.copy(error = FormError("confirmPassword", "Passwords do not match")) }
             return
@@ -55,9 +62,14 @@ class SetupViewModel @Inject constructor(private val auth: AuthRepository) : Vie
         _form.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             runCatching {
+                // An individual practitioner works alone: one doctor account with administrator rights,
+                // and the practice is named after them unless they give it a name.
+                val clinicName = if (individual) f.clinicName.ifBlank { f.fullName.trim() } else f.clinicName
+                val role = if (individual) StaffRole.DOCTOR else f.role
+                prefs.setWorkspaceMode(mode)
                 auth.completeInitialSetup(
-                    Clinic("", f.clinicName, f.address, f.phone, f.email, f.workingHours, f.timezone, null),
-                    NewStaff(f.fullName, f.username, f.password, f.role, isAdministrator = true),
+                    Clinic("", clinicName, f.address, f.phone, f.email, f.workingHours, f.timezone, null),
+                    NewStaff(f.fullName, f.username, f.password, role, isAdministrator = true),
                 )
             }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
