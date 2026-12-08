@@ -48,6 +48,10 @@ jobs:
           if [ -n "$new" ]; then
             echo "Room schema files changed or missing from git:"; echo "$new"
             { echo '### Room schemas not committed'; echo '```'; echo "$new"; echo '```'; echo 'Download the room-schemas artifact and commit it.'; } >> "$GITHUB_STEP_SUMMARY"
+            # Also print each new file (base64) so it can be recovered from the log.
+            for f in $(git status --porcelain --untracked-files=all app/schemas | awk '{print $2}'); do
+              echo "::group::SCHEMA $f"; echo "SCHEMA-BEGIN $f"; base64 -w0 "$f"; echo; echo "SCHEMA-END $f"; echo "::endgroup::"
+            done
             exit 1
           fi
       - name: Upload Room schemas
