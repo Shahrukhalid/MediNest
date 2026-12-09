@@ -341,6 +341,22 @@ class PediatricRepository @Inject constructor(
         } })
     }
 
+    /** Adds the Pakistan EPI doses not recorded yet as due, dated from the child's birth. Returns how many were added. */
+    suspend fun addEpiSchedule(patientId: String): Int {
+        val (s, p) = requireRecord(patientId)
+        val dob = LocalDate.ofEpochDay(p.dateOfBirthEpochDay)
+        val missing = com.medinest.professional.core.model.EpiSchedulePakistan.missing(dob, dao.vaccinations(patientId).map { it.vaccineName to it.doseLabel })
+        if (missing.isEmpty()) return 0
+        tx.run {
+            missing.forEach { (d, due) ->
+                dao.insertVaccination(VaccinationEntity(UUID.randomUUID().toString(), patientId, d.vaccine, d.dose, VaccineStatus.DUE.name,
+                    null, due.toEpochDay(), null, null, "Pakistan EPI schedule", clock.millis(), s.staffId))
+            }
+            log(s, "VACCINATION_SCHEDULE_ADDED", patientId)
+        }
+        return missing.size
+    }
+
     suspend fun addVaccination(patientId: String, vaccine: String, dose: String, status: VaccineStatus, givenOn: LocalDate?, dueOn: LocalDate?, lot: String, site: String, notes: String) {
         val (s, p) = requireRecord(patientId)
         val name = Validators.requireName("vaccine", vaccine)
