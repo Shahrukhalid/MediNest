@@ -145,7 +145,27 @@ class FamilyHealthViewModel @Inject constructor(
     private val clinical: com.medinest.professional.core.data.ClinicalRepository,
     private val care: com.medinest.professional.core.data.CareExpansionRepository,
     private val programs: com.medinest.professional.core.data.ClinicalProgramsRepository,
+    val healthConnect: com.medinest.professional.feature.health.HealthConnectImporter,
 ) : ViewModel() {
+    private val _hc = MutableStateFlow<String?>(null)
+    /** Health Connect import progress or result, shown under the button. */
+    val hcMessage: StateFlow<String?> = _hc.asStateFlow()
+    private val _hcBusy = MutableStateFlow(false)
+    val hcBusy: StateFlow<Boolean> = _hcBusy.asStateFlow()
+
+    fun hcSay(msg: String?) { _hc.value = msg }
+
+    /** Imports for the selected member; [done] receives the number added, null on failure. */
+    fun importHealthConnect(done: (Int?) -> Unit) {
+        val id = _selected.value ?: return
+        viewModelScope.launch {
+            _hcBusy.value = true
+            val n = try { healthConnect.import(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            _hcBusy.value = false
+            done(n)
+        }
+    }
+
     /** Quick log: blood sugar in mg/dL, fasting or after a meal, entered by the family. */
     fun logGlucose(value: String, fasting: Boolean) = save {
         val m = if (fasting) com.medinest.professional.core.model.ChronicMetricName.FASTING_GLUCOSE else com.medinest.professional.core.model.ChronicMetricName.POSTPRANDIAL_GLUCOSE

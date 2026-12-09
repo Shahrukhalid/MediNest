@@ -1,5 +1,6 @@
 package com.medinest.professional.feature.patients
 
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.MoreVert
@@ -76,6 +77,14 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
     val printContext = androidx.compose.ui.platform.LocalContext.current
     var accessDialog by remember { mutableStateOf(false) }
     var questionsFor by remember { mutableStateOf<String?>(null) }
+    var canTakeOpen by remember { mutableStateOf(false) }
+    var sharePw by remember { mutableStateOf(false) }
+    val shareCtx = androidx.compose.ui.platform.LocalContext.current
+    if (sharePw) com.medinest.professional.feature.security.ExportPasswordDialog(
+        onConfirm = { pw -> sharePw = false; viewModel.shareMember(pw) { f -> com.medinest.professional.feature.patients.MemberShare.send(shareCtx, f) } },
+        onDismiss = { sharePw = false },
+    )
+    if (canTakeOpen) CanITakeDialog(viewModel) { canTakeOpen = false }
     questionsFor?.let { name ->
         val printCtx = androidx.compose.ui.platform.LocalContext.current
         var text by remember { mutableStateOf(viewModel.visitQuestions()) }
@@ -160,6 +169,8 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         Text(pt.fullName, style = MediNestTheme.typography.titleLarge, modifier = Modifier.padding(bottom = sp.sm))
                         if (viewModel.canViewClinical || viewModel.canRecordAllergy) SheetRow(stringResource(R.string.open_trends)) { openTrends(pt.id) }
                         if (manageAccess && !com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current) SheetRow(stringResource(R.string.manage_access)) { accessDialog = true }
+                        if (viewModel.canViewClinical) SheetRow(stringResource(R.string.can_i_take)) { canTakeOpen = true }
+                        if (viewModel.canExportFhir && com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current) SheetRow(stringResource(R.string.share_send)) { sharePw = true }
                         if (viewModel.canViewClinical) SheetRow(stringResource(R.string.visit_prep)) { questionsFor = pt.fullName }
                         if (viewModel.canExportFhir) SheetRow(stringResource(R.string.print_history)) {
                             viewModel.printHistory { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "MediNest history ${pt.displayId}", lines) }
@@ -571,5 +582,39 @@ private fun AccessDialog(vm: PatientProfileViewModel, onDismiss: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
+    )
+}
+
+/** "Can I take this?": checks a medicine against this person's allergies and current medicines. */
+@Composable
+private fun CanITakeDialog(vm: PatientProfileViewModel, close: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<com.medinest.professional.core.model.CanITake.Result?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var checked by remember { mutableStateOf("") }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.can_i_take)) },
+        text = {
+            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.medinest.professional.core.designsystem.component.FormField(stringResource(R.string.can_i_take_field), name, { name = it; result = null; error = null })
+                error?.let { Text(it, color = MediNestTheme.colors.critical) }
+                result?.let { r ->
+                    if (r.warnings.isEmpty()) Text(stringResource(R.string.can_i_take_none, checked), style = MediNestTheme.typography.bodyMedium)
+                    else r.warnings.forEach { w -> Text("• $w", color = MediNestTheme.colors.critical, style = MediNestTheme.typography.bodyMedium) }
+                    if (r.pregnant) Text(stringResource(R.string.can_i_take_pregnant), color = MediNestTheme.colors.warning)
+                    Text(stringResource(R.string.can_i_take_disclaimer), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton({
+                scope.launch {
+                    vm.canITake(name).fold({ result = it; checked = name.trim(); error = null }, { error = it.message ?: "Could not check" })
+                }
+            }) { Text(stringResource(R.string.can_i_take_check)) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(close) { Text(stringResource(R.string.close)) } },
     )
 }

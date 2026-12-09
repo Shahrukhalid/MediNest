@@ -48,6 +48,15 @@ fun PatientDirectoryScreen(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val s = MediNestTheme.spacing
     val today = viewModel.today()
+    val personal = com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current
+    val receiveMsg by viewModel.receiveMessage.collectAsStateWithLifecycle()
+    val received by viewModel.received.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(received) { received?.let { openPatient(it); viewModel.consumeReceived() } }
+    var pickedShare by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<android.net.Uri?>(null) }
+    val sharePicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { pickedShare = it }
+    pickedShare?.let { uri ->
+        ReceivePasswordDialog({ pw -> pickedShare = null; viewModel.receiveMember(uri, pw) }, { pickedShare = null })
+    }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = s.screenPadding), verticalArrangement = Arrangement.spacedBy(s.md)) {
         item {
@@ -55,6 +64,13 @@ fun PatientDirectoryScreen(
                 Text(stringResource(R.string.nav_patients), style = MediNestTheme.clinicalType.pageTitle, modifier = Modifier.weight(1f))
                 if (viewModel.canRegister) MediNestButton(stringResource(R.string.qa_add_patient), registerPatient, icon = Icons.Filled.Add)
             }
+        }
+        if (personal && viewModel.canRegister) item {
+            com.medinest.professional.core.designsystem.component.MediNestButton(
+                stringResource(R.string.share_receive), { sharePicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                Modifier.fillMaxWidth(), kind = com.medinest.professional.core.designsystem.component.ButtonKind.Secondary,
+            )
+            receiveMsg?.let { Text(it, style = MediNestTheme.typography.bodySmall) }
         }
         item {
             com.medinest.professional.core.designsystem.component.GlassTextField(
@@ -105,4 +121,22 @@ fun PatientDirectoryScreen(
         }
         item { Spacer(Modifier.height(s.xl)) }
     }
+}
+
+/** Password for a member file shared from another phone (the sender tells it separately, never in the same message). */
+@Composable
+private fun ReceivePasswordDialog(onConfirm: (CharArray) -> Unit, onDismiss: () -> Unit) {
+    var pw by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.share_receive)) },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                Text(stringResource(R.string.share_receive_hint), style = MediNestTheme.typography.bodySmall)
+                com.medinest.professional.core.designsystem.component.PasswordField(stringResource(R.string.share_password), pw, { pw = it })
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton({ onConfirm(pw.toCharArray()); pw = "" }, enabled = pw.isNotEmpty()) { Text(stringResource(R.string.share_open)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

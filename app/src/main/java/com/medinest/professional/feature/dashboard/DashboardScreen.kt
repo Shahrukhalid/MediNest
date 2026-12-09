@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
@@ -64,6 +65,7 @@ data class DashboardActions(
     val openClinicReport: () -> Unit = {},
     val openNearby: () -> Unit = {},
     val openClinicQueue: () -> Unit = {},
+    val openChildCare: () -> Unit = {},
     val doctorName: String = "",
 )
 
@@ -178,6 +180,7 @@ internal fun DashboardContent(
         Row(Modifier.staggeredEnter(4 + activity.size), horizontalArrangement = Arrangement.spacedBy(s.sm)) {
             QuickAction(stringResource(if (actions.family) R.string.qa_add_member else R.string.qa_add_patient), Icons.Filled.Person, c.iconChipBlue, actions.openPatients, Modifier.weight(1f))
             QuickAction(stringResource(if (actions.family) R.string.qa_log_visit else R.string.qa_new_consult), Icons.Filled.Edit, c.iconChipGreen, actions.openConsultation, Modifier.weight(1f))
+            if (actions.family) QuickAction(stringResource(R.string.qa_child_care), Icons.Filled.Favorite, c.iconChipOrange, actions.openChildCare, Modifier.weight(1f))
             if (actions.showClinicQueue) QuickAction(stringResource(R.string.qa_clinic_queue), Icons.Filled.List, c.iconChipOrange, actions.openClinicQueue, Modifier.weight(1f))
             QuickAction(stringResource(R.string.nav_assistant), Icons.Filled.Star, c.iconChipPurple, actions.openAssistant, Modifier.weight(1f))
         }

@@ -77,4 +77,8 @@ interface ClinicalDao {
             "WHERE v.patient_id = :patientId AND v.entered_in_error = 0 ORDER BY v.measured_at DESC LIMIT 500",
     )
     fun observeVitals(patientId: String): Flow<List<VitalRow>>
+
+    /** "TYPE:measuredAt" keys of this patient's vital signs, to skip readings that were already imported. */
+    @Query("SELECT type || ':' || measured_at FROM vital_signs WHERE patient_id = :patientId")
+    suspend fun vitalKeys(patientId: String): List<String>
 }

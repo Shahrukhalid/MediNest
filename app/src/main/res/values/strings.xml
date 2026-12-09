@@ -1366,4 +1366,61 @@
     <string name="pregnancy_note">Estimates from the last period. If your doctor gives a due date from an ultrasound, use that. WHO recommends at least eight check-ups: by week 12, then weeks 20, 26, 30, 34, 36, 38 and 40. Ask about the tetanus (Td) vaccine at your first visit.</string>
     <string name="pregnancy_change">Change date</string>
     <string name="pregnancy_clear">Clear</string>
+    <string name="can_i_take">Can I take this?</string>
+    <string name="can_i_take_field">Medicine name (e.g. ibuprofen)</string>
+    <string name="can_i_take_check">Check</string>
+    <string name="can_i_take_none">No conflict found between %1$s and the allergies and medicines recorded here.</string>
+    <string name="can_i_take_pregnant">Pregnancy is recorded: ask a doctor or pharmacist before taking any new medicine.</string>
+    <string name="can_i_take_disclaimer">This checks names against what is recorded in MediNest only. It does not know doses, kidney or liver problems, or all interactions, so it can\'t tell you a medicine is safe. Ask your doctor or pharmacist.</string>
+    <string name="child_care_title">Sick child: what to watch for</string>
+    <string name="child_danger_title">Go to a hospital now if your child</string>
+    <string-array name="child_danger_signs">
+        <item>cannot drink or breastfeed</item>
+        <item>vomits everything they take</item>
+        <item>has had a fit (convulsion), or is having one now</item>
+        <item>is very sleepy and hard to wake, or unconscious</item>
+        <item>breathes fast, or the lower chest pulls in with each breath</item>
+        <item>is under 2 months old and has a fever or feels cold</item>
+    </string-array>
+    <string name="child_nearest_hospital">Find the nearest hospital</string>
+    <string name="child_diarrhoea_title">Diarrhoea: give ORS at home</string>
+    <string-array name="child_diarrhoea">
+        <item>Under 2 years: 50 to 100 ml of ORS after each loose stool.</item>
+        <item>2 years or older: 100 to 200 ml of ORS after each loose stool.</item>
+        <item>Give small sips from a cup or spoon. If the child vomits, wait 10 minutes, then give it more slowly.</item>
+        <item>Keep breastfeeding, and keep giving food.</item>
+        <item>Mix ORS exactly as the packet says, with clean water.</item>
+    </string-array>
+    <string name="child_dehydration_title">Severe dehydration: go now if two of these</string>
+    <string-array name="child_dehydration">
+        <item>Very sleepy or unconscious</item>
+        <item>Sunken eyes</item>
+        <item>Not able to drink, or drinking poorly</item>
+        <item>Skin pinched on the tummy goes back very slowly</item>
+    </string-array>
+    <string name="child_fever_title">Fever</string>
+    <string-array name="child_fever">
+        <item>Keep the child drinking, and dress them lightly.</item>
+        <item>For a fever medicine, give the dose on the label for your child\'s weight, or ask a pharmacist. Do not guess.</item>
+        <item>See a doctor if the fever lasts more than 2 days, or sooner if any danger sign above appears.</item>
+    </string-array>
+    <string name="child_care_source">Based on WHO Integrated Management of Childhood Illness (IMCI). For information only; it does not replace a doctor.</string>
+    <string name="qa_child_care">Sick child</string>
+    <string name="hc_import">Import from Health Connect</string>
+    <string name="hc_importing">Importing…</string>
+    <string name="hc_install">Health Connect is needed to import readings from watches and meters. Install or update it from Google Play.</string>
+    <string name="hc_not_supported">Health Connect is not available on this phone.</string>
+    <plurals name="hc_done">
+        <item quantity="one">Imported %d new reading.</item>
+        <item quantity="other">Imported %d new readings.</item>
+    </plurals>
+    <string name="hc_none_granted">No access given. Choose the readings to share in Health Connect, then try again.</string>
+    <string name="hc_rationale_title">How MediNest uses Health Connect</string>
+    <string name="hc_rationale_body">MediNest only reads the readings you allow (blood pressure, heart rate, weight, blood sugar, oxygen and temperature) when you tap Import, and saves them to the family member you chose, encrypted on this phone. It never writes to Health Connect, never sends these readings anywhere and never uses them for ads. You can remove access at any time in Health Connect.</string>
+    <string name="share_send">Share with another phone</string>
+    <string name="share_receive">Add from another phone</string>
+    <string name="share_receive_hint">Pick the file sent from the other phone, then enter the password they told you. If this person is already here, only new records are added.</string>
+    <string name="share_password">Password</string>
+    <string name="share_open">Open</string>
+    <string name="share_message">A MediNest family member, protected with a password. Open it in MediNest: Family, Add from another phone. I will tell you the password separately.</string>
 </resources>

@@ -188,6 +188,7 @@ fun MediNestAppShell(session: Session) {
                             showClinicQueue = workspace == com.medinest.professional.core.model.WorkspaceMode.CLINIC,
                             family = workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY,
                             searchPatients = { nav.navigateTopLevel(TopLevelDestination.PATIENTS) },
+                            openChildCare = { nav.navigate("child-care") },
                             openClinicQueue = { nav.navigate("clinic-queue") },
                             doctorName = session.displayName,
                         ),
@@ -303,6 +304,7 @@ fun MediNestAppShell(session: Session) {
                     com.medinest.professional.feature.reports.DailyReportScreen()
                 }
                 composable("nearby") { com.medinest.professional.feature.nearby.NearbyScreen() }
+                composable("child-care") { com.medinest.professional.feature.care.ChildCareScreen(openNearby = { nav.navigate("nearby") }) }
                 composable("clinic-queue") {
                     com.medinest.professional.feature.care.ClinicQueueScreen(
                         openPatient = { nav.navigate("patient/$it") },
