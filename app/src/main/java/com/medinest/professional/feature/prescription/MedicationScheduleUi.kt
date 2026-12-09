@@ -95,7 +95,9 @@ fun MedicationScheduleAndAdherenceSection(vm: PatientMedicationsViewModel) {
     val adh30 by vm.adherence30d.collectAsStateWithLifecycle()
     val dailyAdh by vm.dailyAdherence.collectAsStateWithLifecycle()
     val activeMeds = (medsState as? LoadState.Ready)?.value.orEmpty().filter { it.status == MedicationStatus.ACTIVE }
-    val lowSupply = activeMeds.filter { it.needsRefill }
+    val supply by vm.supplyDays.collectAsStateWithLifecycle()
+    // Low by count (threshold) or by time (a week or less left at the scheduled rate).
+    val lowSupply = activeMeds.filter { it.needsRefill || (supply[it.id] ?: Int.MAX_VALUE) <= 7 }
 
     var scheduleTarget by remember { mutableStateOf<PatientMedication?>(null) }
     var refillTarget by remember { mutableStateOf<PatientMedication?>(null) }
@@ -114,7 +116,8 @@ fun MedicationScheduleAndAdherenceSection(vm: PatientMedicationsViewModel) {
                 lowSupply.forEach { m ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
                         StatusChip(
-                            "${m.medicineName} · ${stringResource(R.string.low_supply_badge, m.remainingDoses ?: 0)}",
+                            "${m.medicineName} · ${stringResource(R.string.low_supply_badge, m.remainingDoses ?: 0)}" +
+                                (supply[m.id]?.let { d -> " · " + androidx.compose.ui.res.pluralStringResource(R.plurals.supply_days_left, d, d) } ?: ""),
                             ClinicalStatus.FollowUp,
                             Modifier.weight(1f),
                         )

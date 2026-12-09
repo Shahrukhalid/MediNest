@@ -138,6 +138,9 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         Text(pt.fullName, style = MediNestTheme.typography.titleLarge, modifier = Modifier.padding(bottom = sp.sm))
                         if (viewModel.canViewClinical || viewModel.canRecordAllergy) SheetRow(stringResource(R.string.open_trends)) { openTrends(pt.id) }
                         if (manageAccess && !com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current) SheetRow(stringResource(R.string.manage_access)) { accessDialog = true }
+                        if (viewModel.canViewClinical) SheetRow(stringResource(R.string.visit_prep)) {
+                            viewModel.printVisitPrep { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "Visit summary ${pt.fullName}", lines) }
+                        }
                         if (viewModel.canExportFhir) SheetRow(stringResource(R.string.print_history)) {
                             viewModel.printHistory { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "MediNest history ${pt.displayId}", lines) }
                         }

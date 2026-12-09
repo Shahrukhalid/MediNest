@@ -1,5 +1,6 @@
 package com.medinest.professional.core.data
 
+import com.medinest.professional.core.model.SupplyForecast
 import kotlinx.coroutines.launch
 import android.Manifest
 import android.app.NotificationChannel
@@ -452,6 +453,38 @@ class ActivityRepository @Inject constructor(
         )
     }
 
+    /** Days of supply left for each tracked medicine of [patientId] (medicine id to days), from its active reminders. */
+    internal suspend fun supplyDays(patientId: String): Map<String, Int> {
+        val perDay = dao.activeRemindersFor(patientId).groupBy { it.patientMedicationId }.mapValues { (_, rs) ->
+            rs.sumOf { r -> SupplyForecast.dosesPerDay(ReminderSchedule.parse(r.times).size, r.scheduleType, ReminderSchedule.parseDays(r.daysOfWeek).size, r.intervalDays) }
+        }
+        return meds.activeMedications(patientId).mapNotNull { m ->
+            val left = m.remainingDoses ?: return@mapNotNull null
+            SupplyForecast.daysLeft(left, perDay[m.id] ?: 0.0)?.let { m.id to it }
+        }.toMap()
+    }
+
+    /** Days of supply left per medicine, refreshed whenever reminders or recorded doses change. */
+    fun observeSupplyDays(patientId: String): Flow<Map<String, Int>> = flow {
+        requirePatient(patientId, Permission.VIEW_CLINICAL_NOTES, Permission.RECORD_VITALS)
+        emitAll(combine(dao.observeReminders(patientId), dao.observeAllDoses(patientId)) { _, _ -> supplyDays(patientId) })
+    }
+
+    /** Pill countdown: one notice at 7, 3 and 1 days of supply left; starts over after a refill. */
+    private suspend fun supplyCountdown(patientId: String, name: String, notify: (String, String, String, Int) -> Unit) {
+        val sent = context.getSharedPreferences("supply_countdown", android.content.Context.MODE_PRIVATE)
+        val byId = meds.activeMedications(patientId).associateBy { it.id }
+        for ((medId, days) in supplyDays(patientId)) {
+            val last = sent.getInt(medId, -1).takeIf { it >= 0 }
+            if (days > SupplyForecast.ALERT_DAYS.max()) { if (last != null) sent.edit().remove(medId).apply(); continue }
+            val point = SupplyForecast.alertDue(days, last) ?: continue
+            sent.edit().putInt(medId, point).apply()
+            val med = byId[medId]?.medicineName ?: continue
+            notify(patientId, context.getString(R.string.alert_supply_title, name),
+                context.resources.getQuantityString(R.plurals.alert_supply_text, days, med, days), (medId + "supply").hashCode())
+        }
+    }
+
     /** Background check: new reports, overdue feeds, scheduled feeding times, and medication refill alerts. */
     internal suspend fun sweep(notify: (patientId: String, title: String, text: String, id: Int) -> Unit) {
         val now = clock.instant()
@@ -484,6 +517,7 @@ class ActivityRepository @Inject constructor(
                     )
                 }
             }
+            if (p.refillAlerts) supplyCountdown(p.patientId, patient.fullName, notify)
             if (p.refillAlerts) {
                 val lowMeds = meds.lowRefillMedications(p.patientId)
                 // At most one refill reminder per patient per day (the check itself runs every 15 minutes).

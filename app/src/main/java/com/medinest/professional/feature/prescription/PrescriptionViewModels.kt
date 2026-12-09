@@ -87,6 +87,10 @@ class PatientMedicationsViewModel @Inject constructor(
         .map<AdherenceSummary, AdherenceSummary?> { it }
         .catch { emit(null) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Days of supply left per medicine id (only medicines with a count and reminders). */
+    val supplyDays: StateFlow<Map<String, Int>> = activityRepo.observeSupplyDays(patientId)
+        .catch { emit(emptyMap()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     val adherence30d: StateFlow<AdherenceSummary?> = activityRepo.adherence(patientId, 30)
         .map<AdherenceSummary, AdherenceSummary?> { it }
         .catch { emit(null) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

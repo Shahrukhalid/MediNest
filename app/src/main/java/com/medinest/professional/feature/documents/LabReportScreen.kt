@@ -1,5 +1,8 @@
 package com.medinest.professional.feature.documents
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -156,6 +159,7 @@ private fun ResultRow(r: LabResult, change: LabMath.Change?) {
                         "  (" + stringResource(R.string.lab_ref, r.refText.ifBlank { "${r.refLow.str()}–${r.refHigh.str()}" }) + ")" else "",
                     style = MediNestTheme.clinicalType.medicalUnit,
                 )
+                LabRangeBar(r, Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 if (r.labFlag.isNotBlank()) Text(stringResource(R.string.lab_printed_flag, r.labFlag), style = MediNestTheme.typography.labelSmall)
                 change?.let {
                     val sign = if (it.delta > 0) "+" else ""
@@ -203,4 +207,29 @@ private fun LabAiSection(vm: LabReportViewModel) {
         st.info?.let { StatusChip(it, ClinicalStatus.Info) }
     }
     analyses.forEach { a -> AiAnalysisCard(a, vm.canReview, { vm.review(a.id, it) }) }
+}
+
+/**
+ * Where a value sits against the lab's own range: the reference band in the middle third, the value as a dot.
+ * Shown only when the lab printed both limits and the value is a number. Values far outside are pinned to the ends.
+ */
+@Composable
+internal fun LabRangeBar(r: LabResult, modifier: Modifier = Modifier) {
+    val v = r.valueNum ?: return
+    val lo = r.refLow ?: return
+    val hi = r.refHigh ?: return
+    if (hi <= lo) return
+    val pos = LabMath.rangePosition(v, lo, hi)
+    val status = LabMath.refStatus(r)
+    val track = MediNestTheme.scheme.surfaceVariant
+    val band = MediNestTheme.colors.success.copy(alpha = 0.35f)
+    val dot = if (status == RefStatus.WITHIN) MediNestTheme.colors.success else MediNestTheme.colors.warning
+    val desc = stringResource(R.string.lab_range_desc, r.valueText, r.refLow.str(), r.refHigh.str())
+    androidx.compose.foundation.Canvas(modifier.height(12.dp).semantics { contentDescription = desc }) {
+        val h = size.height / 3f
+        val y = size.height / 2f
+        drawRoundRect(track, topLeft = androidx.compose.ui.geometry.Offset(0f, y - h / 2), size = androidx.compose.ui.geometry.Size(size.width, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2))
+        drawRect(band, topLeft = androidx.compose.ui.geometry.Offset(size.width / 3f, y - h / 2), size = androidx.compose.ui.geometry.Size(size.width / 3f, h))
+        drawCircle(dot, radius = size.height / 2f, center = androidx.compose.ui.geometry.Offset(pos.toFloat() * size.width, y))
+    }
 }

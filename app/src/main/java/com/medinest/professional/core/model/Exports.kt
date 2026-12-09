@@ -71,3 +71,41 @@ object PatientHistoryDocument {
 
     private fun fmt(v: Double) = if (v == Math.floor(v) && !v.isInfinite()) v.toLong().toString() else v.toString()
 }
+
+/**
+ * One page to take to a doctor's appointment: what they need at a glance (allergies, conditions, current medicines,
+ * how well they were taken, latest readings, recent lab values outside the range) and space for the family's questions.
+ */
+object VisitPrepDocument {
+    private val DAY = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
+
+    fun lines(p: FhirExportInput, adherencePercent: Double?, today: LocalDate): List<Pair<String, Int>> = buildList {
+        add("Visit summary" to 2)
+        add(p.fullName to 1)
+        add("Born ${DAY.format(p.dateOfBirth)} (${PatientAge.describe(p.dateOfBirth, today)}) · prepared ${DAY.format(today)}" to 0)
+        fun section(title: String, items: List<String>, empty: String = "None recorded.") {
+            add(title to 1)
+            if (items.isEmpty()) add(empty to 0) else items.forEach { add("• $it" to 0) }
+        }
+        section("Allergies", p.allergies.map { "${it.substance} (${it.severity.lowercase()})" + (it.reaction?.takeIf { r -> r.isNotBlank() }?.let { r -> ": $r" } ?: "") }, "No known allergies.")
+        section("Conditions", p.conditions.filter { it.status.equals("ACTIVE", true) }.map { it.name })
+        section("Current medicines", p.medications.filter { it.active }.map { listOf(it.name, it.dosageText).filter { s -> s.isNotBlank() }.joinToString(", ") })
+        adherencePercent?.let { add("Medicines taken on time over the last 30 days: ${Math.round(it)}%" to 0) }
+        val latest = p.vitals.groupBy { it.type }.mapValues { (_, v) -> v.maxBy { it.at } }.values.sortedBy { it.type }
+        section("Latest readings", latest.map { v ->
+            val value = fmt(v.value) + (v.value2?.let { "/${fmt(it)}" } ?: "")
+            "${v.type.lowercase().replace('_', ' ')}: $value (${DAY.format(v.at.atZone(ZoneId.systemDefault()))})"
+        })
+        val since = today.minusMonths(6)
+        section("Lab values outside the range (last 6 months)", p.labs.filter { l ->
+            !l.date.isBefore(since) && l.valueNum != null && ((l.refLow != null && l.valueNum < l.refLow) || (l.refHigh != null && l.valueNum > l.refHigh))
+        }.sortedByDescending { it.date }.map { l ->
+            "${l.testName}: ${l.valueText} ${l.unit}".trim() + " (range ${l.refLow?.let(::fmt) ?: ""}–${l.refHigh?.let(::fmt) ?: ""}, ${DAY.format(l.date)})"
+        }, "None.")
+        add("Questions for the doctor" to 1)
+        repeat(4) { add("${it + 1}. ________________________________________________" to 0) }
+        add("Not a medical record. Prepared from information entered in MediNest." to 0)
+    }
+
+    private fun fmt(d: Double) = if (d == Math.floor(d)) d.toLong().toString() else "%.1f".format(java.util.Locale.ROOT, d)
+}
