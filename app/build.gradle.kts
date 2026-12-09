@@ -13,8 +13,8 @@ android {
         applicationId = "com.medinest.professional"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "2.9.0"
+        versionCode = 28
+        versionName = "2.10.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         // MediNest Cloud (Firebase Auth + Firestore, Doha). The Web API key is a public project identifier, not a

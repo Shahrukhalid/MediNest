@@ -134,6 +134,8 @@ class PediatricViewModel @Inject constructor(
     suspend fun addVaccination(name: String, dose: String, status: VaccineStatus, given: String, due: String, lot: String, site: String, notes: String) =
         attempt { repo.addVaccination(patientId, name, dose, status, parseDate("givenOn", given), parseDate("dueOn", due), lot, site, notes) }
 
+    suspend fun addEpiSchedule(): FormError? = attempt { repo.addEpiSchedule(patientId) }
+
     suspend fun markGiven(id: String, date: String, lot: String, site: String) =
         attempt { repo.markVaccineGiven(id, parseDate("givenOn", date) ?: throw ValidationException("givenOn", "Required"), lot, site) }
 
