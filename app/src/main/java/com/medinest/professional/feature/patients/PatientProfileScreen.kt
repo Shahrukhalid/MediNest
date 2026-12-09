@@ -137,7 +137,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         ) { Text(label, Modifier.fillMaxWidth(), color = if (critical) MediNestTheme.colors.critical else MediNestTheme.scheme.onSurface, style = MediNestTheme.typography.titleSmall) }
                         Text(pt.fullName, style = MediNestTheme.typography.titleLarge, modifier = Modifier.padding(bottom = sp.sm))
                         if (viewModel.canViewClinical || viewModel.canRecordAllergy) SheetRow(stringResource(R.string.open_trends)) { openTrends(pt.id) }
-                        if (manageAccess) SheetRow(stringResource(R.string.manage_access)) { accessDialog = true }
+                        if (manageAccess && !com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current) SheetRow(stringResource(R.string.manage_access)) { accessDialog = true }
                         if (viewModel.canExportFhir) SheetRow(stringResource(R.string.print_history)) {
                             viewModel.printHistory { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "MediNest history ${pt.displayId}", lines) }
                         }
@@ -266,7 +266,8 @@ private fun ClinicalHub(p: Patient, vm: PatientProfileViewModel, openEncounter: 
     var sub by rememberSaveable { mutableStateOf(subs.first()) }
     if (sub !in subs) sub = subs.first()
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        subs.forEach { s -> FilterChip(s == sub, { sub = s }, { Text(stringResource(s.labelRes)) }) }
+        val personal = com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current
+        subs.forEach { s -> FilterChip(s == sub, { sub = s }, { Text(stringResource(if (personal && s == ClinicalSub.CONSULTATIONS) R.string.tab_doctor_visits else s.labelRes)) }) }
     }
     when (sub) {
         ClinicalSub.CONDITIONS -> Clinical(vm)

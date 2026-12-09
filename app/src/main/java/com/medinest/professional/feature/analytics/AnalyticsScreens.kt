@@ -285,3 +285,39 @@ private fun clinicExport(a: ClinicAnalytics): List<PrintBlock> = buildList {
     add(PrintBlock.Text(a.ageBands.joinToString { "${it.first}: ${it.second}" }, 0))
     add(PrintBlock.Text("Counts are calculated by MediNest from stored records.", 3))
 }
+
+/** Family Health tab: pick a member, see how well they kept to their medicines, then their charts. */
+@Composable
+fun FamilyHealthScreen(vm: FamilyHealthViewModel = hiltViewModel(), trends: PatientTrendsViewModel = hiltViewModel()) {
+    val members by vm.members.collectAsStateWithLifecycle()
+    val selected by vm.selected.collectAsStateWithLifecycle()
+    val adherence by vm.adherence.collectAsStateWithLifecycle()
+    val sp = MediNestTheme.spacing
+    androidx.compose.runtime.LaunchedEffect(members) {
+        if (selected == null || members.none { it.id == selected }) members.firstOrNull()?.let { vm.select(it.id) }
+    }
+    androidx.compose.runtime.LaunchedEffect(selected) { selected?.let(trends::select) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
+        SectionHeading(stringResource(R.string.health_title))
+        if (members.isEmpty()) {
+            EmptyState(stringResource(R.string.health_empty_title), stringResource(R.string.health_empty_body))
+            return@Column
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+            members.forEach { m -> FilterChip(selected == m.id, { vm.select(m.id) }, { Text(m.fullName.substringBefore(' ')) }) }
+        }
+        adherence?.let { a ->
+            GlassPanel {
+                Column(verticalArrangement = Arrangement.spacedBy(sp.xs)) {
+                    Text(stringResource(R.string.health_adherence_title), style = MediNestTheme.clinicalType.sectionHeading)
+                    if (a.totalDue == 0) Text(stringResource(R.string.health_adherence_none))
+                    else {
+                        Text(stringResource(R.string.health_adherence_pct, a.adherencePercent?.let { fmtNum(it) } ?: "–"), style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+                        Text(stringResource(R.string.health_adherence_detail, a.taken, a.totalDue, a.skipped, a.missed))
+                    }
+                }
+            }
+        }
+        if (selected != null) PatientTrendsContent(embedded = true, vm = trends)
+    }
+}
