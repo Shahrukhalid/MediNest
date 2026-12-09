@@ -150,6 +150,7 @@ class PatientProfileViewModel @Inject constructor(
     private val clinicalRepo: com.medinest.professional.core.data.ClinicalRepository,
     private val careRepo: com.medinest.professional.core.data.CareExpansionRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
+    private val activity: com.medinest.professional.core.data.ActivityRepository? = null,
     sessions: SessionManager,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -262,6 +263,14 @@ class PatientProfileViewModel @Inject constructor(
     /** Loads the patient history document; the screen hands it to the system print dialog (printer or Save as PDF). */
     fun printHistory(onReady: (List<Pair<String, Int>>) -> Unit) = viewModelScope.launch {
         try { onReady(interop.patientHistoryLines(patientId)) } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
+    }
+
+    /** Visit summary (allergies, medicines and adherence, readings, out-of-range labs, space for questions). */
+    fun printVisitPrep(onReady: (List<Pair<String, Int>>) -> Unit) = viewModelScope.launch {
+        try {
+            val adherence = activity?.let { a -> runCatching { a.adherence(patientId, 30).first().adherencePercent }.getOrNull() }
+            onReady(interop.visitPrepLines(patientId, adherence))
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
     }
 
     private val _zone = MutableStateFlow(java.time.ZoneId.systemDefault())

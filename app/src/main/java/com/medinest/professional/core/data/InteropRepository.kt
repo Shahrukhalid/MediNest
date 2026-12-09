@@ -85,6 +85,14 @@ class InteropRepository @Inject constructor(
         return lines
     }
 
+    /** Visit summary to print or save as PDF before a doctor's appointment. */
+    suspend fun visitPrepLines(patientId: String, adherencePercent: Double?): List<Pair<String, Int>> {
+        val (s, p) = authorized(patientId)
+        val lines = com.medinest.professional.core.model.VisitPrepDocument.lines(collect(p), adherencePercent, LocalDate.now(clock))
+        audit.log(s.staffId, "VISIT_SUMMARY_PRINTED", "patient", p.id)
+        return lines
+    }
+
     /** Clinic-wide patient list as CSV, for administrators with backup/export rights. */
     suspend fun patientsCsv(): String {
         val s = sessions.require(Permission.MANAGE_BACKUP)
