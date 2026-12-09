@@ -75,7 +75,9 @@ fun DashboardScreen(actions: DashboardActions, viewModel: DashboardViewModel = h
     val activity by viewModel.latestActivity.collectAsStateWithLifecycle()
     val consults by viewModel.recentConsultations.collectAsStateWithLifecycle()
     val reports by viewModel.recentReports.collectAsStateWithLifecycle()
-    DashboardContent(state, actions, monthly, recent, activity, consults, reports)
+    DashboardContent(state, actions, monthly, recent, activity, consults, reports) {
+        if (actions.family) TodayMedicinesCard()
+    }
 }
 
 @Composable
@@ -87,6 +89,8 @@ internal fun DashboardContent(
     activity: List<com.medinest.professional.core.model.ActivityItem> = emptyList(),
     recentConsultations: List<com.medinest.professional.core.model.ActivityItem> = emptyList(),
     recentReports: List<com.medinest.professional.core.model.ActivityItem> = emptyList(),
+    /** Personal and family use: today's medicines, shown under the search bar. */
+    todayCard: @Composable () -> Unit = {},
 ) {
     val s = MediNestTheme.spacing
     val c = MediNestTheme.colors
@@ -119,6 +123,7 @@ internal fun DashboardContent(
         com.medinest.professional.core.designsystem.component.GlassSearchBar(
             stringResource(if (actions.family) R.string.search_family_hint else R.string.search_patients_hint), actions.searchPatients, Modifier.staggeredEnter(0),
         )
+        todayCard()
 
         val heroPress = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         HeroCard(
@@ -184,7 +189,7 @@ internal fun DashboardContent(
             }
         }
         if (recentConsultations.isNotEmpty()) {
-            SectionHeading(stringResource(R.string.dash_recent_consultations))
+            SectionHeading(stringResource(if (com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current) R.string.dash_recent_doctor_visits else R.string.dash_recent_consultations))
             val zone = java.time.ZoneId.systemDefault()
             recentConsultations.forEachIndexed { i, cItem ->
                 com.medinest.professional.feature.patients.ActivityRowCard(cItem, zone, Modifier.staggeredEnter(6 + i), showPatient = true, onClick = { actions.openPatient(cItem.patientId) })

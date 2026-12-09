@@ -1,5 +1,10 @@
 package com.medinest.professional.feature.analytics
 
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -44,7 +49,9 @@ class PatientTrendsViewModel @Inject constructor(
     private val patients: PatientRepository,
     savedState: SavedStateHandle,
 ) : ViewModel() {
-    val patientId: String = checkNotNull(savedState.get<String>("patientId"))
+    /** From the route on a patient's trends page; chosen with [select] on the family Health tab. */
+    var patientId: String = savedState.get<String>("patientId").orEmpty()
+        private set
     private val _query = MutableStateFlow(TrendQuery())
     val query: StateFlow<TrendQuery> = _query.asStateFlow()
     private val _result = MutableStateFlow<LoadState<TrendResult>>(LoadState.Loading)
@@ -58,7 +65,18 @@ class PatientTrendsViewModel @Inject constructor(
     private val _zone = MutableStateFlow(ZoneId.systemDefault())
     val zone: StateFlow<ZoneId> = _zone.asStateFlow()
 
-    init {
+    init { if (patientId.isNotEmpty()) reload() }
+
+    /** Switches to another family member and reloads everything for them. */
+    fun select(id: String) {
+        if (id == patientId) return
+        patientId = id
+        _labTests.value = emptyList(); _meds.value = emptyList(); _patient.value = null
+        _query.update { it.copy(labTest = null) }
+        reload()
+    }
+
+    private fun reload() {
         viewModelScope.launch {
             runCatching { _zone.value = repo.clinicZone() }
             runCatching { _patient.value = patients.observePatient(patientId).first() }
@@ -114,4 +132,25 @@ class ClinicAnalyticsViewModel @Inject constructor(private val repo: AnalyticsRe
         _state.value = LoadState.Loading
         _state.value = try { LoadState.Ready(repo.clinic()) } catch (e: CancellationException) { throw e } catch (e: Exception) { LoadState.Error(e.toFormError().message) }
     }
+}
+
+/** Family Health tab: everyone in the family, the chosen member's medicine adherence, and their trends. */
+@HiltViewModel
+class FamilyHealthViewModel @Inject constructor(
+    patients: PatientRepository,
+    private val activity: com.medinest.professional.core.data.ActivityRepository,
+) : ViewModel() {
+    val members: StateFlow<List<Patient>> = patients.observeDirectory(com.medinest.professional.core.model.PatientFilter())
+        .map { l -> l.map { it.patient } }
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val _selected = MutableStateFlow<String?>(null)
+    val selected: StateFlow<String?> = _selected.asStateFlow()
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val adherence: StateFlow<com.medinest.professional.core.model.AdherenceSummary?> = _selected
+        .flatMapLatest { id -> if (id == null) flowOf(null) else activity.adherence(id, 30).catch { emit(com.medinest.professional.core.model.AdherenceSummary(0, 0, 0, 0, 0, null)) } }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
+
+    fun select(id: String) { _selected.value = id }
 }
