@@ -1303,4 +1303,22 @@
     <string name="dash_recent_doctor_visits">Recent doctor visits</string>
     <string name="setup_owner_dob">Your date of birth (optional)</string>
     <string name="setup_owner_dob_hint">Adds you as the first family member, so you can track your own medicines and readings right away.</string>
+    <string name="alert_supply_title">Medicine running low: %1$s</string>
+    <plurals name="alert_supply_text">
+        <item quantity="one">%1$s: about %2$d day left. Time to refill.</item>
+        <item quantity="other">%1$s: about %2$d days left. Time to refill.</item>
+    </plurals>
+    <plurals name="supply_days_left">
+        <item quantity="one">About %d day left</item>
+        <item quantity="other">About %d days left</item>
+    </plurals>
+    <string name="lab_range_desc">Value %1$s; lab range %2$s to %3$s</string>
+    <string name="visit_prep">Prepare for a doctor visit (PDF)</string>
+    <string name="quick_log">Quick log</string>
+    <string name="quick_log_reading">Reading</string>
+    <string name="quick_log_symptom">Symptom</string>
+    <string name="quick_log_value">Value</string>
+    <string name="quick_log_lower">Lower</string>
+    <string name="quick_log_symptom_name">What do they feel? (e.g. headache)</string>
+    <string name="quick_log_severity">How bad: %1$d of 10</string>
 </resources>

@@ -139,3 +139,22 @@ object MedicationSafety {
         return out
     }
 }
+
+/** How long a medicine's supply lasts, from the doses left and how many the reminders schedule per day. */
+object SupplyForecast {
+    /** Countdown reminders go out once at each of these points. */
+    val ALERT_DAYS = listOf(7, 3, 1)
+
+    /** Average doses per day for a reminder: daily = times per day; weekly = times x days / 7; every N days = times / N. */
+    fun dosesPerDay(times: Int, scheduleType: String, daysOfWeek: Int, intervalDays: Int?): Double = when (scheduleType) {
+        "WEEKDAYS" -> times * daysOfWeek.coerceAtLeast(1) / 7.0
+        "INTERVAL_DAYS" -> times / (intervalDays ?: 1).coerceAtLeast(1).toDouble()
+        else -> times.toDouble()
+    }
+
+    /** Whole days of supply left, or null when nothing is scheduled. */
+    fun daysLeft(remaining: Int, perDay: Double): Int? = if (perDay <= 0.0) null else kotlin.math.floor(remaining / perDay).toInt()
+
+    /** The countdown point to announce now, if [days] has reached one that was not announced yet ([lastAlerted]). */
+    fun alertDue(days: Int, lastAlerted: Int?): Int? = ALERT_DAYS.filter { days <= it }.minOrNull()?.takeIf { lastAlerted == null || it < lastAlerted }
+}

@@ -69,6 +69,16 @@ data class LabResult(
 enum class RefStatus { WITHIN, BELOW, ABOVE, UNKNOWN }
 
 object LabMath {
+    /**
+     * Position (0..1) of [v] on a bar where the reference range [lo, hi] fills the middle third:
+     * 1/3 = lower limit, 2/3 = upper limit; one range-width beyond either limit reaches the end.
+     */
+    fun rangePosition(v: Double, lo: Double, hi: Double): Double {
+        val w = hi - lo
+        if (w <= 0) return 0.5
+        return ((v - lo) / w / 3.0 + 1.0 / 3.0).coerceIn(0.0, 1.0)
+    }
+
     /** Compares only with the interval printed by the laboratory; without one the status is UNKNOWN. */
     fun refStatus(r: LabResult): RefStatus {
         val v = r.valueNum ?: return RefStatus.UNKNOWN
