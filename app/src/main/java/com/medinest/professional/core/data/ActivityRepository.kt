@@ -453,6 +453,31 @@ class ActivityRepository @Inject constructor(
         )
     }
 
+    /** Set by Hilt after construction; null in tests that build the repository by hand. */
+    @set:javax.inject.Inject var vaccines: com.medinest.professional.core.database.dao.PediatricDao? = null
+
+    /** Vaccine reminders: a week before, the day before and on the due date of each dose still due. */
+    private suspend fun vaccineReminders(patientId: String, name: String, notify: (String, String, String, Int) -> Unit) {
+        val dao = vaccines ?: return
+        val today = LocalDate.now(clock.withZone(zone()))
+        val sent = context.getSharedPreferences("vaccine_alerts", android.content.Context.MODE_PRIVATE)
+        for (v in dao.dueVaccinations(patientId, today.toEpochDay(), today.plusDays(7).toEpochDay())) {
+            val due = LocalDate.ofEpochDay(v.dueOn ?: continue)
+            val daysBefore = java.time.temporal.ChronoUnit.DAYS.between(today, due)
+            val point = com.medinest.professional.core.model.EpiSchedulePakistan.REMIND_DAYS_BEFORE.filter { daysBefore <= it }.minOrNull() ?: continue
+            val key = "${v.id}:$point"
+            if (sent.getBoolean(key, false)) continue
+            sent.edit().putBoolean(key, true).apply()
+            val what = v.vaccineName + (v.doseLabel?.let { " ($it)" } ?: "")
+            val text = when (daysBefore) {
+                0L -> context.getString(R.string.alert_vaccine_today, what)
+                1L -> context.getString(R.string.alert_vaccine_tomorrow, what)
+                else -> context.getString(R.string.alert_vaccine_soon, what, daysBefore.toInt())
+            }
+            notify(patientId, context.getString(R.string.alert_vaccine_title, name), text, key.hashCode())
+        }
+    }
+
     /** Days of supply left for each tracked medicine of [patientId] (medicine id to days), from its active reminders. */
     internal suspend fun supplyDays(patientId: String): Map<String, Int> {
         val perDay = dao.activeRemindersFor(patientId).groupBy { it.patientMedicationId }.mapValues { (_, rs) ->
@@ -518,6 +543,7 @@ class ActivityRepository @Inject constructor(
                 }
             }
             if (p.refillAlerts) supplyCountdown(p.patientId, patient.fullName, notify)
+            if (!p.muted) vaccineReminders(p.patientId, patient.fullName, notify)
             if (p.refillAlerts) {
                 val lowMeds = meds.lowRefillMedications(p.patientId)
                 // At most one refill reminder per patient per day (the check itself runs every 15 minutes).

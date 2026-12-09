@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the private camera scratch folder is shared, and only with the camera app for a single capture. -->
+<!-- Private cache folders only: camera scratch (one capture) and pictures the user shares (emergency card). -->
 <paths>
     <cache-path name="camera" path="camera/" />
+    <cache-path name="shared" path="shared/" />
 </paths>
