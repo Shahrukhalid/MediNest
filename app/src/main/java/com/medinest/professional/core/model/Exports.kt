@@ -79,7 +79,7 @@ object PatientHistoryDocument {
 object VisitPrepDocument {
     private val DAY = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
 
-    fun lines(p: FhirExportInput, adherencePercent: Double?, today: LocalDate): List<Pair<String, Int>> = buildList {
+    fun lines(p: FhirExportInput, adherencePercent: Double?, today: LocalDate, questions: List<String> = emptyList()): List<Pair<String, Int>> = buildList {
         add("Visit summary" to 2)
         add(p.fullName to 1)
         add("Born ${DAY.format(p.dateOfBirth)} (${PatientAge.describe(p.dateOfBirth, today)}) · prepared ${DAY.format(today)}" to 0)
@@ -103,7 +103,10 @@ object VisitPrepDocument {
             "${l.testName}: ${l.valueText} ${l.unit}".trim() + " (range ${l.refLow?.let(::fmt) ?: ""}–${l.refHigh?.let(::fmt) ?: ""}, ${DAY.format(l.date)})"
         }, "None.")
         add("Questions for the doctor" to 1)
-        repeat(4) { add("${it + 1}. ________________________________________________" to 0) }
+        val qs = questions.map { it.trim() }.filter { it.isNotEmpty() }
+        qs.forEachIndexed { i, q -> add("${i + 1}. $q" to 0) }
+        // Room for what comes up at the visit: always at least two blank lines, four when nothing was written.
+        repeat(if (qs.isEmpty()) 4 else 2) { add("${qs.size + it + 1}. ________________________________________________" to 0) }
         add("Not a medical record. Prepared from information entered in MediNest." to 0)
     }
 

@@ -315,7 +315,10 @@ class ActivityRepository @Inject constructor(
         if (existing != null && DoseOutcome.parse(existing.outcome) != DoseOutcome.SNOOZED) {
             throw ConflictException("This dose is already recorded")
         }
-        if (slot.at.isAfter(clock.instant().plusSeconds(3600))) {
+        // Taken or skipped may be marked early for any dose today (people take the morning pill early); a snooze, or
+        // a dose on a later day, only once it is within the hour.
+        val laterDay = slot.at.atZone(zone()).toLocalDate().isAfter(clock.instant().atZone(zone()).toLocalDate())
+        if (slot.at.isAfter(clock.instant().plusSeconds(3600)) && (outcome == DoseOutcome.SNOOZED || laterDay)) {
             throw ValidationException("time", "This dose is not due yet")
         }
         val snoozedUntil = if (outcome == DoseOutcome.SNOOZED) clock.instant().plusSeconds(slot.snoozeMinutes * 60L) else null
@@ -489,6 +492,15 @@ class ActivityRepository @Inject constructor(
         }.toMap()
     }
 
+    /** How many active medicines of [patientId] have no reminder set (for the "set up a reminder" prompt). */
+    fun medicinesWithoutReminder(patientId: String): Flow<Int> = flow {
+        requirePatient(patientId, Permission.VIEW_CLINICAL_NOTES, Permission.RECORD_VITALS)
+        emitAll(dao.observeReminders(patientId).map { rs ->
+            val covered = rs.filter { it.active }.map { it.patientMedicationId }.toSet()
+            meds.activeMedications(patientId).count { it.id !in covered }
+        })
+    }
+
     /** Days of supply left per medicine, refreshed whenever reminders or recorded doses change. */
     fun observeSupplyDays(patientId: String): Flow<Map<String, Int>> = flow {
         requirePatient(patientId, Permission.VIEW_CLINICAL_NOTES, Permission.RECORD_VITALS)
@@ -561,9 +573,20 @@ class ActivityRepository @Inject constructor(
             }
             if (updated != p) dao.upsertPrefs(updated)
         }
+        // People whose alert settings were never saved get the defaults (on): medicine countdown and vaccine
+        // reminders still go out. Anyone with saved settings, muted or not, was handled above.
+        val saved = dao.allPrefsPatientIds().toSet()
+        val today = LocalDate.now(clock.withZone(zone()))
+        val unsaved = (dao.activeReminders().map { it.patientId } +
+            (vaccines?.patientsWithDueVaccines(today.toEpochDay(), today.plusDays(7).toEpochDay()) ?: emptyList())).toSet() - saved
+        for (pid in unsaved) {
+            val patient = patients.getById(pid) ?: continue
+            supplyCountdown(pid, patient.fullName, notify)
+            vaccineReminders(pid, patient.fullName, notify)
+        }
     }
 
-    internal suspend fun medicationAlert(id: String, at: Long, isSnooze: Boolean = false, notify: (patientId: String, title: String, text: String, id: Int) -> Unit) {
+    internal suspend fun medicationAlert(id: String, at: Long, isSnooze: Boolean = false, notify: (patientId: String, title: String, text: String, id: Int, dose: DoseAlert) -> Unit) {
         val r = dao.reminder(id)?.takeIf { it.active } ?: return
         val prefs = dao.prefs(r.patientId)
         if (prefs != null && (prefs.muted || !prefs.medications)) return
@@ -574,10 +597,7 @@ class ActivityRepository @Inject constructor(
         val patient = patients.getById(r.patientId) ?: return
         val med = meds.activeMedications(r.patientId).firstOrNull { it.id == r.patientMedicationId } ?: return
         val nid = (r.id + at).hashCode()
-        PatientAlerts.pendingDose = DoseAlert(r.id, at, nid)
-        try {
-            notify(r.patientId, context.getString(R.string.alert_dose_title, patient.fullName), context.getString(R.string.alert_dose_text, med.medicineName), nid)
-        } finally { PatientAlerts.pendingDose = null }
+        notify(r.patientId, context.getString(R.string.alert_dose_title, patient.fullName), context.getString(R.string.alert_dose_text, med.medicineName), nid, DoseAlert(r.id, at, nid))
     }
 
     internal companion object { const val ALERT_ACTOR = "notification" }
@@ -605,8 +625,6 @@ internal data class DoseAlert(val reminderId: String, val at: Long, val notifica
 internal object PatientAlerts {
     const val CHANNEL = "patient_alerts"
 
-    /** Set while a dose alert is being posted, so the notification gets Taken / Skip / Snooze buttons. */
-    @Volatile var pendingDose: DoseAlert? = null
 
     private fun doseAction(ctx: Context, d: DoseAlert, outcome: DoseOutcome, label: Int): NotificationCompat.Action {
         val i = Intent(ctx, DoseActionReceiver::class.java).setAction("com.medinest.DOSE_${outcome.name}")
@@ -615,7 +633,8 @@ internal object PatientAlerts {
         return NotificationCompat.Action.Builder(0, ctx.getString(label), pi).build()
     }
 
-    fun post(ctx: Context, patientId: String, title: String, text: String, id: Int) {
+    /** [dose]: for a medicine reminder, adds Taken / Snooze / Skip buttons for exactly that dose. */
+    fun post(ctx: Context, patientId: String, title: String, text: String, id: Int, dose: DoseAlert? = null) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.channel_patient_alerts), NotificationManager.IMPORTANCE_HIGH))
@@ -626,7 +645,7 @@ internal object PatientAlerts {
             .setContentTitle(title).setContentText(text)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
             .setContentIntent(open).setAutoCancel(true).setGroup("patient-$patientId")
-        pendingDose?.let { d ->
+        dose?.let { d ->
             b.addAction(doseAction(ctx, d, DoseOutcome.TAKEN, R.string.dose_action_taken))
             b.addAction(doseAction(ctx, d, DoseOutcome.SNOOZED, R.string.dose_action_snooze))
             b.addAction(doseAction(ctx, d, DoseOutcome.SKIPPED, R.string.dose_action_skip))
@@ -653,7 +672,7 @@ class MedicationReminderWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val id = inputData.getString("id") ?: return Result.success()
         val isSnooze = inputData.getBoolean("snoozed", false)
-        repo.medicationAlert(id, inputData.getLong("at", 0), isSnooze) { pid, t, x, n -> PatientAlerts.post(applicationContext, pid, t, x, n) }
+        repo.medicationAlert(id, inputData.getLong("at", 0), isSnooze) { pid, t, x, n, d -> PatientAlerts.post(applicationContext, pid, t, x, n, d) }
         if (!isSnooze) repo.scheduleNext(id)
         return Result.success()
     }

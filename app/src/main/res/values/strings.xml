@@ -1321,7 +1321,7 @@
     <string name="quick_log_lower">Lower</string>
     <string name="quick_log_symptom_name">What do they feel? (e.g. headache)</string>
     <string name="quick_log_severity">How bad: %1$d of 10</string>
-    <string name="app_locked">MediNest is locked. Use your fingerprint to open it.</string>
+    <string name="app_locked">MediNest is locked. Use your fingerprint or your phone\'s PIN, pattern or password to open it.</string>
     <string name="unlock">Unlock</string>
     <string name="add_epi_schedule">Add Pakistan EPI schedule</string>
     <string name="add_epi_schedule_hint">Adds the national doses from birth to 15 months as due, with reminders a week before, the day before and on the day. Confirm each dose with your vaccinator.</string>
@@ -1335,4 +1335,16 @@
     <string name="emergency_lock_screen_confirm">Set lock screen</string>
     <string name="emergency_lock_screen_done">Lock screen updated.</string>
     <string name="emergency_lock_screen_failed">Could not set the lock screen on this phone.</string>
+    <string name="quick_log_sugar_fasting">Sugar (fasting)</string>
+    <string name="quick_log_sugar_meal">Sugar (after meal)</string>
+    <string name="today_meds_setup_title">Set up medicine reminders</string>
+    <plurals name="today_meds_setup_body">
+        <item quantity="one">%d medicine has no reminder yet. Add times and MediNest will remind you and track each dose here.</item>
+        <item quantity="other">%d medicines have no reminder yet. Add times and MediNest will remind you and track each dose here.</item>
+    </plurals>
+    <string name="today_meds_setup_action">Open family</string>
+    <string name="visit_questions_title">Questions for the doctor</string>
+    <string name="visit_questions_hint">Add questions whenever you think of them, one per line. They are saved on this phone and printed on the visit summary.</string>
+    <string name="visit_questions_field">Your questions</string>
+    <string name="visit_questions_print">Print summary</string>
 </resources>

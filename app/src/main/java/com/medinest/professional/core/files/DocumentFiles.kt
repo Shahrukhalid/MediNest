@@ -56,6 +56,13 @@ class DocumentStore @Inject constructor(
         return bytes
     }
 
+    /** Streams the decrypted original into [output] and verifies it against its recorded SHA-256; returns its size. */
+    fun copyTo(path: String, expectedSha256: String, output: java.io.OutputStream): Long {
+        val (hash, size) = File(dir, path).inputStream().buffered().use { FileCipher.decryptTo(keys.dataKey(), it, output) }
+        if (hash != expectedSha256) throw IOException("Document integrity check failed")
+        return size
+    }
+
     fun rawFile(path: String) = File(dir, path)
 
     /** After a restore: removes stored files that the restored database no longer references. */

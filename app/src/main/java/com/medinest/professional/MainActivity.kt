@@ -27,7 +27,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         enableEdgeToEdge()
         handleLink(intent)
         // Remove plaintext render files left behind if the app was killed while a PDF was open.
-        if (savedInstanceState == null) documentStore.clearRenderCache()
+        if (savedInstanceState == null) {
+            documentStore.clearRenderCache()
+            com.medinest.professional.feature.patients.EmergencyCardImage.clearShared(this)
+        }
         // Keep patient data out of screenshots and the recent-apps preview in release builds.
         if (!BuildConfig.DEBUG) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent {

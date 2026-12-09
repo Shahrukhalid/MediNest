@@ -151,6 +151,7 @@ class PatientProfileViewModel @Inject constructor(
     private val careRepo: com.medinest.professional.core.data.CareExpansionRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val activity: com.medinest.professional.core.data.ActivityRepository? = null,
+    private val secrets: com.medinest.professional.core.data.SecretStore? = null,
     sessions: SessionManager,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -265,11 +266,16 @@ class PatientProfileViewModel @Inject constructor(
         try { onReady(interop.patientHistoryLines(patientId)) } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
     }
 
-    /** Visit summary (allergies, medicines and adherence, readings, out-of-range labs, space for questions). */
+    /** Questions for the doctor, collected over time; kept encrypted on this phone only. One per line. */
+    fun visitQuestions(): String = runCatching { secrets?.get("visitq_$patientId") }.getOrNull().orEmpty()
+
+    fun saveVisitQuestions(text: String) { runCatching { secrets?.put("visitq_$patientId", text.trim().ifEmpty { null }) } }
+
+    /** Visit summary (allergies, medicines and adherence, readings, out-of-range labs, the family's questions). */
     fun printVisitPrep(onReady: (List<Pair<String, Int>>) -> Unit) = viewModelScope.launch {
         try {
             val adherence = activity?.let { a -> runCatching { a.adherence(patientId, 30).first().adherencePercent }.getOrNull() }
-            onReady(interop.visitPrepLines(patientId, adherence))
+            onReady(interop.visitPrepLines(patientId, adherence, visitQuestions().lines()))
         } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
     }
 

@@ -24,9 +24,14 @@ object EmergencyCardImage {
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         c.drawColor(Color.rgb(24, 8, 12))
-        // Lower part of the screen, clear of the clock and the notification area.
-        val card = draw(width - width / 10, (width - width / 10) * 63 / 100, d, qr, full = false)
-        c.drawBitmap(card, (width - card.width) / 2f, height * 0.52f, null)
+        // Lower part of the screen, clear of the clock. On wide screens (tablets, foldables, landscape) the card is
+        // scaled down so it always fits in the bottom 42%.
+        val maxH = (height * 0.42f).toInt()
+        var cw = width - width / 10
+        var ch = cw * 63 / 100
+        if (ch > maxH) { ch = maxH; cw = ch * 100 / 63 }
+        val card = draw(cw, ch, d, qr, full = false)
+        c.drawBitmap(card, (width - card.width) / 2f, height * 0.52f + (maxH - ch) / 2f, null)
         card.recycle()
         return out
     }
@@ -88,12 +93,16 @@ object EmergencyCardImage {
     /** Shares the wallet card picture (save to gallery, print or send) through the system share sheet. */
     fun share(context: Context, bmp: Bitmap, title: String) {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
         val f = File(dir, "emergency-card.png")
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".camera", f)
         val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(send, title))
     }
+
+    /** Removes shared card pictures left from earlier sessions (they hold medical details). Called at app start. */
+    fun clearShared(context: Context) { File(context.cacheDir, "shared").listFiles()?.forEach { it.delete() } }
 
     /** Sets [bmp] as the lock-screen wallpaper only (the home screen keeps its own). */
     fun setLockScreen(context: Context, bmp: Bitmap) {

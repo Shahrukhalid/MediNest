@@ -67,6 +67,9 @@ interface AnalyticsDao {
     @Query("SELECT logged_at AS t, amount_ml AS v, NULL AS v2 FROM hydration_logs WHERE patient_id = :p AND entered_in_error = 0 ORDER BY logged_at")
     suspend fun hydrationSeries(p: String): List<VitalPointRow>
 
+    @Query("SELECT recorded_at AS t, value_num AS v, value2_num AS v2 FROM chronic_metric_logs WHERE patient_id = :p AND metric_name = :metric AND entered_in_error = 0 ORDER BY recorded_at")
+    suspend fun chronicSeries(p: String, metric: String): List<VitalPointRow>
+
     @Query("SELECT occurred_at AS t, CAST(severity AS REAL) AS v, NULL AS v2 FROM symptom_logs WHERE patient_id = :p AND entered_in_error = 0 ORDER BY occurred_at")
     suspend fun symptomSeveritySeries(p: String): List<VitalPointRow>
 

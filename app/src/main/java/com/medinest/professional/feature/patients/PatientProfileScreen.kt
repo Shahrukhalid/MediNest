@@ -75,6 +75,28 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
     val info by viewModel.info.collectAsStateWithLifecycle()
     val printContext = androidx.compose.ui.platform.LocalContext.current
     var accessDialog by remember { mutableStateOf(false) }
+    var questionsFor by remember { mutableStateOf<String?>(null) }
+    questionsFor?.let { name ->
+        val printCtx = androidx.compose.ui.platform.LocalContext.current
+        var text by remember { mutableStateOf(viewModel.visitQuestions()) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.saveVisitQuestions(text); questionsFor = null },
+            title = { Text(stringResource(R.string.visit_questions_title)) },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    Text(stringResource(R.string.visit_questions_hint), style = MediNestTheme.typography.bodySmall)
+                    com.medinest.professional.core.designsystem.component.FormField(stringResource(R.string.visit_questions_field), text, { text = it }, singleLine = false)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton({
+                    viewModel.saveVisitQuestions(text); questionsFor = null
+                    viewModel.printVisitPrep { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printCtx, "Visit summary $name", lines) }
+                }) { Text(stringResource(R.string.visit_questions_print)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton({ viewModel.saveVisitQuestions(text); questionsFor = null }) { Text(stringResource(R.string.save)) } },
+        )
+    }
     var archiveDialog by remember { mutableStateOf(false) }
     if (accessDialog) AccessDialog(viewModel) { accessDialog = false }
     if (archiveDialog) GlassAlertDialog(
@@ -138,9 +160,7 @@ fun PatientProfileScreen(onEdit: (String) -> Unit, openEncounter: (String) -> Un
                         Text(pt.fullName, style = MediNestTheme.typography.titleLarge, modifier = Modifier.padding(bottom = sp.sm))
                         if (viewModel.canViewClinical || viewModel.canRecordAllergy) SheetRow(stringResource(R.string.open_trends)) { openTrends(pt.id) }
                         if (manageAccess && !com.medinest.professional.core.designsystem.theme.LocalPersonalMode.current) SheetRow(stringResource(R.string.manage_access)) { accessDialog = true }
-                        if (viewModel.canViewClinical) SheetRow(stringResource(R.string.visit_prep)) {
-                            viewModel.printVisitPrep { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "Visit summary ${pt.fullName}", lines) }
-                        }
+                        if (viewModel.canViewClinical) SheetRow(stringResource(R.string.visit_prep)) { questionsFor = pt.fullName }
                         if (viewModel.canExportFhir) SheetRow(stringResource(R.string.print_history)) {
                             viewModel.printHistory { lines -> com.medinest.professional.core.print.TextDocumentPrinter.print(printContext, "MediNest history ${pt.displayId}", lines) }
                         }
