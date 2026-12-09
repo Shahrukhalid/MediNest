@@ -119,6 +119,37 @@ class PatientDocumentsViewModel @Inject constructor(
         _opened.value = "doc:$id"
     }
 
+    private val _scanning = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** True while a scanned lab sheet is being read. */
+    val scanning: kotlinx.coroutines.flow.StateFlow<Boolean> = _scanning
+
+    /**
+     * Scan a lab report in one step: store the photo, wait for its text (read on the phone), turn the rows into a
+     * draft lab report and open it, where the values show against their ranges and can be explained in plain words.
+     */
+    suspend fun scanLabReport(uri: Uri): FormError? {
+        _scanning.value = true
+        return try {
+            attempt {
+                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                val today = LocalDate.now()
+                val docId = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        repo.import(patientId, input, mime, displayName(uri), context.getString(com.medinest.professional.R.string.scan_lab_title), DocumentCategory.LAB_BLOOD, today, "")
+                    } ?: throw java.io.IOException("The photo could not be read")
+                }
+                // Text reading runs in the background; wait up to a minute, then open whatever was found.
+                kotlinx.coroutines.withTimeoutOrNull(60_000) {
+                    repo.observeDocument(docId).first { it == null || it.ocrStatus != com.medinest.professional.core.model.OcrStatus.PENDING }
+                }
+                _opened.value = "lab:" + repo.createLabReport(patientId, docId, today, null, DocumentCategory.LAB_BLOOD)
+            }
+        } finally {
+            _scanning.value = false
+            if (uri.authority == context.packageName + ".camera") clearCamera()
+        }
+    }
+
     suspend fun newLabReport(date: LocalDate, labName: String, category: DocumentCategory): FormError? = attempt {
         _opened.value = "lab:" + repo.createLabReport(patientId, null, date, labName, category)
     }

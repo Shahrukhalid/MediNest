@@ -1347,4 +1347,23 @@
     <string name="visit_questions_hint">Add questions whenever you think of them, one per line. They are saved on this phone and printed on the visit summary.</string>
     <string name="visit_questions_field">Your questions</string>
     <string name="visit_questions_print">Print summary</string>
+    <string name="widget_title">Today\'s medicines</string>
+    <string name="widget_description">Today\'s medicines with a Taken button, and Quick log</string>
+    <string name="widget_progress">Medicines: %1$d of %2$d done</string>
+    <string name="widget_next">Next %1$s: %2$s, %3$s</string>
+    <string name="widget_none">No medicine reminders today.</string>
+    <string name="widget_all_done">All done for today.</string>
+    <string name="scan_lab">Scan a lab report</string>
+    <string name="scan_lab_reading">Reading the report…</string>
+    <string name="scan_lab_title">Scanned lab report</string>
+    <string name="scan_lab_hint">Take a clear photo of the printed report. MediNest reads the values on this phone, shows each against the lab\'s range, and can explain them in plain words. Check each value against the paper before saving.</string>
+    <string name="pregnancy_title">Pregnancy at a glance</string>
+    <string name="pregnancy_lmp">First day of last period</string>
+    <string name="pregnancy_lmp_hint">Enter the first day of the last period to see the estimated due date, the current week and when the next check-up is due.</string>
+    <string name="pregnancy_week">Week %1$d + %2$d days, trimester %3$d</string>
+    <string name="pregnancy_due">Estimated due date %1$s (%2$d days to go)</string>
+    <string name="pregnancy_next_contact">Next antenatal check-up: around week %1$d (%2$s)</string>
+    <string name="pregnancy_note">Estimates from the last period. If your doctor gives a due date from an ultrasound, use that. WHO recommends at least eight check-ups: by week 12, then weeks 20, 26, 30, 34, 36, 38 and 40. Ask about the tetanus (Td) vaccine at your first visit.</string>
+    <string name="pregnancy_change">Change date</string>
+    <string name="pregnancy_clear">Clear</string>
 </resources>

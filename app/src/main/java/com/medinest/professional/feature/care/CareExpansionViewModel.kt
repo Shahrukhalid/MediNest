@@ -54,8 +54,23 @@ class CareExpansionViewModel @Inject constructor(
     private val repo: CareExpansionRepository,
     sessions: SessionManager,
     savedState: SavedStateHandle,
+    private val secrets: com.medinest.professional.core.data.SecretStore,
 ) : ViewModel() {
     val patientId: String = checkNotNull(savedState.get<String>("patientId"))
+
+    /** First day of the last period, for the pregnancy guide; kept encrypted on this phone. */
+    private val _lmp = kotlinx.coroutines.flow.MutableStateFlow(runCatching { secrets.get("lmp_$patientId") }.getOrNull()?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() })
+    val lmp: kotlinx.coroutines.flow.StateFlow<java.time.LocalDate?> = _lmp
+
+    fun setLmp(raw: String): String? {
+        val d = runCatching { java.time.LocalDate.parse(raw.trim()) }.getOrNull() ?: return "Use YYYY-MM-DD"
+        if (com.medinest.professional.core.model.PregnancyGuide.status(d, java.time.LocalDate.now()) == null) return "Enter a date within the last 44 weeks"
+        runCatching { secrets.put("lmp_$patientId", d.toString()) }
+        _lmp.value = d
+        return null
+    }
+
+    fun clearLmp() { runCatching { secrets.put("lmp_$patientId", null) }; _lmp.value = null }
     private val s = sessions.current()
     val canViewCare = s?.let { it.has(Permission.VIEW_CLINICAL_NOTES) || it.has(Permission.RECORD_VITALS) } == true
     val canWriteCare = s?.let { it.has(Permission.WRITE_CLINICAL_NOTES) || it.has(Permission.RECORD_VITALS) } == true

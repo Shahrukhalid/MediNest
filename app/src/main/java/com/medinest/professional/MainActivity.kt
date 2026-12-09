@@ -49,6 +49,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     /** A patient alert was tapped: open that patient once someone is signed in (access is checked there). */
     private fun handleLink(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra(com.medinest.professional.core.data.MedicineWidget.EXTRA_QUICK_LOG, false) == true) {
+            intent.removeExtra(com.medinest.professional.core.data.MedicineWidget.EXTRA_QUICK_LOG)
+            com.medinest.professional.feature.analytics.QuickLogRequest.open.value = true
+        }
         intent?.getStringExtra(com.medinest.professional.core.data.DeepLinks.EXTRA_PATIENT)?.let {
             com.medinest.professional.core.data.DeepLinks.pendingPatient.value = it
             intent.removeExtra(com.medinest.professional.core.data.DeepLinks.EXTRA_PATIENT)

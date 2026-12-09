@@ -280,3 +280,25 @@ object CareStats {
         return completed to tasks.size
     }
 }
+
+/**
+ * Pregnancy at a glance from the first day of the last period (LMP): due date by Naegele's rule (LMP + 280 days),
+ * current week and trimester, and the antenatal contacts WHO recommends (2016: first by 12 weeks, then 20, 26, 30,
+ * 34, 36, 38 and 40 weeks). Dates are estimates; an ultrasound date from the doctor takes precedence.
+ */
+object PregnancyGuide {
+    val CONTACT_WEEKS = listOf(12, 20, 26, 30, 34, 36, 38, 40)
+
+    data class Status(val dueDate: LocalDate, val weeks: Int, val days: Int, val trimester: Int, val daysToGo: Long, val nextContactWeek: Int?, val nextContactDate: LocalDate?)
+
+    /** Null when [lmp] is in the future or more than 44 weeks ago (not a current pregnancy). */
+    fun status(lmp: LocalDate, today: LocalDate): Status? {
+        val elapsed = java.time.temporal.ChronoUnit.DAYS.between(lmp, today)
+        if (elapsed < 0 || elapsed > 44 * 7) return null
+        val weeks = (elapsed / 7).toInt()
+        val due = lmp.plusDays(280)
+        val next = CONTACT_WEEKS.firstOrNull { lmp.plusWeeks(it.toLong()) >= today }
+        return Status(due, weeks, (elapsed % 7).toInt(), when { weeks < 13 -> 1; weeks < 28 -> 2; else -> 3 },
+            java.time.temporal.ChronoUnit.DAYS.between(today, due), next, next?.let { lmp.plusWeeks(it.toLong()) })
+    }
+}

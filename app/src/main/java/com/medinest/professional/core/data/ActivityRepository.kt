@@ -354,6 +354,7 @@ class ActivityRepository @Inject constructor(
             audit.log(actorId, auditAction, "patient", patientId)
         }
         if (tx != null) tx.run(write) else write()
+        MedicineWidget.refresh(context)
         if (snoozedUntil != null) {
             scheduleSnooze(slot.reminderId, scheduledMs, snoozedUntil)
         } else {
@@ -490,6 +491,34 @@ class ActivityRepository @Inject constructor(
             val left = m.remainingDoses ?: return@mapNotNull null
             SupplyForecast.daysLeft(left, perDay[m.id] ?: 0.0)?.let { m.id to it }
         }.toMap()
+    }
+
+    /**
+     * Today's medicines across everyone, for the home-screen widget. Read without a session (the widget lives
+     * outside the app); only first names and medicine names are returned.
+     */
+    internal suspend fun widgetToday(): MedicineWidget.Today {
+        val z = zone()
+        val now = clock.instant()
+        val day = now.atZone(z).toLocalDate()
+        val slots = mutableListOf<MedicineWidget.Dose>()
+        for ((pid, rs) in dao.activeReminders().groupBy { it.patientId }) {
+            val p = patients.getById(pid) ?: continue
+            if (p.isArchived) continue
+            val prefs = dao.prefs(pid)
+            if (prefs != null && (prefs.muted || !prefs.medications)) continue
+            val names = meds.activeMedications(pid).associate { it.id to it.medicineName }
+            for (r in rs) {
+                val med = names[r.patientMedicationId] ?: continue
+                for (at in ReminderSchedule.slots(r.toModel(med), day, z)) {
+                    val outcome = DoseOutcome.parse(dao.findDose(r.id, at.toEpochMilli())?.outcome)
+                    slots += MedicineWidget.Dose(r.id, at.toEpochMilli(), p.fullName.substringBefore(' '), med,
+                        outcome == DoseOutcome.TAKEN || outcome == DoseOutcome.SKIPPED)
+                }
+            }
+        }
+        slots.sortBy { it.at }
+        return MedicineWidget.Today(slots.count { it.done }, slots.size, slots.firstOrNull { !it.done })
     }
 
     /** How many active medicines of [patientId] have no reminder set (for the "set up a reminder" prompt). */
@@ -686,6 +715,7 @@ class ActivityWatcherWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         repo.sweep { pid, t, x, n -> PatientAlerts.post(applicationContext, pid, t, x, n) }
+        MedicineWidget.refresh(applicationContext)
         return Result.success()
     }
 }
@@ -707,5 +737,72 @@ class DoseActionReceiver : android.content.BroadcastReceiver() {
                 NotificationManagerCompat.from(context).cancel(nid)
             } finally { pending.finish() }
         }
+    }
+}
+
+/**
+ * Home-screen widget: today's medicines done out of due, the next dose, and Taken / Quick log buttons.
+ * Taken goes through [DoseActionReceiver], the same path as the notification button.
+ */
+@dagger.hilt.android.AndroidEntryPoint
+class MedicineWidget : android.appwidget.AppWidgetProvider() {
+    @javax.inject.Inject lateinit var repo: ActivityRepository
+
+    data class Dose(val reminderId: String, val at: Long, val firstName: String, val medicine: String, val done: Boolean)
+    data class Today(val done: Int, val total: Int, val next: Dose?)
+
+    override fun onUpdate(context: Context, manager: android.appwidget.AppWidgetManager, ids: IntArray) {
+        val pending = goAsync()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                val today = runCatching { repo.widgetToday() }.getOrNull()
+                ids.forEach { manager.updateAppWidget(it, views(context, today)) }
+            } finally { pending.finish() }
+        }
+    }
+
+    companion object {
+        /** Redraws every placed widget (after a dose is recorded, and with the 15-minute background check). */
+        fun refresh(context: Context) {
+            val m = android.appwidget.AppWidgetManager.getInstance(context) ?: return
+            val ids = m.getAppWidgetIds(android.content.ComponentName(context, MedicineWidget::class.java))
+            if (ids.isEmpty()) return
+            context.sendBroadcast(Intent(context, MedicineWidget::class.java)
+                .setAction(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
+        }
+
+        private fun views(ctx: Context, t: Today?): android.widget.RemoteViews {
+            val v = android.widget.RemoteViews(ctx.packageName, R.layout.widget_today)
+            val openApp = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            v.setOnClickPendingIntent(R.id.widget_root, openApp)
+            val quickLog = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java).putExtra(EXTRA_QUICK_LOG, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            v.setOnClickPendingIntent(R.id.widget_quick_log, quickLog)
+            if (t == null || t.total == 0) {
+                v.setTextViewText(R.id.widget_title, ctx.getString(R.string.widget_title))
+                v.setTextViewText(R.id.widget_next, ctx.getString(R.string.widget_none))
+                v.setViewVisibility(R.id.widget_taken, android.view.View.GONE)
+                return v
+            }
+            v.setTextViewText(R.id.widget_title, ctx.getString(R.string.widget_progress, t.done, t.total))
+            val next = t.next
+            if (next == null) {
+                v.setTextViewText(R.id.widget_next, ctx.getString(R.string.widget_all_done))
+                v.setViewVisibility(R.id.widget_taken, android.view.View.GONE)
+            } else {
+                val time = java.time.format.DateTimeFormatter.ofPattern("h:mm a").withZone(java.time.ZoneId.systemDefault()).format(Instant.ofEpochMilli(next.at))
+                v.setTextViewText(R.id.widget_next, ctx.getString(R.string.widget_next, time, next.firstName, next.medicine))
+                v.setViewVisibility(R.id.widget_taken, android.view.View.VISIBLE)
+                val nid = (next.reminderId + next.at).hashCode()
+                val taken = Intent(ctx, DoseActionReceiver::class.java).setAction("com.medinest.WIDGET_TAKEN")
+                    .putExtra("id", next.reminderId).putExtra("at", next.at).putExtra("nid", nid).putExtra("outcome", DoseOutcome.TAKEN.name)
+                v.setOnClickPendingIntent(R.id.widget_taken, PendingIntent.getBroadcast(ctx, 2, taken, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            }
+            return v
+        }
+
+        const val EXTRA_QUICK_LOG = "open_quick_log"
     }
 }
