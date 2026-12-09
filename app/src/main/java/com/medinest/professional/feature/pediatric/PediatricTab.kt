@@ -495,6 +495,13 @@ private fun VaccineSection(vm: PediatricViewModel) {
     var giving by remember { mutableStateOf<String?>(null) }
     Text(stringResource(R.string.vaccine_schedule_note), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
     if (vm.canRecord) MediNestButton(stringResource(R.string.add_vaccination), { adding = true }, Modifier.fillMaxWidth())
+    if (vm.canRecord) {
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        var epiError by remember { mutableStateOf<String?>(null) }
+        MediNestButton(stringResource(R.string.add_epi_schedule), { scope.launch { epiError = vm.addEpiSchedule()?.message } }, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
+        Text(stringResource(R.string.add_epi_schedule_hint), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        epiError?.let { Text(it, color = MediNestTheme.colors.critical) }
+    }
     LoadList(vac, stringResource(R.string.none_recorded)) { v ->
         NeuCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {

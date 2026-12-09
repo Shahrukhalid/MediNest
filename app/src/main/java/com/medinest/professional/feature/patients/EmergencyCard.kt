@@ -1,5 +1,7 @@
 package com.medinest.professional.feature.patients
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.aspectRatio
@@ -286,6 +288,36 @@ fun EmergencyCardScreen(vm: EmergencyCardViewModel = hiltViewModel()) {
                 }
             }
         }
+        var lockAsk by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        var imageMsg by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        MediNestButton(stringResource(R.string.emergency_wallet), {
+            scope.launch {
+                val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { EmergencyCardImage.wallet(d, code?.asAndroidBitmap()) }
+                EmergencyCardImage.share(context, bmp, context.getString(R.string.emergency_wallet))
+            }
+        }, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
+        MediNestButton(stringResource(R.string.emergency_lock_screen), { lockAsk = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
+        imageMsg?.let { Text(it, style = MediNestTheme.typography.labelSmall) }
+        if (lockAsk) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { lockAsk = false },
+            title = { Text(stringResource(R.string.emergency_lock_screen)) },
+            text = { Text(stringResource(R.string.emergency_lock_screen_body)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton({
+                    lockAsk = false
+                    scope.launch {
+                        val dm = context.resources.displayMetrics
+                        imageMsg = runCatching {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                EmergencyCardImage.setLockScreen(context, EmergencyCardImage.lockScreen(d, code?.asAndroidBitmap(), dm.widthPixels, dm.heightPixels))
+                            }
+                        }.fold({ context.getString(R.string.emergency_lock_screen_done) }, { context.getString(R.string.emergency_lock_screen_failed) })
+                    }
+                }) { Text(stringResource(R.string.emergency_lock_screen_confirm)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton({ lockAsk = false }) { Text(stringResource(R.string.cancel)) } },
+        )
         MediNestButton(stringResource(R.string.emergency_share), {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                 .putExtra(Intent.EXTRA_SUBJECT, "Emergency medical ID: ${d.patient.fullName}")

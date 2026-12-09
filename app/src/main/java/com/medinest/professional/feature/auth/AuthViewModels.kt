@@ -1,5 +1,6 @@
 package com.medinest.professional.feature.auth
 
+import kotlinx.coroutines.flow.first
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.medinest.professional.core.data.AuthRepository
@@ -147,9 +148,16 @@ data class LoginForm(
 class LoginViewModel @Inject constructor(
     private val auth: AuthRepository,
     sessions: SessionManager,
-    prefs: com.medinest.professional.core.data.preferences.UserPreferencesRepository,
+    private val prefs: com.medinest.professional.core.data.preferences.UserPreferencesRepository,
     private val secrets: com.medinest.professional.core.data.SecretStore,
 ) : ViewModel() {
+    /** Password-free setup with the fingerprint lock on: waiting for the fingerprint before opening. */
+    private val _locked = MutableStateFlow(false)
+    val locked: StateFlow<Boolean> = _locked.asStateFlow()
+
+    /** Fingerprint accepted on the lock screen of a password-free setup. */
+    fun unlockQuick() { _locked.value = false; quickSignIn() }
+
     /** True while signing in automatically for a password-free personal setup. */
     val quick: Boolean = runCatching { secrets.get(QuickSignIn.KEY) }.getOrNull() != null
 
@@ -165,6 +173,13 @@ class LoginViewModel @Inject constructor(
 
     init {
         if (quick) viewModelScope.launch {
+            // With "Unlock with fingerprint" on, a password-free setup asks for the fingerprint before opening.
+            if (runCatching { prefs.biometricUnlock.first() }.getOrDefault(false)) _locked.value = true else quickSignIn()
+        }
+    }
+
+    private fun quickSignIn() {
+        viewModelScope.launch {
             val (u, p) = (runCatching { secrets.get(QuickSignIn.KEY) }.getOrNull() ?: return@launch).split("\n", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
             val r = runCatching { auth.login(u, p) }.getOrNull()
             // A password set later (or a changed account) makes the stored secret stale: forget it and show the form.

@@ -270,6 +270,20 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
         Biometrics.prompt(activity, title, usePassword, viewModel::biometricSucceeded, viewModel::biometricFailed)
     }
     androidx.compose.runtime.LaunchedEffect(canBio) { if (canBio) promptBio() }
+    val locked by viewModel.locked.collectAsStateWithLifecycle()
+    fun promptQuick() {
+        val activity = context.findFragmentActivity() ?: return
+        Biometrics.prompt(activity, title, usePassword, viewModel::unlockQuick, viewModel::biometricFailed)
+    }
+    androidx.compose.runtime.LaunchedEffect(locked) { if (locked) promptQuick() }
+    if (locked) {
+        AuthFrame {
+            Text(stringResource(R.string.app_locked), style = MediNestTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            FormMessage(f.message)
+            MediNestButton(stringResource(R.string.unlock), ::promptQuick, Modifier.fillMaxWidth())
+        }
+        return
+    }
     if (viewModel.quick && f.busy) {
         AuthFrame {
             com.medinest.professional.core.designsystem.component.SkeletonBlock()

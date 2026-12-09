@@ -122,3 +122,31 @@ object PediatricStats {
     fun digestion24h(logs: List<DigestionLog>, now: Instant): Digestion24h =
         Digestion24h(logs.filter { !it.at.isBefore(now.minus(Duration.ofHours(24))) }.groupingBy { it.event }.eachCount())
 }
+
+/**
+ * Pakistan's Expanded Programme on Immunization (EPI) routine schedule for children, birth to 15 months.
+ * Source: national EPI schedule as tabled in Hasan et al., Am J Trop Med Hyg 2023 (PMC9935567), and WHO EMRO Pakistan EPI.
+ * The family confirms each dose with their vaccinator; this only sets due dates and reminders.
+ */
+object EpiSchedulePakistan {
+    data class Dose(val vaccine: String, val dose: String, val ageDays: Long)
+
+    private const val W = 7L
+    val doses: List<Dose> = listOf(
+        Dose("BCG", "Birth", 0), Dose("OPV", "0", 0), Dose("Hepatitis B", "Birth", 0),
+        Dose("OPV", "1", 6 * W), Dose("Pentavalent", "1", 6 * W), Dose("PCV", "1", 6 * W), Dose("Rotavirus", "1", 6 * W),
+        Dose("OPV", "2", 10 * W), Dose("Pentavalent", "2", 10 * W), Dose("PCV", "2", 10 * W), Dose("Rotavirus", "2", 10 * W),
+        Dose("OPV", "3", 14 * W), Dose("Pentavalent", "3", 14 * W), Dose("PCV", "3", 14 * W), Dose("IPV", "1", 14 * W),
+        Dose("Measles (MR)", "1", 274), Dose("IPV", "2", 274), Dose("Typhoid conjugate (TCV)", "1", 274),
+        Dose("Measles (MR)", "2", 456),
+    )
+
+    /** Doses not yet recorded (by vaccine and dose), with their due dates from [dob]. */
+    fun missing(dob: java.time.LocalDate, recorded: List<Pair<String, String?>>): List<Pair<Dose, java.time.LocalDate>> {
+        val have = recorded.map { (v, d) -> v.trim().lowercase() to d?.trim()?.lowercase() }.toSet()
+        return doses.filter { (it.vaccine.lowercase() to it.dose.lowercase()) !in have }.map { it to dob.plusDays(it.ageDays) }
+    }
+
+    /** Reminder points before a due date: a week, a day, and the day itself. */
+    val REMIND_DAYS_BEFORE = listOf(7L, 1L, 0L)
+}
