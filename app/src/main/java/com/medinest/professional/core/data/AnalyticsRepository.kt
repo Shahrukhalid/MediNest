@@ -30,7 +30,7 @@ enum class TrendMetric(val label: String) {
     OXYGEN_SATURATION("Oxygen saturation"), RESPIRATORY_RATE("Respiratory rate"), LAB("Laboratory test"),
     FEEDING("Feeding frequency"), SLEEP("Sleep duration"), VISITS("Consultations"),
     HYDRATION("Hydration"), SYMPTOMS("Symptom severity"), PHYSICAL_ACTIVITY("Physical activity"),
-    WELLNESS("Mood & stress"),
+    WELLNESS("Mood & stress"), BLOOD_SUGAR("Blood sugar"),
 }
 
 /** Lab reference band taken from the most recent verified result that printed one; never synthesized. */
@@ -140,6 +140,14 @@ class AnalyticsRepository @Inject constructor(
             TrendMetric.VISITS -> {
                 val times = dao.patientVisitTimes(patientId).map { Instant.ofEpochMilli(it) }.filter { (from == null || !it.isBefore(from)) && (to == null || it.isBefore(to)) }
                 TrendResult(emptyList(), counts = countsFor(times, granularity, z, from, to))
+            }
+            TrendMetric.BLOOD_SUGAR -> {
+                val fasting = dao.chronicSeries(patientId, "FASTING_GLUCOSE")
+                val meal = dao.chronicSeries(patientId, "POSTPRANDIAL_GLUCOSE")
+                TrendResult(listOf(
+                    Series("Fasting", "mg/dL", prep(pts(fasting.map { it.t to it.v })), "Blood sugar readings"),
+                    Series("After meal", "mg/dL", prep(pts(meal.map { it.t to it.v })), "Blood sugar readings"),
+                ).filter { it.points.isNotEmpty() }.ifEmpty { listOf(Series("Blood sugar", "mg/dL", emptyList(), "Blood sugar readings")) })
             }
             TrendMetric.HYDRATION -> {
                 val rows = dao.hydrationSeries(patientId)

@@ -132,6 +132,35 @@ object FileCipher {
         return c.doFinal(input.readBytes())
     }
 
+    /**
+     * Decrypts [input] into [output] in chunks, without first reading the whole file into memory, and returns the
+     * plaintext SHA-256 (hex) and size. GCM authenticates only at the end, so a tampered file throws after some bytes
+     * were written: callers must treat [output] as invalid on any exception (a backup is then abandoned).
+     */
+    fun decryptTo(key: SecretKey, input: InputStream, output: OutputStream): Pair<String, Long> {
+        val header = ByteArray(16)
+        var read = 0
+        while (read < 16) {
+            val n = input.read(header, read, 16 - read)
+            if (n < 0) throw java.io.IOException("Truncated document")
+            read += n
+        }
+        if (!header.copyOfRange(0, 4).contentEquals(MAGIC)) throw java.io.IOException("Not a MediNest document")
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, header.copyOfRange(4, 16)))
+        val digest = MessageDigest.getInstance("SHA-256")
+        var total = 0L
+        fun emit(b: ByteArray?) { if (b != null && b.isNotEmpty()) { digest.update(b); output.write(b); total += b.size } }
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            emit(c.update(buf, 0, n))
+        }
+        emit(c.doFinal())
+        return digest.digest().joinToString("") { "%02x".format(it) } to total
+    }
+
     fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private class NonClosing(private val out: OutputStream) : OutputStream() {

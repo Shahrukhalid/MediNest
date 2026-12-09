@@ -172,18 +172,20 @@ class CopilotRepository @Inject constructor(
 
     fun kick() = scheduler.kick()
 
-    /** Set by [sweep] when a cloud provider could not be reached, so the worker retries with backoff. */
-    @Volatile var retryNeeded: Boolean = false
-        private set
+    /** What a sweep did: summaries written, and whether a cloud provider was unreachable (retry later). */
+    data class SweepResult(val written: Int, val retryNeeded: Boolean)
 
     /** Analyzes verified lab reports and OCR-complete documents that have no AI summary yet. Returns the number written. */
-    suspend fun sweep(limit: Int = 10): Int {
+    suspend fun sweep(limit: Int = 10): Int = sweepWithStatus(limit).written
+
+    /** Like [sweep], with the retry signal returned to the caller, so two jobs never share it. */
+    suspend fun sweepWithStatus(limit: Int = 10): SweepResult {
         val st = source.settings.first()
-        if (!st.autoAnalyze) return 0
-        val actor = ai.copilotActor(st.actorId) ?: return 0
+        if (!st.autoAnalyze) return SweepResult(0, false)
+        val actor = ai.copilotActor(st.actorId) ?: return SweepResult(0, false)
         val since = maxOf(st.enabledAt, clock.millis() - 7 * DAY_MS)
         var done = 0
-        retryNeeded = false
+        var retryNeeded = false
         try {
             // Acting as the administrator who turned it on, so their provider (own key or on-device model) is used.
             sessions.actingAs(actor) {
@@ -194,7 +196,7 @@ class CopilotRepository @Inject constructor(
             // AI turned off or not configured: stop quietly. No connection: ask WorkManager to retry later.
             retryNeeded = e is AiError.Network
         }
-        return done
+        return SweepResult(done, retryNeeded)
     }
 
     /** One item failing (access removed, record changed) must not stop the rest; AI-wide errors are rethrown. */
@@ -237,8 +239,8 @@ class CopilotSweepWorker @AssistedInject constructor(
     private val copilot: CopilotRepository,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        copilot.sweep()
-        return if (copilot.retryNeeded && runAttemptCount < 4) Result.retry() else Result.success()
+        val r = copilot.sweepWithStatus()
+        return if (r.retryNeeded && runAttemptCount < 4) Result.retry() else Result.success()
     }
 }
 

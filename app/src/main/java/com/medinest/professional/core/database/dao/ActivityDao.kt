@@ -83,6 +83,7 @@ interface ActivityDao {
     @Query("SELECT * FROM patient_alert_prefs WHERE patient_id = :patientId") fun observePrefs(patientId: String): Flow<PatientAlertPrefsEntity?>
     @Query("SELECT * FROM patient_alert_prefs WHERE patient_id = :patientId") suspend fun prefs(patientId: String): PatientAlertPrefsEntity?
     @Query("SELECT * FROM patient_alert_prefs WHERE muted = 0") suspend fun activePrefs(): List<PatientAlertPrefsEntity>
+    @Query("SELECT patient_id FROM patient_alert_prefs") suspend fun allPrefsPatientIds(): List<String>
     @Upsert suspend fun upsertPrefs(p: PatientAlertPrefsEntity)
 
     @Query(

@@ -91,6 +91,28 @@ data class EmergencyCardData(
 
 /** Plain-text emergency summary: shared as text; a shorter version ([qr]) is encoded in the card's QR code. */
 object EmergencyCardText {
+    /**
+     * Lock-screen QR: what a responder needs and nothing that identifies the person beyond their first name
+     * (no surname, no date of birth). Same priorities and size cap as [qr].
+     */
+    fun lockScreenQr(d: EmergencyCardData): String {
+        val lines = buildList {
+            add("EMERGENCY ID: ${d.patient.fullName.substringBefore(' ')}")
+            d.patient.bloodGroup?.let { add("Blood: ${it.label}") }
+            d.info?.criticalAlert?.takeIf { it.isNotBlank() }?.let { add("ALERT: $it") }
+            d.alertTags.forEach { add("ALERT: ${it.label}") }
+            d.allergies.filter { it.severity == AllergySeverity.SEVERE }.forEach { add("SEVERE ALLERGY: ${it.substance}") }
+            d.contact?.let { c -> add("Contact: ${c.name}" + (c.phone?.let { " $it" } ?: "")) }
+        }
+        val out = StringBuilder()
+        for (l in lines) {
+            val next = if (out.isEmpty()) l else "\n$l"
+            if ((out.toString() + next).toByteArray(Charsets.UTF_8).size > QR_MAX_BYTES) continue
+            out.append(next)
+        }
+        return out.toString()
+    }
+
     /** Upper bound for the QR text: small enough to stay easy to scan with any phone camera. */
     const val QR_MAX_BYTES = 600
 
@@ -294,7 +316,7 @@ fun EmergencyCardScreen(vm: EmergencyCardViewModel = hiltViewModel()) {
         MediNestButton(stringResource(R.string.emergency_wallet), {
             scope.launch {
                 val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { EmergencyCardImage.wallet(d, code?.asAndroidBitmap()) }
-                EmergencyCardImage.share(context, bmp, context.getString(R.string.emergency_wallet))
+                try { EmergencyCardImage.share(context, bmp, context.getString(R.string.emergency_wallet)) } finally { bmp.recycle() }
             }
         }, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
         MediNestButton(stringResource(R.string.emergency_lock_screen), { lockAsk = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
@@ -310,7 +332,9 @@ fun EmergencyCardScreen(vm: EmergencyCardViewModel = hiltViewModel()) {
                         val dm = context.resources.displayMetrics
                         imageMsg = runCatching {
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                EmergencyCardImage.setLockScreen(context, EmergencyCardImage.lockScreen(d, code?.asAndroidBitmap(), dm.widthPixels, dm.heightPixels))
+                                val lockQr = runCatching { qr(EmergencyCardText.lockScreenQr(d)).asAndroidBitmap() }.getOrNull()
+                                val wall = EmergencyCardImage.lockScreen(d, lockQr, dm.widthPixels, dm.heightPixels)
+                                try { EmergencyCardImage.setLockScreen(context, wall) } finally { wall.recycle(); lockQr?.recycle() }
                             }
                         }.fold({ context.getString(R.string.emergency_lock_screen_done) }, { context.getString(R.string.emergency_lock_screen_failed) })
                     }

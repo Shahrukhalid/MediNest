@@ -76,7 +76,7 @@ fun DashboardScreen(actions: DashboardActions, viewModel: DashboardViewModel = h
     val consults by viewModel.recentConsultations.collectAsStateWithLifecycle()
     val reports by viewModel.recentReports.collectAsStateWithLifecycle()
     DashboardContent(state, actions, monthly, recent, activity, consults, reports) {
-        if (actions.family) TodayMedicinesCard()
+        if (actions.family) TodayMedicinesCard(openFamily = actions.searchPatients)
     }
 }
 

@@ -287,6 +287,9 @@ private fun clinicExport(a: ClinicAnalytics): List<PrintBlock> = buildList {
     add(PrintBlock.Text("Counts are calculated by MediNest from stored records.", 3))
 }
 
+/** Set from the Home + menu: the Health tab opens the quick log as soon as it is shown. */
+object QuickLogRequest { val open = kotlinx.coroutines.flow.MutableStateFlow(false) }
+
 /** Family Health tab: pick a member, see how well they kept to their medicines, then their charts. */
 @Composable
 fun FamilyHealthScreen(vm: FamilyHealthViewModel = hiltViewModel(), trends: PatientTrendsViewModel = hiltViewModel()) {
@@ -298,6 +301,9 @@ fun FamilyHealthScreen(vm: FamilyHealthViewModel = hiltViewModel(), trends: Pati
         if (selected == null || members.none { it.id == selected }) members.firstOrNull()?.let { vm.select(it.id) }
     }
     androidx.compose.runtime.LaunchedEffect(selected) { selected?.let(trends::select) }
+    val logResult by vm.logResult.collectAsStateWithLifecycle()
+    // A saved quick log shows up in the chart straight away.
+    androidx.compose.runtime.LaunchedEffect(logResult) { if (logResult == "") trends.refresh() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(sp.screenPadding), verticalArrangement = Arrangement.spacedBy(sp.md)) {
         SectionHeading(stringResource(R.string.health_title))
         if (members.isEmpty()) {
@@ -320,6 +326,10 @@ fun FamilyHealthScreen(vm: FamilyHealthViewModel = hiltViewModel(), trends: Pati
             }
         }
         var logOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        val requested by QuickLogRequest.open.collectAsStateWithLifecycle()
+        androidx.compose.runtime.LaunchedEffect(requested, selected) {
+            if (requested && selected != null) { QuickLogRequest.open.value = false; vm.clearLog(); logOpen = true }
+        }
         if (selected != null) MediNestButton(stringResource(R.string.quick_log), { vm.clearLog(); logOpen = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary, icon = Icons.Filled.Add)
         if (logOpen) QuickLogDialog(vm) { logOpen = false }
         if (selected != null) PatientTrendsContent(embedded = true, vm = trends)
@@ -333,6 +343,8 @@ private fun QuickLogDialog(vm: FamilyHealthViewModel, close: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(result) { if (result == "") close() }
     var symptom by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var type by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(com.medinest.professional.core.model.VitalType.BLOOD_PRESSURE) }
+    // Blood sugar is kept with the diabetes readings, not vital signs: null = a vital sign is chosen.
+    var sugar by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Boolean?>(null) }
     var v1 by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var v2 by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var name by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
@@ -353,11 +365,13 @@ private fun QuickLogDialog(vm: FamilyHealthViewModel, close: () -> Unit) {
                             com.medinest.professional.core.model.VitalType.BLOOD_PRESSURE, com.medinest.professional.core.model.VitalType.HEART_RATE,
                             com.medinest.professional.core.model.VitalType.TEMPERATURE, com.medinest.professional.core.model.VitalType.WEIGHT,
                             com.medinest.professional.core.model.VitalType.OXYGEN_SATURATION,
-                        ).forEach { t -> FilterChip(type == t, { type = t }, { Text(t.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }) }) }
+                        ).forEach { t -> FilterChip(sugar == null && type == t, { type = t; sugar = null }, { Text(t.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }) }) }
+                        FilterChip(sugar == true, { sugar = true }, { Text(stringResource(R.string.quick_log_sugar_fasting)) })
+                        FilterChip(sugar == false, { sugar = false }, { Text(stringResource(R.string.quick_log_sugar_meal)) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
-                        FormField("${stringResource(R.string.quick_log_value)} (${type.unit})", v1, { v1 = it }, Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
-                        if (type.hasSecondValue) FormField(stringResource(R.string.quick_log_lower), v2, { v2 = it }, Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                        FormField("${stringResource(R.string.quick_log_value)} (${if (sugar != null) "mg/dL" else type.unit})", v1, { v1 = it }, Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                        if (sugar == null && type.hasSecondValue) FormField(stringResource(R.string.quick_log_lower), v2, { v2 = it }, Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
                     }
                 } else {
                     FormField(stringResource(R.string.quick_log_symptom_name), name, { name = it })
@@ -368,7 +382,13 @@ private fun QuickLogDialog(vm: FamilyHealthViewModel, close: () -> Unit) {
             }
         },
         confirmButton = {
-            androidx.compose.material3.TextButton({ if (symptom) vm.logSymptom(name, severity.toInt()) else vm.logReading(type, v1, v2) }) { Text(stringResource(R.string.save)) }
+            androidx.compose.material3.TextButton({
+                when {
+                    symptom -> vm.logSymptom(name, severity.toInt())
+                    sugar != null -> vm.logGlucose(v1, sugar == true)
+                    else -> vm.logReading(type, v1, v2)
+                }
+            }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { androidx.compose.material3.TextButton(close) { Text(stringResource(R.string.cancel)) } },
     )

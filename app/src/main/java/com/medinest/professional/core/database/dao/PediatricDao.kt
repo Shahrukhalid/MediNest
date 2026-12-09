@@ -51,6 +51,9 @@ interface PediatricDao {
     @Query("SELECT * FROM vaccinations WHERE patient_id = :p AND status = 'DUE' AND due_on BETWEEN :from AND :to")
     suspend fun dueVaccinations(p: String, from: Long, to: Long): List<VaccinationEntity>
 
+    @Query("SELECT DISTINCT patient_id FROM vaccinations WHERE status = 'DUE' AND due_on BETWEEN :from AND :to")
+    suspend fun patientsWithDueVaccines(from: Long, to: Long): List<String>
+
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertMilestone(e: MilestoneEntity)
     @Query("SELECT * FROM developmental_milestones WHERE patient_id = :p ORDER BY COALESCE(achieved_on, recorded_at / 86400000) DESC")
     fun observeMilestones(p: String): Flow<List<MilestoneEntity>>

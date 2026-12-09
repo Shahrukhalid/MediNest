@@ -162,10 +162,13 @@ class BackupRepository(
                 val h = HashingCopy(); plain.inputStream().use { h.copy(it, zip) }; zip.closeEntry()
                 entries += BackupManifest.Entry(BackupManifest.DATABASE, h.hex(), h.size)
                 for (r in refs) {
-                    val bytes = store.read(r.storagePath, r.sha256) // verifies the original against its recorded hash
+                    // Streamed straight into the archive (no full copy in memory) and verified against its recorded
+                    // hash; a mismatch throws and abandons the whole backup.
                     val name = BackupManifest.DOCS + r.id
-                    zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
-                    entries += BackupManifest.Entry(name, FileCipher.sha256Hex(bytes), bytes.size.toLong())
+                    zip.putNextEntry(ZipEntry(name))
+                    val size = store.copyTo(r.storagePath, r.sha256, zip)
+                    zip.closeEntry()
+                    entries += BackupManifest.Entry(name, r.sha256, size)
                 }
                 for ((pid, ref) in mediaPairs.first) {
                     val (path, sha) = MediaRef.decode(ref) ?: continue

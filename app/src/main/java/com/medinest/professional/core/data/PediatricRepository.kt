@@ -67,6 +67,9 @@ class PediatricRepository @Inject constructor(
     private val clock: Clock,
     private val careDao: CareExpansionDao? = null,
 ) {
+    /** Starts the background check that sends vaccine reminders. Set by Hilt; null in hand-built tests. */
+    @set:javax.inject.Inject var activity: ActivityRepository? = null
+
     private suspend fun requirePatient(patientId: String, vararg anyOf: Permission): Pair<Session, PatientEntity> {
         val s = sessions.current() ?: throw AccessDeniedException(anyOf.first())
         if (anyOf.none { s.has(it) }) throw AccessDeniedException(anyOf.first())
@@ -354,6 +357,7 @@ class PediatricRepository @Inject constructor(
             }
             log(s, "VACCINATION_SCHEDULE_ADDED", patientId)
         }
+        activity?.ensureWatcher()
         return missing.size
     }
 
@@ -374,6 +378,7 @@ class PediatricRepository @Inject constructor(
             )
             log(s, "VACCINATION_RECORDED", patientId)
         }
+        if (status == VaccineStatus.DUE) activity?.ensureWatcher()
     }
 
     suspend fun markVaccineGiven(id: String, givenOn: LocalDate, lot: String, site: String) {

@@ -64,6 +64,16 @@ class TodayMedicinesViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Active medicines with a dose count or schedule but no reminder: shown as a prompt to set one up. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val withoutReminders: StateFlow<Int> = patients.observeDirectory(PatientFilter())
+        .catch { emit(emptyList()) }
+        .flatMapLatest { list ->
+            if (list.isEmpty()) flowOf(0)
+            else combine(list.take(MAX_MEMBERS).map { s -> activity.medicinesWithoutReminder(s.patient.id).catch { emit(0) } }) { it.sum() }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
@@ -79,13 +89,25 @@ class TodayMedicinesViewModel @Inject constructor(
 
 /** Today's medicines for everyone: mark each dose taken, snoozed or skipped without opening the member. */
 @Composable
-fun TodayMedicinesCard(vm: TodayMedicinesViewModel = hiltViewModel()) {
+fun TodayMedicinesCard(vm: TodayMedicinesViewModel = hiltViewModel(), openFamily: () -> Unit = {}) {
     val doses by vm.doses.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
-    if (doses.isEmpty()) return
+    val missing by vm.withoutReminders.collectAsStateWithLifecycle()
     val sp = MediNestTheme.spacing
+    if (doses.isEmpty()) {
+        // Medicines added but no reminders yet: say how to start, instead of showing nothing.
+        if (missing > 0) GlassPanel(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.today_meds_setup_title), style = MediNestTheme.clinicalType.sectionHeading)
+            Text(androidx.compose.ui.res.pluralStringResource(R.plurals.today_meds_setup_body, missing, missing), style = MaterialTheme.typography.bodySmall)
+            TextButton(openFamily) { Text(stringResource(R.string.today_meds_setup_action)) }
+        }
+        return
+    }
     val time = DateTimeFormatter.ofPattern("h:mm a").withZone(ZoneId.systemDefault())
-    val now = Instant.now()
+    // Re-evaluated every minute, so Snooze appears when a dose becomes due while Home stays open.
+    val now by androidx.compose.runtime.produceState(Instant.now()) {
+        while (true) { kotlinx.coroutines.delay(60_000); value = Instant.now() }
+    }
     val done = doses.count { it.slot.parsedOutcome == DoseOutcome.TAKEN || it.slot.parsedOutcome == DoseOutcome.SKIPPED }
     val multi = doses.map { it.patientId }.distinct().size > 1
     GlassPanel(Modifier.fillMaxWidth().animateContentSize()) {
@@ -109,9 +131,10 @@ fun TodayMedicinesCard(vm: TodayMedicinesViewModel = hiltViewModel()) {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (open && due) {
+                    // Any of today's open doses can be marked taken or skipped early; snooze only once it is due.
+                    if (open) {
                         TextButton({ vm.mark(d, DoseOutcome.TAKEN) }) { Text(stringResource(R.string.dose_action_taken)) }
-                        if (outcome == null) TextButton({ vm.mark(d, DoseOutcome.SNOOZED) }) { Text(stringResource(R.string.dose_action_snooze)) }
+                        if (outcome == null && due) TextButton({ vm.mark(d, DoseOutcome.SNOOZED) }) { Text(stringResource(R.string.dose_action_snooze)) }
                         TextButton({ vm.mark(d, DoseOutcome.SKIPPED) }) { Text(stringResource(R.string.dose_action_skip)) }
                     }
                 }

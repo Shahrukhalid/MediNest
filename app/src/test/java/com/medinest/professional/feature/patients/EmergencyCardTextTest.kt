@@ -61,4 +61,19 @@ class EmergencyCardTextTest {
         listOf("Zainab Malik", "Blood: O−", "ALERT: Epilepsy", "SEVERE ALLERGY: Penicillin", "Contact: Ali Malik").forEach { assertTrue("missing $it", qr.contains(it)) }
         assertFalse(qr.contains("35202"))
     }
+
+    @Test fun lockScreenQrHasNoSurnameOrBirthDate() {
+        val d = EmergencyCardData(
+            patient, info,
+            listOf(Allergy("a", "Penicillin", "Anaphylaxis", AllergySeverity.SEVERE, Instant.EPOCH)),
+            emptyList(), listOf("Metformin 500 mg"), emptyList(),
+            EmergencyContact(null, "Ali Malik", "Husband", "0300 1234567"),
+        )
+        val qr = EmergencyCardText.lockScreenQr(d)
+        assertTrue(qr.contains("EMERGENCY ID: Zainab"))
+        assertTrue(qr.contains("SEVERE ALLERGY: Penicillin"))
+        assertFalse(qr.contains("Zainab Malik"))
+        assertFalse(qr.contains("born"))
+        assertFalse(qr.contains("Metformin"))
+    }
 }

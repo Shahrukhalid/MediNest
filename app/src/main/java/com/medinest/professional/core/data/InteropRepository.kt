@@ -86,9 +86,9 @@ class InteropRepository @Inject constructor(
     }
 
     /** Visit summary to print or save as PDF before a doctor's appointment. */
-    suspend fun visitPrepLines(patientId: String, adherencePercent: Double?): List<Pair<String, Int>> {
+    suspend fun visitPrepLines(patientId: String, adherencePercent: Double?, questions: List<String> = emptyList()): List<Pair<String, Int>> {
         val (s, p) = authorized(patientId)
-        val lines = com.medinest.professional.core.model.VisitPrepDocument.lines(collect(p), adherencePercent, LocalDate.now(clock))
+        val lines = com.medinest.professional.core.model.VisitPrepDocument.lines(collect(p), adherencePercent, LocalDate.now(clock), questions)
         audit.log(s.staffId, "VISIT_SUMMARY_PRINTED", "patient", p.id)
         return lines
     }

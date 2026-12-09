@@ -273,9 +273,12 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
     val locked by viewModel.locked.collectAsStateWithLifecycle()
     fun promptQuick() {
         val activity = context.findFragmentActivity() ?: return
-        Biometrics.prompt(activity, title, usePassword, viewModel::unlockQuick, viewModel::biometricFailed)
+        com.medinest.professional.feature.security.AppLock.prompt(activity, title, viewModel::unlockQuick, viewModel::biometricFailed)
     }
-    androidx.compose.runtime.LaunchedEffect(locked) { if (locked) promptQuick() }
+    androidx.compose.runtime.LaunchedEffect(locked) {
+        // Phone without any screen lock (fingerprint and PIN removed): nothing can unlock, so open rather than lock out.
+        if (locked) { if (com.medinest.professional.feature.security.AppLock.available(context)) promptQuick() else viewModel.unlockQuick() }
+    }
     if (locked) {
         AuthFrame {
             Text(stringResource(R.string.app_locked), style = MediNestTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())

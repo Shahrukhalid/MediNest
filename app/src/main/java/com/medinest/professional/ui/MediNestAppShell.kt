@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -120,6 +121,11 @@ fun MediNestAppShell(session: Session) {
     val createActions = buildList {
         if (session.has(Permission.EDIT_PATIENT_DEMOGRAPHICS)) add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(if (workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY) R.string.qa_add_member else R.string.dial_new_patient), Icons.Filled.Person) { dialOpen = false; nav.navigate(PATIENT_NEW) })
         add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(if (workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY) R.string.qa_log_visit else R.string.dial_new_consult), Icons.Filled.Edit) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.PATIENTS) })
+        if (workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY) add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.quick_log), Icons.Filled.Favorite) {
+            dialOpen = false
+            com.medinest.professional.feature.analytics.QuickLogRequest.open.value = true
+            nav.navigateTopLevel(TopLevelDestination.ANALYTICS)
+        })
         add(com.medinest.professional.core.designsystem.component.SpeedDialAction(stringResource(R.string.dial_book), Icons.Filled.DateRange) { dialOpen = false; nav.navigateTopLevel(TopLevelDestination.CALENDAR) })
     }
 

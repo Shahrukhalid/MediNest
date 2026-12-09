@@ -76,6 +76,9 @@ class PatientTrendsViewModel @Inject constructor(
         reload()
     }
 
+    /** Reloads the chart, e.g. after a quick log. */
+    fun refresh() { if (patientId.isNotEmpty()) reload() }
+
     private fun reload() {
         viewModelScope.launch {
             runCatching { _zone.value = repo.clinicZone() }
@@ -141,7 +144,14 @@ class FamilyHealthViewModel @Inject constructor(
     private val activity: com.medinest.professional.core.data.ActivityRepository,
     private val clinical: com.medinest.professional.core.data.ClinicalRepository,
     private val care: com.medinest.professional.core.data.CareExpansionRepository,
+    private val programs: com.medinest.professional.core.data.ClinicalProgramsRepository,
 ) : ViewModel() {
+    /** Quick log: blood sugar in mg/dL, fasting or after a meal, entered by the family. */
+    fun logGlucose(value: String, fasting: Boolean) = save {
+        val m = if (fasting) com.medinest.professional.core.model.ChronicMetricName.FASTING_GLUCOSE else com.medinest.professional.core.model.ChronicMetricName.POSTPRANDIAL_GLUCOSE
+        programs.logChronicMetric(_selected.value ?: return@save, com.medinest.professional.core.model.ChronicMetricInput(m, value, unit = m.defaultUnit, provenance = com.medinest.professional.core.model.EntryProvenance.CAREGIVER))
+    }
+
     private val _logResult = MutableStateFlow<String?>(null)
     /** Null while idle; "" after a successful save; otherwise the error to show in the quick-log sheet. */
     val logResult: StateFlow<String?> = _logResult.asStateFlow()
