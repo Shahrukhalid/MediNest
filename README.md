@@ -45,8 +45,7 @@ git config core.hooksPath .githooks
 JDK 17, Android Studio (AGP 9.5). The APK is in `app/build/outputs/apk/debug/`.
 
 ## Project
-- Current state and next steps: [docs/HANDOFF.md](docs/HANDOFF.md)
-- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Plan: [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md) · [CHANGELOG](CHANGELOG.md)
+- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [CHANGELOG](CHANGELOG.md)
 - Contributing rules: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 MediNest is a record-keeping and decision-support tool. It is not a medical device and does not replace clinical judgement.
