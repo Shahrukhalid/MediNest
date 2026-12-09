@@ -36,6 +36,12 @@
             </intent-filter>
         </activity>
         <receiver android:name=".core.data.DoseActionReceiver" android:exported="false" />
+        <receiver android:name=".core.data.MedicineWidget" android:exported="false" android:label="@string/widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today_info" />
+        </receiver>
         <!-- Recomputes reminder delays when the clock or timezone changes; appointment instants never move. -->
         <receiver
             android:name=".core.data.TimeChangeReceiver"

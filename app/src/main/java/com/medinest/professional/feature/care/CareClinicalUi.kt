@@ -114,6 +114,7 @@ fun MaternalHealthSection(vm: CareExpansionViewModel = hiltViewModel()) {
             }
         }
 
+        if (consented) PregnancyCard(vm)
         if (vm.canWriteCare) {
             MediNestButton(stringResource(R.string.log_maternal_record), { adding = true }, Modifier.fillMaxWidth(), icon = Icons.Filled.Add)
         }
@@ -509,6 +510,35 @@ fun UnifiedTimelineSection(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Pregnancy at a glance: due date, week, trimester and the next antenatal check-up (WHO 2016 schedule). */
+@Composable
+private fun PregnancyCard(vm: CareExpansionViewModel) {
+    val lmp by vm.lmp.collectAsStateWithLifecycle()
+    val sp = MediNestTheme.spacing
+    var editing by remember { mutableStateOf(false) }
+    var raw by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf<String?>(null) }
+    val st = lmp?.let { com.medinest.professional.core.model.PregnancyGuide.status(it, LocalDate.now()) }
+    com.medinest.professional.core.designsystem.component.GlassPanel(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.pregnancy_title), style = MediNestTheme.clinicalType.sectionHeading)
+        if (st == null || editing) {
+            Text(stringResource(R.string.pregnancy_lmp_hint), style = MediNestTheme.typography.bodySmall)
+            DateField(stringResource(R.string.pregnancy_lmp), raw, { raw = it }, error = err)
+            MediNestButton(stringResource(R.string.save), { err = vm.setLmp(raw); if (err == null) editing = false }, Modifier.fillMaxWidth())
+        } else {
+            Text(stringResource(R.string.pregnancy_week, st.weeks, st.days, st.trimester), style = MediNestTheme.typography.titleMedium)
+            Text(stringResource(R.string.pregnancy_due, st.dueDate.format(DAY_FMT), maxOf(0L, st.daysToGo)))
+            if (st.nextContactWeek != null && st.nextContactDate != null)
+                Text(stringResource(R.string.pregnancy_next_contact, st.nextContactWeek, st.nextContactDate.format(DAY_FMT)))
+            Text(stringResource(R.string.pregnancy_note), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+                TextButton(onClick = { raw = lmp.toString(); editing = true }) { Text(stringResource(R.string.pregnancy_change)) }
+                TextButton(onClick = { vm.clearLmp() }) { Text(stringResource(R.string.pregnancy_clear)) }
             }
         }
     }

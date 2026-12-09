@@ -97,6 +97,14 @@ fun DocumentsTab(openDocument: (String) -> Unit, openLab: (String) -> Unit, vm: 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> picked = uri }
     var cameraTarget by remember { mutableStateOf<Uri?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) picked = cameraTarget else vm.clearCamera() }
+    val scanScope = androidx.compose.runtime.rememberCoroutineScope()
+    val scanning by vm.scanning.collectAsStateWithLifecycle()
+    var scanError by remember { mutableStateOf<String?>(null) }
+    var scanTarget by remember { mutableStateOf<Uri?>(null) }
+    val scanCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = scanTarget
+        if (ok && u != null) scanScope.launch { scanError = vm.scanLabReport(u)?.message } else vm.clearCamera()
+    }
     LaunchedEffect(opened) {
         opened?.let { if (it.startsWith("doc:")) openDocument(it.removePrefix("doc:")) else openLab(it.removePrefix("lab:")); vm.consumeOpened() }
     }
@@ -110,6 +118,15 @@ fun DocumentsTab(openDocument: (String) -> Unit, openLab: (String) -> Unit, vm: 
             val target = vm.newCameraUri(); cameraTarget = target; camera.launch(target)
         }, kind = ButtonKind.Secondary)
         if (vm.canEnterLabs) MediNestButton(stringResource(R.string.new_lab_report), { newLab = true }, kind = ButtonKind.Secondary)
+    }
+    if (vm.canUpload && vm.canEnterLabs) {
+        MediNestButton(
+            stringResource(if (scanning) R.string.scan_lab_reading else R.string.scan_lab), {
+                if (!scanning) { scanError = null; val t = vm.newCameraUri(); scanTarget = t; scanCamera.launch(t) }
+            }, Modifier.fillMaxWidth(), kind = ButtonKind.Ai, enabled = !scanning,
+        )
+        Text(stringResource(R.string.scan_lab_hint), style = MediNestTheme.typography.bodySmall, color = MediNestTheme.scheme.onSurfaceVariant)
+        scanError?.let { Text(it, color = MediNestTheme.colors.critical) }
     }
 
     if (vm.canSeeLabs) {

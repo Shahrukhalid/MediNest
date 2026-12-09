@@ -105,6 +105,11 @@ fun MediNestAppShell(session: Session) {
     androidx.compose.runtime.LaunchedEffect(linkedAppt) {
         linkedAppt?.let { id -> com.medinest.professional.core.data.DeepLinks.pendingAppointment.value = null; nav.navigate("appointment/$id") }
     }
+    // Quick log asked for from the widget: go to the Health tab, which opens it.
+    val quickLogAsked by com.medinest.professional.feature.analytics.QuickLogRequest.open.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(quickLogAsked, workspace) {
+        if (quickLogAsked && workspace == com.medinest.professional.core.model.WorkspaceMode.FAMILY) nav.navigateTopLevel(TopLevelDestination.ANALYTICS)
+    }
     var dialOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var assistOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val topLevel = TopLevelDestination.entries.indexOfFirst { d -> current?.hierarchy?.any { it.route == d.route } == true }
