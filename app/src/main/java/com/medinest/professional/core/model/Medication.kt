@@ -99,6 +99,9 @@ object MedicationSafety {
 
     private fun n(s: String) = NameMatching.normalize(s)
 
+    /** Drug classes a medicine name or ingredient belongs to (penicillins, NSAIDs, ...). */
+    fun classesFor(text: String): Set<String> = classesOf(text)
+
     private fun classesOf(text: String): Set<String> {
         val t = n(text)
         if (t.isEmpty()) return emptySet()
@@ -137,6 +140,34 @@ object MedicationSafety {
             out += SafetyWarning(WarningKind.DUPLICATE_THERAPY, item.activeIngredient, "Patient already has an active medicine with ${item.activeIngredient}")
         }
         return out
+    }
+}
+
+/**
+ * "Can I take this?" for families: the same name-based checks, plus a second medicine of the same type (for example
+ * two painkillers of the NSAID kind). It can only raise concerns; it never says a medicine is safe.
+ */
+object CanITake {
+    data class Current(val name: String, val ingredient: String)
+    data class Result(val warnings: List<String>, val pregnant: Boolean)
+
+    fun check(name: String, ingredient: String, allergies: List<String>, current: List<Current>, pregnant: Boolean): Result {
+        val item = PrescriptionItemInput(medicineName = name, activeIngredient = ingredient.ifBlank { name })
+        val out = MedicationSafety.check(item, allergies, current.map { it.ingredient }).map { w ->
+            when (w.kind) {
+                WarningKind.ALLERGY_DIRECT -> "Allergy recorded to ${w.trigger}. Do not take it without asking a doctor."
+                WarningKind.ALLERGY_CLASS -> "It is the same type of medicine as a recorded allergy (${w.trigger})."
+                WarningKind.ALLERGY_CROSS_REACTIVITY -> "It may cause a reaction in people allergic to ${w.trigger}."
+                WarningKind.DUPLICATE_THERAPY -> "Already taking a medicine with ${w.trigger}: taking both can mean a double dose."
+            }
+        }.toMutableList()
+        val newClasses = MedicationSafety.classesFor("$name $ingredient")
+        current.forEach { c ->
+            val same = MedicationSafety.classesFor("${c.name} ${c.ingredient}").intersect(newClasses)
+            if (same.isNotEmpty() && out.none { it.contains(c.ingredient, ignoreCase = true) })
+                out += "${c.name} is the same type of medicine (${same.joinToString()}). Taking both adds up the effects."
+        }
+        return Result(out, pregnant)
     }
 }
 

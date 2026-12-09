@@ -199,6 +199,20 @@ class PrescriptionRepository @Inject constructor(
         )
     }
 
+    /**
+     * "Can I take this?": looks the name up in the medicine list for its active ingredient, then checks it against
+     * this person's recorded allergies and current medicines. [pregnant] adds the advice to ask first.
+     */
+    suspend fun canITake(patientId: String, name: String, pregnant: Boolean): com.medinest.professional.core.model.CanITake.Result {
+        val (s, _) = requirePatient(patientId, Permission.VIEW_CLINICAL_NOTES)
+        val q = name.trim()
+        if (q.length < 3) throw ValidationException("name", "Type at least 3 letters")
+        val norm = com.medinest.professional.core.model.NameMatching.normalize(q)
+        val hit = dao.searchCatalog(s.clinicId, "%" + norm.replace("%", "\\%").replace("_", "\\_") + "%").firstOrNull()
+        val current = dao.activeMedications(patientId).map { com.medinest.professional.core.model.CanITake.Current(it.medicineName, it.activeIngredient) }
+        return com.medinest.professional.core.model.CanITake.check(q, hit?.activeIngredient ?: q, dao.activeAllergySubstances(patientId), current, pregnant)
+    }
+
     private suspend fun warningsFor(patientId: String, input: PrescriptionItemInput): List<SafetyWarning> =
         MedicationSafety.check(input, dao.activeAllergySubstances(patientId), dao.activeMedications(patientId).map { it.activeIngredient })
 

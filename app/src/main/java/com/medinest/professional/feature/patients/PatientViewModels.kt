@@ -57,7 +57,43 @@ private fun <T> kotlinx.coroutines.flow.Flow<T>.asLoadState(scope: kotlinx.corou
 class PatientDirectoryViewModel @Inject constructor(
     private val repo: PatientRepository,
     sessions: SessionManager,
+    private val interop: com.medinest.professional.core.data.InteropRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
+    private val _receive = MutableStateFlow<String?>(null)
+    /** Result of adding a family member from another phone. */
+    val receiveMessage: StateFlow<String?> = _receive.asStateFlow()
+    private val _received = MutableStateFlow<String?>(null)
+    /** Member to open after a successful receive. */
+    val received: StateFlow<String?> = _received.asStateFlow()
+
+    fun consumeReceived() { _received.value = null }
+
+    /** Opens a shared member file (password-protected) and adds or updates that person here. */
+    fun receiveMember(uri: android.net.Uri, password: CharArray) = viewModelScope.launch {
+        try {
+            val json = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                (context.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Cannot open the file")).use { input ->
+                    net.lingala.zip4j.io.inputstream.ZipInputStream(input, password).use { zip ->
+                        zip.nextEntry ?: throw java.io.IOException("The file is empty")
+                        String(zip.readBytes(), Charsets.UTF_8)
+                    }
+                }
+            }
+            val (id, n) = interop.receiveMember(json) { draft ->
+                when (val r = repo.register(draft, confirmedNotDuplicate = true)) {
+                    is com.medinest.professional.core.model.RegistrationResult.Created -> r.patient.id
+                    else -> throw java.io.IOException("Could not add this person")
+                }
+            }
+            _receive.value = "Added or updated, with $n new records."
+            _received.value = id
+        } catch (e: CancellationException) { throw e } catch (e: net.lingala.zip4j.exception.ZipException) {
+            _receive.value = "Wrong password, or not a MediNest share file."
+        } catch (e: Exception) { _receive.value = e.toFormError().message }
+        finally { password.fill('\u0000') }
+    }
+
     private val _filter = MutableStateFlow(PatientFilter())
     val filter: StateFlow<PatientFilter> = _filter.asStateFlow()
     val canRegister = sessions.current()?.has(Permission.EDIT_PATIENT_DEMOGRAPHICS) == true
@@ -152,6 +188,7 @@ class PatientProfileViewModel @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val activity: com.medinest.professional.core.data.ActivityRepository? = null,
     private val secrets: com.medinest.professional.core.data.SecretStore? = null,
+    private val prescriptions: com.medinest.professional.core.data.PrescriptionRepository? = null,
     sessions: SessionManager,
     savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -223,6 +260,25 @@ class PatientProfileViewModel @Inject constructor(
         finally { holdExportPassword(null) }
     }
 
+    /**
+     * Shares this member with another phone: their records as an HL7 FHIR bundle inside an AES-256 ZIP protected by
+     * [password], handed to the share sheet. The other phone adds or updates the person; sending again later updates it.
+     */
+    fun shareMember(password: CharArray, ready: (java.io.File) -> Unit) = viewModelScope.launch {
+        try {
+            val json = interop.exportFhirBundle(patientId)
+            val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val dir = java.io.File(context.cacheDir, "shared").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                java.io.File(dir, "medinest-family-member.zip").also { out ->
+                    out.outputStream().use { com.medinest.professional.core.files.ProtectedExport.write(it, "member.fhir.json", json.toByteArray(), password) }
+                }
+            }
+            ready(f)
+            _info.value = "Send the password separately (for example by phone call), not in the same message."
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
+        finally { password.fill('\u0000') }
+    }
+
     override fun onCleared() { holdExportPassword(null) }
     /** Imports an HL7 FHIR R4 Bundle into this patient chart after previewing/parsing. */
     fun importFhir(uri: android.net.Uri) = viewModelScope.launch {
@@ -265,6 +321,13 @@ class PatientProfileViewModel @Inject constructor(
     fun printHistory(onReady: (List<Pair<String, Int>>) -> Unit) = viewModelScope.launch {
         try { onReady(interop.patientHistoryLines(patientId)) } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = e.toFormError().message }
     }
+
+    /** "Can I take this?": concerns only (allergies, same medicine, same type); never a statement that it is safe. */
+    suspend fun canITake(name: String): Result<com.medinest.professional.core.model.CanITake.Result> = runCatching {
+        val lmp = runCatching { secrets?.get("lmp_$patientId") }.getOrNull()?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        val pregnant = lmp?.let { com.medinest.professional.core.model.PregnancyGuide.status(it, java.time.LocalDate.now()) } != null
+        (prescriptions ?: error("Not available")).canITake(patientId, name, pregnant)
+    }.onFailure { if (it is CancellationException) throw it }
 
     /** Questions for the doctor, collected over time; kept encrypted on this phone only. One per line. */
     fun visitQuestions(): String = runCatching { secrets?.get("visitq_$patientId") }.getOrNull().orEmpty()

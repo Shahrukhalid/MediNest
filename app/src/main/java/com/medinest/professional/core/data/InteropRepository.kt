@@ -15,6 +15,7 @@ import com.medinest.professional.core.model.FhirR4
 import com.medinest.professional.core.model.FhirVital
 import com.medinest.professional.core.model.Permission
 import com.medinest.professional.core.model.Sex
+import com.medinest.professional.core.model.ValidationException
 import com.medinest.professional.core.model.formatPatientNumber
 import com.medinest.professional.core.security.SessionManager
 import kotlinx.coroutines.flow.first
@@ -107,6 +108,20 @@ class InteropRepository @Inject constructor(
         return sb.toString()
     }
 
+    /**
+     * Receives a family member shared from another phone: finds the same person here (name and date of birth) or
+     * adds them, then imports their records, skipping what is already here. Returns the member's id.
+     */
+    suspend fun receiveMember(rawJson: String, register: suspend (com.medinest.professional.core.model.PatientDraft) -> String): Pair<String, Int> {
+        val parsed = FhirR4.parseImportBundle(rawJson)
+        val who = parsed.patient ?: throw ValidationException("fhir", "This file has no person in it")
+        val dob = who.dob ?: throw ValidationException("fhir", "The shared file has no date of birth")
+        val id = patients.findByNameAndBirth(who.fullName.trim(), dob.toEpochDay())
+            ?: register(com.medinest.professional.core.model.PatientDraft(fullName = who.fullName.trim(), dateOfBirth = dob, sex = who.sex, phone = who.phone.orEmpty(), email = who.email.orEmpty()))
+        val res = importFhirIntoPatient(id, rawJson)
+        return id to res.totalRecords
+    }
+
     fun previewFhirImport(rawJson: String): FhirR4.FhirImportPreview {
         sessions.requireAny(Permission.WRITE_CLINICAL_NOTES, Permission.RECORD_VITALS)
         return FhirR4.parseImportBundle(rawJson)
@@ -118,7 +133,16 @@ class InteropRepository @Inject constructor(
         val p = patients.getById(patientId) ?: throw ConflictException("Patient not found")
         if (!patients.canOpen(s, p)) throw AccessDeniedException(Permission.WRITE_CLINICAL_NOTES)
         if (p.isArchived) throw ConflictException("Unarchive the patient before importing records")
-        val preview = FhirR4.parseImportBundle(rawJson)
+        val parsed = FhirR4.parseImportBundle(rawJson)
+        // Importing the same share again (an updated copy from another phone) adds only what is new.
+        val haveAllergies = patients.allergySubstances(p.id).map { com.medinest.professional.core.model.NameMatching.normalize(it) }.toSet()
+        val haveConditions = patients.conditionNames(p.id).map { com.medinest.professional.core.model.NameMatching.normalize(it) }.toSet()
+        val haveVitals = clinical.vitalKeys(p.id).toSet()
+        val preview = parsed.copy(
+            allergies = parsed.allergies.filter { com.medinest.professional.core.model.NameMatching.normalize(it.substance) !in haveAllergies },
+            conditions = parsed.conditions.filter { com.medinest.professional.core.model.NameMatching.normalize(it.name) !in haveConditions },
+            vitals = parsed.vitals.filter { "${it.type}:${it.at.toEpochMilli()}" !in haveVitals },
+        )
         val now = clock.millis()
         val writeBlock: suspend () -> Unit = {
             preview.allergies.forEach { a ->
