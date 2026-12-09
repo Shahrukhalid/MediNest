@@ -139,7 +139,31 @@ class ClinicAnalyticsViewModel @Inject constructor(private val repo: AnalyticsRe
 class FamilyHealthViewModel @Inject constructor(
     patients: PatientRepository,
     private val activity: com.medinest.professional.core.data.ActivityRepository,
+    private val clinical: com.medinest.professional.core.data.ClinicalRepository,
+    private val care: com.medinest.professional.core.data.CareExpansionRepository,
 ) : ViewModel() {
+    private val _logResult = MutableStateFlow<String?>(null)
+    /** Null while idle; "" after a successful save; otherwise the error to show in the quick-log sheet. */
+    val logResult: StateFlow<String?> = _logResult.asStateFlow()
+
+    fun clearLog() { _logResult.value = null }
+
+    /** Quick log: one reading (both numbers for blood pressure) for the selected member, timed now. */
+    fun logReading(type: com.medinest.professional.core.model.VitalType, value: String, value2: String) = save {
+        clinical.recordVitals(_selected.value ?: return@save, listOf(com.medinest.professional.core.model.VitalInput(type, value.trim(), value2.trim())), java.time.Instant.now(), null)
+    }
+
+    /** Quick log: a symptom with severity 1–10, entered by the family. */
+    fun logSymptom(name: String, severity: Int) = save {
+        care.addSymptom(_selected.value ?: return@save, java.time.Instant.now(), name, severity, "", com.medinest.professional.core.model.SymptomStatus.ONGOING, "", com.medinest.professional.core.model.EntrySource.CAREGIVER)
+    }
+
+    private fun save(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            _logResult.value = try { block(); "" } catch (e: CancellationException) { throw e } catch (e: Exception) { e.toFormError().message }
+        }
+    }
+
     val members: StateFlow<List<Patient>> = patients.observeDirectory(com.medinest.professional.core.model.PatientFilter())
         .map { l -> l.map { it.patient } }
         .catch { emit(emptyList()) }

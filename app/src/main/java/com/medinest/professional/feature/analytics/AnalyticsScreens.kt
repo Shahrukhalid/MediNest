@@ -1,5 +1,6 @@
 package com.medinest.professional.feature.analytics
 
+import androidx.compose.runtime.setValue
 import com.medinest.professional.core.designsystem.component.DateField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -318,6 +319,57 @@ fun FamilyHealthScreen(vm: FamilyHealthViewModel = hiltViewModel(), trends: Pati
                 }
             }
         }
+        var logOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        if (selected != null) MediNestButton(stringResource(R.string.quick_log), { vm.clearLog(); logOpen = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary, icon = Icons.Filled.Add)
+        if (logOpen) QuickLogDialog(vm) { logOpen = false }
         if (selected != null) PatientTrendsContent(embedded = true, vm = trends)
     }
+}
+
+/** Log a reading or a symptom in a few taps; the chart below picks it up straight away. */
+@Composable
+private fun QuickLogDialog(vm: FamilyHealthViewModel, close: () -> Unit) {
+    val result by vm.logResult.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(result) { if (result == "") close() }
+    var symptom by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var type by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(com.medinest.professional.core.model.VitalType.BLOOD_PRESSURE) }
+    var v1 by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    var v2 by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    var name by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    var severity by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(3f) }
+    val sp = MediNestTheme.spacing
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.quick_log)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(sp.sm)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+                    FilterChip(!symptom, { symptom = false }, { Text(stringResource(R.string.quick_log_reading)) })
+                    FilterChip(symptom, { symptom = true }, { Text(stringResource(R.string.quick_log_symptom)) })
+                }
+                if (!symptom) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(sp.xs)) {
+                        listOf(
+                            com.medinest.professional.core.model.VitalType.BLOOD_PRESSURE, com.medinest.professional.core.model.VitalType.HEART_RATE,
+                            com.medinest.professional.core.model.VitalType.TEMPERATURE, com.medinest.professional.core.model.VitalType.WEIGHT,
+                            com.medinest.professional.core.model.VitalType.OXYGEN_SATURATION,
+                        ).forEach { t -> FilterChip(type == t, { type = t }, { Text(t.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }) }) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(sp.sm)) {
+                        FormField("${stringResource(R.string.quick_log_value)} (${type.unit})", v1, { v1 = it }, Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                        if (type.hasSecondValue) FormField(stringResource(R.string.quick_log_lower), v2, { v2 = it }, Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                    }
+                } else {
+                    FormField(stringResource(R.string.quick_log_symptom_name), name, { name = it })
+                    Text(stringResource(R.string.quick_log_severity, severity.toInt()))
+                    androidx.compose.material3.Slider(severity, { severity = it }, valueRange = 1f..10f, steps = 8)
+                }
+                result?.takeIf { it.isNotEmpty() }?.let { Text(it, color = MediNestTheme.colors.critical) }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton({ if (symptom) vm.logSymptom(name, severity.toInt()) else vm.logReading(type, v1, v2) }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(close) { Text(stringResource(R.string.cancel)) } },
+    )
 }
