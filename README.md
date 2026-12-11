@@ -2,6 +2,11 @@
 
 # MediNest Professional
 
+<p align="center">
+  <a href="https://github.com/nexonic-technologies"><img src="https://img.shields.io/github/followers/nexonic-technologies?label=Follow%20Nexonic&style=social" alt="Follow Nexonic Technologies on GitHub"></a>
+  <a href="https://github.com/nexonic-technologies/MediNest"><img src="https://img.shields.io/github/stars/nexonic-technologies/MediNest?style=social" alt="Star MediNest on GitHub"></a>
+</p>
+
 **Smarter. Kinder. More Caring.**
 
 Offline-first clinical records for small clinics, with on-device AI.
@@ -51,3 +56,7 @@ JDK 17, Android Studio (AGP 9.5). The APK is in `app/build/outputs/apk/debug/`.
 MediNest is a record-keeping and decision-support tool. It is not a medical device and does not replace clinical judgement.
 
 © Nexonic Technologies
+
+---
+
+<p align="center"><sub>Made by <a href="https://nexonictechnologies.com">Nexonic Technologies</a> · <a href="https://github.com/nexonic-technologies"><b>Follow us on GitHub</b></a> for new releases · <a href="https://github.com/nexonic-technologies/MediNest">⭐ Star MediNest</a> if it helps you</sub></p>
